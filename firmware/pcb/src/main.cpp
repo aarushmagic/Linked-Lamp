@@ -64,6 +64,7 @@ String role = "";
 bool   isSupplementary = false;
 volatile bool isRebooting = false;
 volatile bool pauseCore1 = false;
+volatile bool touchEnabled = true;
 
 // Epoch timestamp of the last tap
 unsigned long lastTapTimestamp = 0;
@@ -674,6 +675,7 @@ void loadState() {
     ambientModeEnabled    = doc["ambientMode"]      | false;
     ambientColor          = doc["ambientColor"]     | "#0000FF";
     resolveAmbientEffect();
+    touchEnabled          = doc["touchEnabled"]     | true;
     lastTapTimestamp      = doc["lastTapTimestamp"] | 0UL;
     if (doc["role"].is<const char*>()) role = doc["role"].as<String>();
 
@@ -682,7 +684,7 @@ void loadState() {
       isFirmwareUpdated = true;
       Serial.println("Recently updated firmware detected! Old: '" + savedFw + "' -> New: '" + FIRMWARE_VERSION_STR + "'");
     }
-    Serial.println("State loaded. Default color: " + defaultColor + ", Role: " + (role.length() > 0 ? role : "unset"));
+    Serial.println("State loaded. Default color: " + defaultColor + ", Role: " + (role.length() > 0 ? role : "unset") + ", Touch: " + (touchEnabled ? "ENABLED" : "DISABLED"));
   }
   f.close();
 
@@ -704,6 +706,7 @@ void saveState() {
   doc["timezone"]     = userTimezone;
   doc["ambientMode"]  = ambientModeEnabled;
   doc["ambientColor"] = ambientColor;
+  doc["touchEnabled"] = (bool)touchEnabled;
   doc["lastTapTimestamp"] = lastTapTimestamp;
   doc["role"]         = role;
   doc["fwVersion"]    = FIRMWARE_VERSION_STR;
@@ -1201,6 +1204,15 @@ void startColorTransition(uint8_t toR, uint8_t toG, uint8_t toB) {
 // Touch Sensor Logic
 // =============================================================================
 void handleTouch() {
+  if (!touchEnabled) {
+    isTouching = false;
+    wasTouching = false;
+    tapCount = 0;
+    isCyclingColors = false;
+    longPressTriggered = false;
+    return;
+  }
+
   isTouching = (digitalRead(TOUCH_SENSOR_PIN) == HIGH);
 
   // Touch event start handler
@@ -2186,6 +2198,7 @@ void processSerialCommand(String cmd) {
     Serial.println("Owner Name: " + (owner_name.length() > 0 ? owner_name : "(not set)"));
     Serial.println("MQTT Server: " + mqtt_server);
     Serial.println("Role: " + (role.length() > 0 ? role : "unset"));
+    Serial.println("Touch Sensor: " + String(touchEnabled ? "ENABLED" : "DISABLED"));
     Serial.println("Status Topic: " + statusTopicPub);
     Serial.println("MAC: " + WiFi.macAddress());
     Serial.println("[CMD] STATUS_END");
@@ -2307,6 +2320,44 @@ void processSerialCommand(String cmd) {
     delay(500);
     ESP.restart();
 
+  } else if (cmd == "TOGGLE_TOUCH" || cmd == "toggle_touch") {
+    touchEnabled = !touchEnabled;
+    saveState();
+    if (touchEnabled) {
+      Serial.println("[CMD] Touch sensor is now ENABLED.");
+    } else {
+      Serial.println("[CMD] Touch sensor is now DISABLED (all tap inputs ignored).");
+    }
+
+  } else if (cmd == "ENABLE_TOUCH" || cmd == "enable_touch") {
+    touchEnabled = true;
+    saveState();
+    Serial.println("[CMD] Touch sensor ENABLED.");
+
+  } else if (cmd == "DISABLE_TOUCH" || cmd == "disable_touch") {
+    touchEnabled = false;
+    saveState();
+    Serial.println("[CMD] Touch sensor DISABLED (all tap inputs ignored).");
+
+  } else if (cmd.startsWith("SET_TOUCH:") || cmd.startsWith("set_touch:")) {
+    String val = cmd.substring(10);
+    val.trim();
+    val.toUpperCase();
+    if (val == "1" || val == "ON" || val == "TRUE" || val == "ENABLE" || val == "ENABLED") {
+      touchEnabled = true;
+      saveState();
+      Serial.println("[CMD] Touch sensor ENABLED.");
+    } else if (val == "0" || val == "OFF" || val == "FALSE" || val == "DISABLE" || val == "DISABLED") {
+      touchEnabled = false;
+      saveState();
+      Serial.println("[CMD] Touch sensor DISABLED (all tap inputs ignored).");
+    } else {
+      Serial.println("[CMD] ERROR: Format is SET_TOUCH:ON|OFF or SET_TOUCH:1|0");
+    }
+
+  } else if (cmd == "GET_TOUCH" || cmd == "get_touch") {
+    Serial.println("[CMD] Touch sensor: " + String(touchEnabled ? "ENABLED" : "DISABLED"));
+
   } else if (cmd.startsWith("SET_NAME:")) {
     String newName = cmd.substring(9);
     newName.trim();
@@ -2358,6 +2409,9 @@ void processSerialCommand(String cmd) {
     Serial.println("  MAKE_SECONDARY  - Demote to secondary (clears primary status, reboots)");
     Serial.println("  RESET_ROLE      - Clear role (auto-detect on next boot)");
     Serial.println("  REBOOT          - Restart the device");
+    Serial.println("  TOGGLE_TOUCH    - Toggle touch sensor input enabled/disabled");
+    Serial.println("  ENABLE_TOUCH    - Enable touch sensor input");
+    Serial.println("  DISABLE_TOUCH   - Disable touch sensor input (ignore all taps)");
     Serial.println("  HELP            - Show this help message");
 
   } else {
