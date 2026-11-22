@@ -70,10 +70,6 @@ let mySettings = {
 
 // Cached partner settings & Bonfire state
 let cachedPartnerSettings = null;
-try {
-    const savedPSet = localStorage.getItem("ll_partner_settings_" + partnerDeviceId);
-    if (savedPSet) cachedPartnerSettings = JSON.parse(savedPSet);
-} catch (e) { }
 
 let bonfireState = {
     active: false,
@@ -477,32 +473,34 @@ function connectMQTT() {
     const brokerUrl = `wss://${clean_server}:${active_port}/mqtt`;
     const clientId = "Web-" + myDeviceId + "-" + Math.random().toString(16).substring(2, 8);
 
-    mqttClient = mqtt.connect(brokerUrl, {
+    const client = mqtt.connect(brokerUrl, {
         clientId,
         username: mqtt_user,
         password: mqtt_pass,
         reconnectPeriod: 5000,
         clean: true
     });
+    mqttClient = client;
 
-    mqttClient.on("connect", () => {
+    client.on("connect", () => {
+        if (mqttClient !== client) return;
         console.log("MQTT Connected!");
         isMqttConnected = true;
 
         // Primary status topics
-        mqttClient.subscribe(getTopic(myDeviceId, "status"));
-        mqttClient.subscribe(getTopic(partnerDeviceId, "status"));
+        client.subscribe(getTopic(myDeviceId, "status"));
+        client.subscribe(getTopic(partnerDeviceId, "status"));
         // Supplementary status topics (ll_A2_status, ll_B2_status)
-        mqttClient.subscribe(getSupTopic(myDeviceId));
-        mqttClient.subscribe(getSupTopic(partnerDeviceId));
+        client.subscribe(getSupTopic(myDeviceId));
+        client.subscribe(getSupTopic(partnerDeviceId));
         // Settings
-        mqttClient.subscribe(getTopic(myDeviceId, "settings"));
-        mqttClient.subscribe(getTopic(myDeviceId, "presets"));
-        mqttClient.subscribe(getTopic(partnerDeviceId, "settings"));
+        client.subscribe(getTopic(myDeviceId, "settings"));
+        client.subscribe(getTopic(myDeviceId, "presets"));
+        client.subscribe(getTopic(partnerDeviceId, "settings"));
 
         // Bonfire State Topics
-        mqttClient.subscribe(getTopic(myDeviceId, "bonfire"));
-        mqttClient.subscribe(getTopic(partnerDeviceId, "bonfire"));
+        client.subscribe(getTopic(myDeviceId, "bonfire"));
+        client.subscribe(getTopic(partnerDeviceId, "bonfire"));
 
         updateStatusUI();
         applySettingsToUI();
@@ -515,7 +513,8 @@ function connectMQTT() {
     // Make publishSettings aware of the flag so we can export it later
     window._setSelfPublishing = (val) => isSelfPublishingUi = val;
 
-    mqttClient.on("message", (topic, message) => {
+    client.on("message", (topic, message) => {
+        if (mqttClient !== client) return;
         const msg = message.toString();
 
         if (topic === getTopic(myDeviceId, "status")) {
@@ -597,6 +596,10 @@ function connectMQTT() {
             try {
                 const partnerSettings = JSON.parse(msg);
                 cachedPartnerSettings = partnerSettings;
+                const currentUid = localStorage.getItem("ll_uid");
+                if (currentUid) {
+                    localStorage.setItem("ll_partner_settings_" + currentUid, msg);
+                }
                 localStorage.setItem("ll_partner_settings_" + partnerDeviceId, msg);
                 const newTimestamp = partnerSettings.lastTapTimestamp || 0;
 
@@ -664,9 +667,10 @@ function connectMQTT() {
         }
     });
 
-    mqttClient.on("reconnect", () => console.log("MQTT Reconnecting..."));
-    mqttClient.on("error", (err) => console.error("MQTT Error:", err));
-    mqttClient.on("offline", () => {
+    client.on("reconnect", () => console.log("MQTT Reconnecting..."));
+    client.on("error", (err) => console.error("MQTT Error:", err));
+    client.on("offline", () => {
+        if (mqttClient !== client) return;
         isMqttConnected = false;
         myLampOnline = null;
         partnerLampOnline = null;
@@ -4383,6 +4387,9 @@ function switchToAccount(index) {
 
     // Disconnect and reconnect MQTT
     if (mqttClient) {
+        if (typeof mqttClient.removeAllListeners === "function") {
+            mqttClient.removeAllListeners();
+        }
         mqttClient.end(true);
         mqttClient = null;
     }
@@ -4393,6 +4400,18 @@ function switchToAccount(index) {
     partnerSupLampOnline = null;
     hasMySupLamp = false;
     hasPartnerSupLamp = false;
+    partnerLastTapTimestamp = 0;
+
+    // Reset partner cached settings for the new account
+    cachedPartnerSettings = null;
+    try {
+        const savedPSet = localStorage.getItem("ll_partner_settings_" + target.uid);
+        if (savedPSet) cachedPartnerSettings = JSON.parse(savedPSet);
+    } catch (e) { }
+
+    // Cancel any in-progress bonfire overlays and reset bonfire state before connecting new account
+    cancelBonfireOverlays();
+    deactivateBonfire();
 
     connectMQTT();
     applySettingsToUI();
@@ -5661,6 +5680,12 @@ function handleGroupPresetTap(uid, preset, event) {
 }
 
 function updateGroupTilePresets(uid, presetsList) {
+    const bgState = backgroundMqttClients[uid];
+    const isCurrentActive = uid === localStorage.getItem("ll_uid");
+    if ((isCurrentActive && bonfireState.active) || (bgState && bgState.bonfireActive)) {
+        return;
+    }
+
     const card = document.querySelector(`.group-card[data-uid="${uid}"]`);
     if (!card) return;
 
@@ -5751,7 +5776,9 @@ window.toggleDefaultGroup = function (uid, event) {
 function getPartnerSettings() {
     if (cachedPartnerSettings) return cachedPartnerSettings;
     try {
-        const saved = localStorage.getItem("ll_partner_settings_" + partnerDeviceId);
+        const activeUid = localStorage.getItem("ll_uid");
+        const saved = (activeUid && localStorage.getItem("ll_partner_settings_" + activeUid))
+            || localStorage.getItem("ll_partner_settings_" + partnerDeviceId);
         if (saved) {
             cachedPartnerSettings = JSON.parse(saved);
             return cachedPartnerSettings;
@@ -5804,6 +5831,35 @@ function isLampInNightMode(settings) {
 }
 
 let isIgnitingBonfire = false;
+let zippoOverlayTimers = [];
+let waterOverlayTimers = [];
+
+function cancelBonfireOverlays() {
+    zippoOverlayTimers.forEach(id => clearTimeout(id));
+    zippoOverlayTimers = [];
+    waterOverlayTimers.forEach(id => clearTimeout(id));
+    waterOverlayTimers = [];
+
+    if (waterAnimFrameId) {
+        cancelAnimationFrame(waterAnimFrameId);
+        waterAnimFrameId = null;
+    }
+
+    isIgnitingBonfire = false;
+
+    const lighterOverlay = document.getElementById("bonfireLighterOverlay");
+    if (lighterOverlay) {
+        lighterOverlay.style.display = "none";
+        lighterOverlay.style.opacity = "1";
+        lighterOverlay.style.transition = "";
+    }
+    const waterOverlay = document.getElementById("bonfireWaterOverlay");
+    if (waterOverlay) {
+        waterOverlay.style.display = "none";
+        waterOverlay.style.opacity = "1";
+        waterOverlay.style.transition = "";
+    }
+}
 
 /**
  * Triggers the Virtual Bonfire action from the Connections view.
@@ -5851,9 +5907,11 @@ function startBonfireIgnition() {
     }
 
     isIgnitingBonfire = true;
+    const ignitionUid = localStorage.getItem("ll_uid");
     let signalSent = false;
     const sendIgnitionSignal = () => {
         if (signalSent) return;
+        if (localStorage.getItem("ll_uid") !== ignitionUid) return;
         signalSent = true;
         const nowSec = Math.floor(Date.now() / 1000);
         const payload = `ON:${nowSec}`;
@@ -5877,6 +5935,7 @@ function startBonfireIgnition() {
         },
         onComplete: () => {
             isIgnitingBonfire = false;
+            if (localStorage.getItem("ll_uid") !== ignitionUid) return;
             sendIgnitionSignal();
             activateBonfire(bonfireState.lastLogEpoch || Date.now(), true);
             switchTab("partner");
@@ -5927,6 +5986,9 @@ function playZippoLighterAnimation(callbacks) {
     const hearthEruption = document.getElementById("hearthFireEruption");
     const kindlingSpark = document.getElementById("kindlingCatchSpark");
 
+    zippoOverlayTimers.forEach(id => clearTimeout(id));
+    zippoOverlayTimers = [];
+
     // Reset initial state: close to viewer in foreground (scale 1.45)
     overlay.style.display = "flex";
     overlay.style.opacity = "1";
@@ -5939,52 +6001,53 @@ function playZippoLighterAnimation(callbacks) {
     if (hearthEruption) hearthEruption.classList.remove("ignited");
 
     // Step 1: Open Zippo Lid close to viewer (400ms)
-    setTimeout(() => {
+    zippoOverlayTimers.push(setTimeout(() => {
         if (lid) lid.classList.add("open");
-    }, 400);
+    }, 400));
 
     // Step 2: Spin Flint Wheel & Shower Sparks in foreground (800ms)
-    setTimeout(() => {
+    zippoOverlayTimers.push(setTimeout(() => {
         if (flintWheel) flintWheel.classList.add("sparking");
         if (sparks) sparks.classList.add("active");
-    }, 800);
+    }, 800));
 
     // Step 3: Flame catches on wick right in front of you! (1200ms)
-    setTimeout(() => {
+    zippoOverlayTimers.push(setTimeout(() => {
         if (sparks) sparks.classList.remove("active");
         if (flame) flame.classList.add("ignited");
-    }, 1200);
+    }, 1200));
 
     // Step 4: Move Zippo away from you towards the logs at its base (1650ms)
-    setTimeout(() => {
+    zippoOverlayTimers.push(setTimeout(() => {
         if (zippo) zippo.classList.add("move-to-logs");
-    }, 1650);
+    }, 1650));
 
     // Step 5: Flame reaches and touches kindling at the base (2500ms)
-    setTimeout(() => {
+    zippoOverlayTimers.push(setTimeout(() => {
         if (kindlingSpark) kindlingSpark.classList.add("active");
-    }, 2500);
+    }, 2500));
 
     // Step 6: Logs catch fire at the base & erupt into flame! (2800ms)
     // Send the bonfire signal the exact moment the fire is actually lit!
-    setTimeout(() => {
+    zippoOverlayTimers.push(setTimeout(() => {
         if (hearthEruption) hearthEruption.classList.add("ignited");
         if (zippo) zippo.classList.add("retract");
         if (onIgnite) onIgnite();
-    }, 2800);
+    }, 2800));
 
     // Step 7: Fade Out & Complete (3600ms)
-    setTimeout(() => {
+    zippoOverlayTimers.push(setTimeout(() => {
         overlay.style.transition = "opacity 0.45s ease";
         overlay.style.opacity = "0";
-    }, 3600);
+    }, 3600));
 
-    setTimeout(() => {
+    zippoOverlayTimers.push(setTimeout(() => {
+        zippoOverlayTimers = [];
         overlay.style.display = "none";
         overlay.style.opacity = "1";
         overlay.style.transition = "";
         if (onComplete) onComplete();
-    }, 4100);
+    }, 4100));
 }
 
 let waterAnimFrameId = null;
@@ -6006,6 +6069,9 @@ function playWaterBucketAnimation(onComplete) {
     const dyingFlames = document.getElementById("dyingFireFlames");
     const canvas = document.getElementById("waterPourCanvas");
     const ctx = canvas ? canvas.getContext("2d") : null;
+
+    waterOverlayTimers.forEach(id => clearTimeout(id));
+    waterOverlayTimers = [];
 
     if (waterAnimFrameId) {
         cancelAnimationFrame(waterAnimFrameId);
@@ -6240,28 +6306,29 @@ function playWaterBucketAnimation(onComplete) {
     }
 
     // Step 1: Bucket tilts to pour (300ms)
-    setTimeout(() => {
+    waterOverlayTimers.push(setTimeout(() => {
         if (bucket) bucket.classList.add("pouring");
-    }, 300);
+    }, 300));
 
     // Step 2: Water begins pouring out of the bucket mouth (500ms)
-    setTimeout(() => {
+    waterOverlayTimers.push(setTimeout(() => {
         isPouring = true;
-    }, 500);
+    }, 500));
 
     // Step 3: Bucket finishes pouring (1500ms)
-    setTimeout(() => {
+    waterOverlayTimers.push(setTimeout(() => {
         isPouring = false;
-    }, 1500);
+    }, 1500));
 
     // Step 4: Fade out overlay (2300ms)
-    setTimeout(() => {
+    waterOverlayTimers.push(setTimeout(() => {
         overlay.style.transition = "opacity 0.45s ease";
         overlay.style.opacity = "0";
-    }, 2300);
+    }, 2300));
 
     // Step 5: Complete & close (2800ms)
-    setTimeout(() => {
+    waterOverlayTimers.push(setTimeout(() => {
+        waterOverlayTimers = [];
         if (waterAnimFrameId) {
             cancelAnimationFrame(waterAnimFrameId);
             waterAnimFrameId = null;
@@ -6270,7 +6337,7 @@ function playWaterBucketAnimation(onComplete) {
         overlay.style.opacity = "1";
         overlay.style.transition = "";
         if (onComplete) onComplete();
-    }, 2800);
+    }, 2800));
 
     // Start simulation loop
     waterAnimFrameId = requestAnimationFrame(renderWaterSim);
@@ -6451,6 +6518,11 @@ function stopBonfireCanvas() {
     }
     flameParticles = [];
     emberSparks = [];
+    const canvas = document.getElementById("bonfireCanvas");
+    if (canvas) {
+        const ctx = canvas.getContext("2d");
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
 }
 
 function renderBonfireCanvasFrame(canvas, ctx) {
@@ -6616,7 +6688,9 @@ function handleAddLogFromUI() {
  * Plays the full-screen Water Bucket animation and extinguishes fire.
  */
 function handleExtinguishFromUI() {
+    const extinguishUid = localStorage.getItem("ll_uid");
     playWaterBucketAnimation(() => {
+        if (localStorage.getItem("ll_uid") !== extinguishUid) return;
         if (mqttClient && mqttClient.connected) {
             mqttClient.publish(getTopic(myDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
             mqttClient.publish(getTopic(partnerDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
