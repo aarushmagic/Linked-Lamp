@@ -1542,7 +1542,7 @@ function switchTab(tabId) {
         if (appHeader) appHeader.style.display = "flex";
         document.getElementById("navSend").classList.toggle("active", tabId === "partner");
         document.getElementById("navSettings").classList.toggle("active", tabId === "settings");
-        document.getElementById("pageTitle").innerText = tabId === "partner" ? (bonfireState.active ? "Virtual Bonfire" : "My Group") : "My Settings";
+        document.getElementById("pageTitle").innerText = tabId === "partner" ? (bonfireState.active ? "Virtual Bonfire" : "My Group") : "Lamp Settings";
         if (tabId === "partner") {
             setDashboardSignalsMode('signals');
         }
@@ -1693,7 +1693,7 @@ function bindSlider(sliderId, settingKey, suffix, isPercent) {
         const max = Number(slider.max) || 100;
         const val = Number(slider.value);
         const percent = ((val - min) / (max - min)) * 100;
-        slider.style.background = `linear-gradient(to right, var(--accent) ${percent}%, rgba(255, 255, 255, 0.1) ${percent}%)`;
+        slider.style.background = `linear-gradient(to right, var(--accent) ${percent}%, var(--track) ${percent}%)`;
     };
 
     updateSliderBg();
@@ -3688,7 +3688,7 @@ function renderDial() {
         progressArc.style.strokeDasharray = `${dashVal} ${circumference}`;
         progressArc.style.stroke = "var(--accent)"; // fallback
         // Add purple glow dynamically based on our primary var
-        progressArc.style.stroke = "#6b4cff";
+        progressArc.style.stroke = "var(--accent)";
     }
 
     // Align circular dial progress handle position
@@ -4672,7 +4672,7 @@ function switchToAccount(index) {
 
     // Update page title
     const isSettingsActive = document.getElementById("view-settings")?.classList.contains("active");
-    document.getElementById("pageTitle").innerText = isSettingsActive ? "My Settings" : (bonfireState.active ? "Virtual Bonfire" : "My Group");
+    document.getElementById("pageTitle").innerText = isSettingsActive ? "Lamp Settings" : (bonfireState.active ? "Virtual Bonfire" : "My Group");
     resetSignalSubtitle();
 
     closeAccountSwitcher();
@@ -5121,7 +5121,7 @@ function renderGroupsPage() {
             presetsHtml = `
                 <div class="group-presets-row" style="display: flex; gap: 10px; width: 100%; margin-top: 15px;">
                     ${topPresets.map(p => `
-                        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); color: var(--text); font-weight: 500; cursor: pointer; background: rgba(255,255,255,0.05); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${acct.uid}', ${JSON.stringify(p).replace(/"/g, '&quot;')}, event)">
+                        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--track); color: var(--text); font-weight: 500; cursor: pointer; background: var(--bg-card); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${acct.uid}', ${JSON.stringify(p).replace(/"/g, '&quot;')}, event)">
                             <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; width: 100%;">${escapeHtml(p.name)}</span>
                         </button>
                     `).join('')}
@@ -5763,7 +5763,7 @@ function updateGroupTilePresets(uid, presetsList) {
     }
 
     container.innerHTML = topPresets.map(p => `
-        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); color: var(--text); font-weight: 500; cursor: pointer; background: rgba(255,255,255,0.05); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${uid}', ${JSON.stringify(p).replace(/"/g, '&quot;')}, event)">
+        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--track); color: var(--text); font-weight: 500; cursor: pointer; background: var(--bg-card); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${uid}', ${JSON.stringify(p).replace(/"/g, '&quot;')}, event)">
             <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; width: 100%;">${escapeHtml(p.name)}</span>
         </button>
     `).join('');
@@ -6551,7 +6551,7 @@ function updateBonfireTimerUI() {
     if (stageBadge) {
         if (bonfireState.isFlaring) {
             stageBadge.innerText = "Flaring strong";
-            stageBadge.style.color = "#ffd166";
+            stageBadge.style.color = "var(--flare)";
         } else if (elapsedMinutes <= 30) {
             stageBadge.innerText = "Roaring strong";
             stageBadge.style.color = "var(--accent)";

@@ -1,10 +1,20 @@
 /* ==========================================================================
    Linked Lamp — Web Interface Styles
    ==========================================================================
-   Dark mode, glassmorphism, mobile-first design using Outfit font.
+   Light and dark themes, glassmorphism, mobile-first design using Outfit font.
    ========================================================================== */
 
 :root {
+    color-scheme: dark;
+    --panel: #1a1c28;
+    --control: rgba(255, 255, 255, 0.08);
+    --subtle: rgba(255, 255, 255, 0.04);
+    --track: rgba(255, 255, 255, 0.1);
+    --field: rgba(0, 0, 0, 0.25);
+    --switch: rgba(255, 255, 255, 0.15);
+    --shadow: rgba(0, 0, 0, 0.5);
+    --fire: #ff9f43;
+    --flare: #ffd166;
     --bg: #0d0f17;
     --bg-card: rgba(255, 255, 255, 0.05);
     --border: rgba(255, 255, 255, 0.08);
@@ -19,6 +29,29 @@
     --font: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
     --ease: 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
     --radius: 14px;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f5f6fc;
+    --bg-card: #ffffff;
+    --panel: #ffffff;
+    --border: #dce0ec;
+    --text: #191c30;
+    --text-dim: #58617a;
+    --accent: #593bd9;
+    --accent-glow: rgba(89, 59, 217, 0.2);
+    --danger: #c32740;
+    --success: #087448;
+    --nav-bg: rgba(255, 255, 255, 0.94);
+    --control: #e8eaf6;
+    --subtle: #f0f2fa;
+    --track: #dce0ef;
+    --field: #f5f6fc;
+    --switch: #a0a8bf;
+    --shadow: rgba(27, 32, 63, 0.14);
+    --fire: #a54a09;
+    --flare: #925008;
 }
 
 /* --- Reset & Base --- */
@@ -61,6 +94,104 @@ body {
     margin: 0 auto;
 }
 
+/* App theme picker */
+.theme-button .material-icons-round,
+#themeDialog .material-icons-round {
+    width: 1em;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.icon-btn.theme-button {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--text-dim);
+}
+
+.icon-btn.theme-button:hover, .icon-btn.theme-button:focus-visible {
+    background: var(--control);
+    color: var(--accent);
+}
+
+#missingCredentialsModal .theme-button {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+}
+
+#themeDialog {
+    margin: auto;
+    width: min(320px, 90vw);
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--text);
+    background: var(--panel);
+    box-shadow: 0 16px 50px var(--shadow);
+}
+
+#themeDialog::backdrop {
+    background: rgba(9, 12, 27, 0.45);
+    backdrop-filter: blur(4px);
+}
+
+.theme-header, .theme-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.theme-header {
+    justify-content: space-between;
+    margin: 0 0 12px 8px;
+}
+
+.theme-header h2 {
+    font-size: 1.2rem;
+}
+
+.theme-option {
+    width: 100%;
+    padding: 13px;
+    margin-top: 4px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    font: 500 1rem var(--font);
+    text-align: left;
+    cursor: pointer;
+    color: var(--text);
+    background: transparent;
+}
+
+.theme-option small {
+    display: block;
+    color: var(--text-dim);
+    font-weight: 400;
+}
+
+.theme-option:hover {
+    background: var(--subtle);
+}
+
+.theme-option[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: rgba(107, 76, 255, 0.09);
+}
+
+.theme-option .material-icons-round:last-child {
+    margin-left: auto;
+    color: var(--accent);
+    visibility: hidden;
+}
+
+.theme-option[aria-pressed="true"] .material-icons-round:last-child {
+    visibility: visible;
+}
+
 /* --- Utilities --- */
 .hidden {
     display: none !important;
@@ -99,6 +230,33 @@ body {
     z-index: 10;
 }
 
+.app-header, .groups-header {
+    gap: 8px;
+}
+
+.app-header h1, .groups-header h2 {
+    margin-right: auto;
+    flex-shrink: 0;
+}
+
+.status-indicator .dot {
+    flex-shrink: 0;
+}
+
+#connectionText {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 380px) {
+    .app-header {
+        padding-inline: 1rem;
+    }
+
+    .app-header #pageTitle {
+        font-size: 1.15rem;
+    }
+}
+
 .app-header h1 {
     font-size: 1.4rem;
     font-weight: 700;
@@ -106,6 +264,7 @@ body {
 }
 
 .status-indicator {
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -152,13 +311,13 @@ body {
 .status-popup {
     position: absolute;
     top: calc(100% + 8px);
-    right: 0;
-    background: #1a1c28;
+    right: -48px; /* Align with the outer edge of the theme button. */
+    background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 16px 20px;
     min-width: 220px;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 8px 30px var(--shadow);
     z-index: 200;
     animation: fadeSlideIn 0.2s ease forwards;
 }
@@ -372,7 +531,7 @@ body {
 .pill-segmented-toggle {
     display: inline-flex;
     align-items: center;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--control);
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 9999px;
     padding: 2px;
@@ -477,7 +636,7 @@ body {
 
 .preset-btn:active {
     transform: scale(0.97);
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--control);
 }
 
 .preset-color-dot {
@@ -560,7 +719,7 @@ body {
     width: 100%;
     height: 5px;
     border-radius: 3px;
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--track);
     outline: none;
     margin: 8px 0 4px;
 }
@@ -620,7 +779,7 @@ body {
     position: absolute;
     cursor: pointer;
     inset: 0;
-    background: rgba(255, 255, 255, 0.15);
+    background: var(--switch);
     transition: .35s;
     border-radius: 26px;
 }
@@ -687,9 +846,9 @@ input:checked+.toggle-slider::before {
 }
 
 input[type="time"] {
-    background: rgba(0, 0, 0, 0.25);
+    background: var(--field);
     border: 1px solid var(--border);
-    color: white;
+    color: var(--text);
     padding: 10px;
     border-radius: 8px;
     font-family: var(--font);
@@ -702,9 +861,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 /* --- Timezone Select --- */
 .timezone-select {
-    background: rgba(0, 0, 0, 0.25);
+    background: var(--field);
     border: 1px solid var(--border);
-    color: white;
+    color: var(--text);
     padding: 10px 12px;
     border-radius: 8px;
     font-family: var(--font);
@@ -716,7 +875,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 .timezone-select option {
     background: #1a1a2e;
-    color: #fff;
+    color: var(--text);
 }
 
 /* ==========================================================================
@@ -745,8 +904,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .action-btn.secondary-btn {
-    background: rgba(255, 255, 255, 0.08);
-    color: white;
+    background: var(--control);
+    color: var(--text);
 }
 
 .action-btn.outline-danger {
@@ -804,9 +963,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 .preset-name-input {
     width: 100%;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--bg-card);
     border: 1px solid var(--border);
-    color: white;
+    color: var(--text);
     padding: 14px;
     border-radius: 8px;
     font-family: var(--font);
@@ -838,8 +997,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 10px 40px var(--shadow);
+    border: 1px solid var(--border);
 }
 
 .timepicker-display {
@@ -882,8 +1041,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .am-pm-btn.active {
-    background: rgba(255, 255, 255, 0.1);
-    color: white;
+    background: var(--track);
+    color: var(--text);
 }
 
 .clock-container {
@@ -895,7 +1054,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .clock-face {
     width: 240px;
     height: 240px;
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--subtle);
     border-radius: 50%;
     position: relative;
     box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.2);
@@ -957,7 +1116,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .clock-number:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--track);
 }
 
 .clock-number.active {
@@ -969,14 +1128,14 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     font-weight: 500;
     padding: 8px 12px;
     border-radius: 8px;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--bg-card);
     border: 1px solid transparent;
     transition: border 0.2s;
 }
 
 .time-block:active .time-display {
     border-color: var(--accent);
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--control);
 }
 
 .primary-btn {
@@ -988,8 +1147,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .secondary-btn {
-    background: rgba(255, 255, 255, 0.08);
-    color: white;
+    background: var(--control);
+    color: var(--text);
     border: none;
     font-weight: 600;
 }
@@ -1168,7 +1327,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .color-entry {
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--subtle);
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 12px;
@@ -1258,7 +1417,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .duration-input-wrap {
     display: flex;
     align-items: center;
-    background: rgba(0, 0, 0, 0.25);
+    background: var(--field);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 6px 8px;
@@ -1458,7 +1617,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     align-items: center;
     justify-content: space-between;
     padding: 14px 16px;
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--subtle);
     border: 1px solid var(--border);
     border-radius: 12px;
     cursor: pointer;
@@ -1567,7 +1726,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .group-card:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--bg-card);
 }
 
 .group-card.dragging {
@@ -1724,7 +1883,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .group-page-btn, .group-delete-btn {
     padding: 6px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--bg-card);
     border: 1px solid var(--border);
     transition: background-color 0.2s, transform 0.1s;
     margin-top: auto;
@@ -1735,7 +1894,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .group-page-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--track);
 }
 
 .group-page-btn .material-icons-round,
@@ -1762,7 +1921,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .group-preset-btn:hover {
-    background: rgba(255, 255, 255, 0.1) !important;
+    background: var(--track) !important;
     border-color: rgba(255, 255, 255, 0.2) !important;
 }
 
@@ -1786,9 +1945,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 /* Settings Tile Button (subtle fallback) */
 .bonfire-lighter-tile-btn {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--control);
     border: 1px solid var(--border);
-    color: white;
+    color: var(--text);
     border-radius: 10px;
     padding: 8px 14px;
     font-size: 0.85rem;
@@ -1810,7 +1969,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 .bonfire-lighter-tile-btn .material-icons-round {
     font-size: 18px;
-    color: #ff9f43;
+    color: var(--fire);
 }
 
 /* Nav Item Bonfire State (only highlighted when currently active tab) */
@@ -2007,9 +2166,9 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .bonfire-actions-row .bonfire-action-btn.secondary-btn {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--control);
     border: 1px solid var(--border);
-    color: white;
+    color: var(--text);
 }
 
 .bonfire-actions-row .bonfire-action-btn.secondary-btn:hover {
@@ -2464,13 +2623,13 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 
 .group-bonfire-circle .flame-icon {
     font-size: 24px;
-    color: #ff9f43;
+    color: var(--fire);
 }
 
 .group-bonfire-log-btn {
-    background: rgba(255, 255, 255, 0.05) !important;
+    background: var(--bg-card) !important;
     border: 1px solid rgba(255, 159, 67, 0.35) !important;
-    color: #ff9f43 !important;
+    color: var(--fire) !important;
     font-weight: 500 !important;
 }
 
@@ -2479,15 +2638,15 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .group-bonfire-extinguish-btn {
-    background: rgba(255, 255, 255, 0.05) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    background: var(--bg-card) !important;
+    border: 1px solid var(--track) !important;
     color: var(--text-dim) !important;
     font-weight: 500 !important;
 }
 
 .group-bonfire-extinguish-btn:hover {
-    background: rgba(255, 255, 255, 0.1) !important;
-    color: #fff !important;
+    background: var(--track) !important;
+    color: var(--text) !important;
 }
 
 /* ==========================================================================
@@ -2518,7 +2677,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .ambient-mode-pill.mode-animated {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--control);
     border: 1px solid var(--border);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }
@@ -2558,7 +2717,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     justify-content: center;
     gap: 8px;
     padding: 12px 6px 10px;
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--subtle);
     border: 1px solid var(--border);
     border-radius: 14px;
     color: var(--text-dim);
@@ -2572,8 +2731,8 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 }
 
 .ambient-mode-tile:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--text-main);
+    background: var(--control);
+    color: var(--text);
     border-color: rgba(255, 255, 255, 0.22);
     transform: translateY(-1px);
 }
@@ -2581,7 +2740,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 .ambient-mode-tile.active {
     background: rgba(107, 76, 255, 0.16);
     border-color: var(--accent);
-    color: white;
+    color: var(--text);
     box-shadow: 0 0 18px var(--accent-glow);
 }
 
@@ -2625,4 +2784,45 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     margin: 0.5rem 0 0;
     max-width: 360px;
     text-align: center;
+}
+
+/* Light surfaces for controls with their own dark backgrounds. */
+:root[data-theme="light"] .timepicker-modal,
+:root[data-theme="light"] .timezone-select option {
+    background: var(--panel);
+}
+
+:root[data-theme="light"] .pwa-install-overlay {
+    background: var(--nav-bg);
+}
+
+:root[data-theme="light"] .dial-container {
+    background: var(--subtle);
+    box-shadow: inset 0 3px 10px var(--shadow);
+}
+
+:root[data-theme="light"] .dial-track {
+    stroke: var(--track);
+}
+
+:root[data-theme="light"] .cycle-mode-toggle,
+:root[data-theme="light"] .account-item:hover,
+:root[data-theme="light"] .bonfire-actions-row .secondary-btn:hover,
+:root[data-theme="light"] .pill-toggle-btn:hover:not(.active) {
+    background: var(--track);
+}
+
+:root[data-theme="light"] .settings-card,
+:root[data-theme="light"] .group-card,
+:root[data-theme="light"] .preset-btn:not(.add-new) {
+    box-shadow: 0 3px 12px rgba(27, 32, 63, 0.04);
+}
+
+:root[data-theme="light"] .group-last-tap {
+    opacity: 1;
+}
+
+:root[data-theme="light"] #qrScannerModal .secondary-btn {
+    background: #323442;
+    color: white;
 }
