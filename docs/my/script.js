@@ -182,6 +182,7 @@ let presets = [
 ];
 
 let editingPresetId = null;
+let editingPresetSnapshot = null;
 
 // Color picker instances (using iro.js)
 let mainColorPicker = null;
@@ -591,6 +592,7 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         username: decoded.u,
         password: decoded.p,
         reconnectPeriod: 5000,
+        resubscribe: false, // The connect handler subscribes on every connection.
         clean: true
     });
 
@@ -616,6 +618,9 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         fwVersion: initialSettings.fwVersion || localStorage.getItem("ll_fw_version_" + uid) || null,
         mySettings: initialSettings,
         presets: initialPresets,
+        personalPresets: initialPresets,
+        sharedPresets: loadSharedPresets(uid),
+        sharedReady: false,
         partnerSettings: initialPartnerSettings,
         partnerLastTapTimestamp: initialPartnerSettings ? (initialPartnerSettings.lastTapTimestamp || 0) : 0,
         pendingReadReceipt: false,
@@ -645,6 +650,12 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         // Settings & presets
         client.subscribe(topicFor(devId, "settings"));
         client.subscribe(topicFor(devId, "presets"));
+        state.sharedReady = false;
+        const sharedTopics = [devId, pDevId].map(id => topicFor(id, "shared_presets"));
+        client.subscribe(sharedTopics, { qos: 1 }, (err, granted) => {
+            state.sharedReady = !err && granted?.length === 2 && granted.every(g => g.qos < 128);
+            if (!state.sharedReady) console.warn("Shared preset subscriptions unavailable", err);
+        });
         client.subscribe(topicFor(pDevId, "settings"));
         // Bonfire State Topics
         client.subscribe(topicFor(devId, "bonfire"));
@@ -739,25 +750,20 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
                 console.error("Failed to parse incoming settings payload:", e);
             }
 
-        } else if (topic === topicFor(devId, "presets")) {
-            if (state.isSelfPublishingUi) return;
-
+        } else if (topic === topicFor(devId, "presets") ||
+                   topic === topicFor(devId, "shared_presets") ||
+                   topic === topicFor(pDevId, "shared_presets")) {
             try {
-                const incomingPresets = JSON.parse(msg);
-                if (Array.isArray(incomingPresets)) {
-                    state.presets = incomingPresets;
-                    const serialized = JSON.stringify(incomingPresets);
-                    localStorage.setItem("ll_presets_" + uid, serialized);
-                    updateGroupTilePresets(uid, incomingPresets);
-                    if (isActive) {
-                        presets = incomingPresets.slice();
-                        localStorage.setItem("ll_presets_" + devId, serialized);
-                        renderPresets();
-                        console.log("Applied remote presets from MQTT.");
-                    }
+                const items = JSON.parse(msg);
+                if (!Array.isArray(items)) return;
+                if (topic === topicFor(devId, "presets")) {
+                    applyAccountPresets(state, items);
+                } else {
+                    const author = topic === topicFor(devId, "shared_presets") ? devId : pDevId;
+                    receiveSharedPresets(state, items.filter(item => item?.by === author));
                 }
             } catch (e) {
-                console.error("Failed to parse incoming presets payload:", e);
+                console.error("Failed to apply presets:", e);
             }
 
         } else if (topic === topicFor(pDevId, "settings")) {
@@ -1276,37 +1282,50 @@ function publishSettings() {
     }
 }
 
-function publishPresets() {
-    const activeUid = localStorage.getItem("ll_uid");
-    const payload = JSON.stringify(presets);
-    if (activeUid) localStorage.setItem("ll_presets_" + activeUid, payload);
-    localStorage.setItem("ll_presets_" + myDeviceId, payload);
-
-    const activeState = activeUid ? backgroundMqttClients[activeUid] : null;
-    if (activeState) {
-        activeState.presets = presets.slice();
-        updateGroupTilePresets(activeUid, activeState.presets);
+function loadSharedPresets(uid) {
+    const latest = new Map();
+    try {
+        const records = JSON.parse(localStorage.getItem("ll_shared_presets_" + uid));
+        if (Array.isArray(records)) PresetSharing.merge(latest, records);
+    } catch (e) {
+        console.warn("Could not load shared presets", e);
     }
+    return latest;
+}
 
-    if (!mqttClient || !mqttClient.connected) return;
-
-    const topic = getTopic(myDeviceId, "presets");
-
-    setSelfPublishingForState(activeState, true);
-
-    mqttClient.publish(topic, payload, { retain: true, qos: 1 }, (err) => {
-        if (err) console.error("Failed to publish presets:", err);
-        else console.log("Presets published to MQTT and retained:", payload);
-    });
-
-    if (activeState) {
-        activeState.selfPublishResetTimer = setTimeout(() => {
-            activeState.selfPublishResetTimer = null;
-            activeState.isSelfPublishingUi = false;
-        }, 1000);
+function applyAccountPresets(state, list) {
+    // Reconcile each retained update against the original order. MQTT can
+    // deliver the personal list and either shared snapshot in any order.
+    state.personalPresets = list;
+    const next = PresetSharing.apply(list, state.sharedPresets, state.myDeviceId);
+    const payload = JSON.stringify(next);
+    state.presets = next;
+    localStorage.setItem("ll_presets_" + state.uid, payload);
+    updateGroupTilePresets(state.uid, next);
+    if (isActiveAccountUid(state.uid)) {
+        localStorage.setItem("ll_presets_" + state.myDeviceId, payload);
+        if (JSON.stringify(presets) !== payload) {
+            presets = next.slice();
+            renderPresets();
+        }
     }
 }
 
+function receiveSharedPresets(state, records) {
+    if (!PresetSharing.merge(state.sharedPresets, records)) return;
+    localStorage.setItem("ll_shared_presets_" + state.uid, JSON.stringify([...state.sharedPresets.values()]));
+    applyAccountPresets(state, state.personalPresets);
+}
+
+// Only publish our own ordering. Never write the partner's personal list.
+function publishPresets(state, list) {
+    applyAccountPresets(state, list);
+    if (!state.client.connected) return;
+    const topic = buildAccountTopic(state.delim, state.mqttUser, state.myDeviceId, "presets");
+    state.client.publish(topic, JSON.stringify(state.presets), { retain: true, qos: 1 }, err => {
+        if (err) showToast("Could not sync your signal list.", "error");
+    });
+}
 
 function applySettingsToUI() {
     // Brightness slider interface mappings
@@ -3860,6 +3879,13 @@ function renderPresets() {
         const nameSpan = document.createElement("span");
         nameSpan.className = "preset-name";
         nameSpan.innerText = p.name;
+        let badge;
+        if (p.shared) {
+            badge = document.createElement("span");
+            badge.className = "preset-shared-badge";
+            badge.textContent = "Shared";
+            nameSpan.appendChild(badge);
+        }
 
         btn.appendChild(nameSpan);
 
@@ -3871,22 +3897,22 @@ function renderPresets() {
             btn.appendChild(cycleIcon);
 
             // Multi-dot indicator
-            const dotsWrap = document.createElement("div");
+            const dotsWrap = document.createElement("span");
             dotsWrap.className = "preset-color-dots";
-            const showCount = Math.min(p.colors.length, 5);
+            const showCount = Math.min(p.colors.length, p.shared ? 3 : 5);
             for (let i = 0; i < showCount; i++) {
-                const miniDot = document.createElement("div");
+                const miniDot = document.createElement("span");
                 miniDot.className = "mini-dot";
                 miniDot.style.backgroundColor = p.colors[i].hex;
                 dotsWrap.appendChild(miniDot);
             }
-            if (p.colors.length > 5) {
+            if (p.colors.length > showCount) {
                 const overflow = document.createElement("span");
                 overflow.className = "dots-overflow";
-                overflow.innerText = "+" + (p.colors.length - 5);
+                overflow.innerText = "+" + (p.colors.length - showCount);
                 dotsWrap.appendChild(overflow);
             }
-            btn.appendChild(dotsWrap);
+            (badge || btn).appendChild(dotsWrap);
         } else {
             const dot = document.createElement("div");
             dot.className = "preset-color-dot";
@@ -3992,22 +4018,38 @@ function renderPresets() {
 }
 
 function openPresetModal(presetId = null) {
+    if (backgroundMqttClients[getActiveAccountUid()]?.pendingPreset) {
+        showToast("Your last change is still syncing.");
+        return;
+    }
     editingPresetId = presetId;
+    const original = presets.find(item => item.id === presetId);
+    editingPresetSnapshot = JSON.stringify(original);
+    document.getElementById("presetShared").checked = !!original?.shared;
+    document.getElementById("presetShareTitle").textContent =
+        "Share with " + (partnerName && partnerName !== "Partner" ? partnerName : "your partner");
+    updatePresetShareHint();
+    setPresetSaving(false);
     const modal = document.getElementById("presetModal");
     const title = document.getElementById("presetModalTitle");
     const nameInp = document.getElementById("presetName");
     const delBtn = document.getElementById("btnDeletePreset");
 
+    cycleColorEntries = [
+        { hex: original?.color || "#FF0000", hold: 30, trans: 10 },
+        { hex: "#0000FF", hold: 30, trans: 10 }
+    ];
+    selectedCycleIndex = 0;
     if (presetId) {
-        const p = presets.find(x => x.id === presetId);
+        const p = original;
         if (!p) return;
         title.innerText = "Edit Signal";
         nameInp.value = p.name;
         delBtn.classList.remove("hidden");
+        delBtn.textContent = p.shared ? "Delete for both" : "Delete Signal";
 
         if (p.type === 'cycle' && p.colors && p.colors.length > 0) {
             cycleColorEntries = p.colors.map(c => ({ ...c }));
-            selectedCycleIndex = 0;
             setPresetMode('cycle');
         } else {
             presetColorPicker.color.hexString = p.color;
@@ -4017,15 +4059,26 @@ function openPresetModal(presetId = null) {
         title.innerText = "New Signal";
         nameInp.value = "";
         presetColorPicker.color.hexString = mySettings.defaultColor || "#ffffff";
-        cycleColorEntries = [
-            { hex: "#FF0000", hold: 30, trans: 10 },
-            { hex: "#0000FF", hold: 30, trans: 10 }
-        ];
-        selectedCycleIndex = 0;
         delBtn.classList.add("hidden");
         setPresetMode('single');
     }
     modal.style.display = "block";
+    modal.querySelector(".modal-body").scrollTop = 0;
+}
+
+function updatePresetShareHint() {
+    const enabled = document.getElementById("presetShared").checked;
+    const shared = presets.find(p => p.id === editingPresetId)?.shared;
+    document.getElementById("presetShareHint").textContent = enabled
+        ? "Both of you can edit or delete it. Each of you chooses its position."
+        : shared ? "Saving keeps this signal only on your list and removes it from theirs."
+                 : "Only on your list. Turn on to add it to both lists.";
+}
+
+function setPresetSaving(saving) {
+    document.getElementById("btnSavePreset").disabled = saving;
+    document.getElementById("btnDeletePreset").disabled = saving;
+    document.getElementById("btnSavePreset").textContent = saving ? "Saving..." : "Save Signal";
 }
 
 function closePresetModal() {
@@ -4037,63 +4090,90 @@ function savePreset() {
     const name = document.getElementById("presetName").value.trim();
     if (!name) { alert("Please enter a name."); return; }
 
-    if (currentPresetMode === 'cycle') {
-        // Read durations from inputs before saving
+    const shared = document.getElementById("presetShared").checked;
+    // Both lamps have default_love and default_miss. Give a shared default
+    // its own ID so the partner's private default is left intact.
+    const id = !editingPresetId || (shared && editingPresetId.startsWith("default_"))
+        ? PresetSharing.newId() : editingPresetId;
+    const item = { id, name, color: presetColorPicker.color.hexString };
+    if (shared) item.shared = true;
+    if (currentPresetMode === "cycle") {
         syncCycleDurationsFromUI();
-
         if (cycleColorEntries.length < 2) {
             alert("A color cycle needs at least 2 colors.");
             return;
         }
-
-        const presetData = {
-            id: editingPresetId || ("p_" + Date.now()),
-            name,
-            color: cycleColorEntries[0].hex,  // First color for backwards compat display
-            type: 'cycle',
-            colors: cycleColorEntries.map(c => ({ ...c }))
-        };
-
-        if (editingPresetId) {
-            const idx = presets.findIndex(x => x.id === editingPresetId);
-            if (idx >= 0) presets[idx] = presetData;
-        } else {
-            presets.push(presetData);
-        }
-    } else {
-        const color = presetColorPicker.color.hexString;
-
-        if (editingPresetId) {
-            const p = presets.find(x => x.id === editingPresetId);
-            if (p) {
-                p.name = name;
-                p.color = color;
-                // Clear cycle data if switching from cycle to single
-                delete p.type;
-                delete p.colors;
-            }
-        } else {
-            presets.push({ id: "p_" + Date.now(), name, color });
-        }
+        item.type = "cycle";
+        item.colors = cycleColorEntries.map(c => ({ ...c }));
+        item.color = item.colors[0].hex;
     }
-
-    const activeUid = localStorage.getItem("ll_uid");
-    if (activeUid) localStorage.setItem("ll_presets_" + activeUid, JSON.stringify(presets));
-    localStorage.setItem("ll_presets_" + myDeviceId, JSON.stringify(presets));
-    publishPresets();
-    renderPresets();
-    closePresetModal();
+    commitPreset(item);
 }
 
 function deleteCurrentPreset() {
-    if (!confirm("Delete this signal preset?")) return;
-    presets = presets.filter(x => x.id !== editingPresetId);
-    const activeUid = localStorage.getItem("ll_uid");
-    if (activeUid) localStorage.setItem("ll_presets_" + activeUid, JSON.stringify(presets));
-    localStorage.setItem("ll_presets_" + myDeviceId, JSON.stringify(presets));
-    publishPresets();
-    renderPresets();
-    closePresetModal();
+    const current = presets.find(p => p.id === editingPresetId);
+    const prompt = current?.shared ? "Delete this shared signal for both of you?" : "Delete this signal preset?";
+    if (confirm(prompt)) commitPreset(null);
+}
+
+function commitPreset(item) {
+    const state = backgroundMqttClients[getActiveAccountUid()];
+    const index = presets.findIndex(p => p.id === editingPresetId);
+    const original = presets[index];
+    if (!state || state.pendingPreset) {
+        showToast("Please wait for the signal list to sync.", "error");
+        return;
+    }
+    if (editingPresetId && (!original || JSON.stringify(original) !== editingPresetSnapshot)) {
+        showToast("This signal changed. Reopen it to see the latest version.", "error");
+        return;
+    }
+
+    const next = presets.slice();
+    if (!item) next.splice(index, 1);
+    else if (!original || (item.shared && !original.shared)) {
+        if (original) next.splice(index, 1);
+        next.push(item);
+    } else next[index] = item;
+
+    if (!original?.shared && !item?.shared) {
+        publishPresets(state, next);
+        closePresetModal();
+        return;
+    }
+
+    if (!state.client.connected || !state.sharedReady) {
+        showToast("Shared signals need a connection to both MQTT preset topics. Try again when connected.", "error");
+        return;
+    }
+
+    const id = item?.id || original.id;
+    const change = PresetSharing.change(state.sharedPresets, state.myDeviceId, id, item?.shared ? item : null);
+    if (item?.shared) item.sharedSince = original?.sharedSince ?? change.revision;
+    const snapshot = new Map(state.sharedPresets);
+    snapshot.set(id, change);
+    const outgoing = [...snapshot.values()].filter(r => r.by === state.myDeviceId);
+    const topic = buildAccountTopic(state.delim, state.mqttUser, state.myDeviceId, "shared_presets");
+    state.pendingPreset = true;
+    setPresetSaving(true);
+    state.client.publish(topic, JSON.stringify(outgoing), { retain: true, qos: 1 }, err => {
+        state.pendingPreset = false;
+        if (backgroundMqttClients[state.uid] !== state) return;
+        const active = isActiveAccountUid(state.uid);
+        if (active) setPresetSaving(false);
+        if (err) {
+            if (active) showToast("Could not sync this shared signal. Please try again.", "error");
+            return;
+        }
+        receiveSharedPresets(state, [change]);
+        const latest = state.sharedPresets.get(id);
+        if (latest?.revision !== change.revision || latest.by !== change.by) {
+            if (active) showToast("This signal changed on another device. Please reopen it.", "error");
+            return;
+        }
+        publishPresets(state, next);
+        if (active) closePresetModal();
+    });
 }
 
 // ==========================================================================
@@ -5121,7 +5201,7 @@ function renderGroupsPage() {
             presetsHtml = `
                 <div class="group-presets-row" style="display: flex; gap: 10px; width: 100%; margin-top: 15px;">
                     ${topPresets.map(p => `
-                        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--track); color: var(--text); font-weight: 500; cursor: pointer; background: var(--bg-card); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${acct.uid}', ${JSON.stringify(p).replace(/"/g, '&quot;')}, event)">
+                        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--track); color: var(--text); font-weight: 500; cursor: pointer; background: var(--bg-card); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${acct.uid}', ${escapeHtml(JSON.stringify(p))}, event)">
                             <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; width: 100%;">${escapeHtml(p.name)}</span>
                         </button>
                     `).join('')}
@@ -5763,7 +5843,7 @@ function updateGroupTilePresets(uid, presetsList) {
     }
 
     container.innerHTML = topPresets.map(p => `
-        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--track); color: var(--text); font-weight: 500; cursor: pointer; background: var(--bg-card); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${uid}', ${JSON.stringify(p).replace(/"/g, '&quot;')}, event)">
+        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--track); color: var(--text); font-weight: 500; cursor: pointer; background: var(--bg-card); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${uid}', ${escapeHtml(JSON.stringify(p))}, event)">
             <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; width: 100%;">${escapeHtml(p.name)}</span>
         </button>
     `).join('');
@@ -5778,13 +5858,8 @@ function saveNewPresetsOrder() {
         return presets.find(p => p.id === id);
     }).filter(Boolean);
 
-    presets = newOrder;
-
-    const activeUid = localStorage.getItem("ll_uid");
-    if (activeUid) localStorage.setItem("ll_presets_" + activeUid, JSON.stringify(presets));
-    localStorage.setItem("ll_presets_" + myDeviceId, JSON.stringify(presets));
-
-    publishPresets();
+    const state = backgroundMqttClients[getActiveAccountUid()];
+    if (state && newOrder.length === presets.length) publishPresets(state, newOrder);
 }
 
 function updateGroupTileName(uid, name) {

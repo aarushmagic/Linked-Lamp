@@ -18,7 +18,7 @@
     </script>
 
     <meta name="theme-color" content="#0d0f17">
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
     <script src="theme.js"></script>
 
     <!-- Google Fonts -->
@@ -401,6 +401,18 @@
                 <input type="text" id="presetName" class="preset-name-input" placeholder="Signal Name (e.g. I Love You)"
                     maxlength="20">
 
+                <label class="preset-share" for="presetShared">
+                    <span>
+                        <span class="preset-share-title" id="presetShareTitle">Share with partner</span>
+                        <span class="desc" id="presetShareHint" aria-live="polite"></span>
+                    </span>
+                    <span class="toggle-switch">
+                        <input type="checkbox" id="presetShared" role="switch" aria-labelledby="presetShareTitle"
+                            aria-describedby="presetShareHint" onchange="updatePresetShareHint()">
+                        <span class="toggle-slider"></span>
+                    </span>
+                </label>
+
                 <!-- Mode Toggle -->
                 <div class="cycle-mode-toggle mt-3">
                     <button class="cycle-mode-btn active" id="btnModeSingle" onclick="setPresetMode('single')">
@@ -429,7 +441,7 @@
             </div>
 
             <div class="preset-modal-actions mt-3">
-                <button class="action-btn primary-btn" onclick="savePreset()">Save Signal</button>
+                <button class="action-btn primary-btn" id="btnSavePreset" onclick="savePreset()">Save Signal</button>
                 <button class="action-btn danger-btn hidden mt-2" id="btnDeletePreset"
                     onclick="deleteCurrentPreset()">Delete Signal</button>
             </div>
@@ -996,7 +1008,8 @@
         </div>
     </div>
 
-    <script src="script.js?v=3"></script>
+    <script src="preset-sharing.js"></script>
+    <script src="script.js?v=4"></script>
 </body>
 
 </html>

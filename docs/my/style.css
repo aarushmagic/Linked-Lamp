@@ -979,6 +979,57 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     border-color: var(--accent);
 }
 
+.preset-share {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 16px;
+    cursor: pointer;
+}
+
+.preset-share-title {
+    display: block;
+    font-size: 0.95rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.preset-share .desc {
+    display: block;
+    margin-top: 3px;
+}
+
+.preset-share .toggle-switch {
+    flex-shrink: 0;
+}
+
+.preset-share input:focus-visible + .toggle-slider {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.preset-shared-badge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+}
+
+.preset-shared-badge .preset-color-dots {
+    margin-left: 0;
+    gap: 2px;
+}
+
+#presetModal .preset-modal-actions {
+    gap: 8px;
+}
+
+#presetModal .action-btn:disabled {
+    opacity: 0.6;
+}
+
 .preset-modal-actions {
     display: flex;
     flex-direction: column;
