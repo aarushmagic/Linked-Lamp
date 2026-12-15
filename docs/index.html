@@ -1,260 +1,100 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Linked Lamp | Light Up Their Day</title>
-    <meta name="description"
-        content="An open-source, touch-activated Wi-Fi Friendship Lamp to stay connected with Friends, Family, and Significant Others across the globe.">
-    <meta name="robots" content="index" />
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-    <link rel="stylesheet" href="landing.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="index">
+    <meta name="description" content="Build a pair of open-source Wi-Fi friendship lamps. Tap one to light up the other in your color, anywhere in the world.">
+    <title>Linked Lamp | Open-source friendship lamps</title>
     <link rel="icon" type="image/png" href="images/logo.png">
+    <link rel="preload" href="fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="landing.css">
+    <script src="site.js" defer></script>
 </head>
-
-<body>
-
-    <!-- Ambient Background Effects -->
-    <div class="ambient-glow glow-1"></div>
-    <div class="ambient-glow glow-2"></div>
-
-    <nav class="navbar">
-        <div class="nav-content max-w">
-            <div class="logo">
-                <a href="index.html"
-                    style="color:inherit; text-decoration:none; display:flex; align-items:center; gap:10px;">
-                    <img src="images/logo.png" alt="Linked Lamp"
-                        style="height: 28px; width: 28px; object-fit: contain;">
-                    <span class="logo-text">Linked Lamp</span>
-                </a>
+<body class="index">
+    <a href="#main" class="skip">Skip to content</a>
+    <nav class="site-nav" aria-label="Main">
+        <div class="wrap">
+            <a class="brand" href="index.html"><img src="images/logo.png" width="38" height="38" alt="">Linked Lamp</a>
+            <button class="menu-toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu"><span></span></button>
+            <div class="menu" id="menu">
+                <a href="setup.html">Build guide</a>
+                <a href="usage.html">How to use</a>
+                <details class="tool-menu">
+                    <summary>Tools <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <div>
+                        <a href="setup-software.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg> Web flasher</a>
+                        <a href="serial.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 9l3 3-3 3m6 0h4"/></svg> Serial monitor</a>
+                        <a href="wifi-tool.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20v.1"/></svg> Wi-Fi tool</a>
+                    </div>
+                </details>
+                <a href="faq.html">FAQ</a>
             </div>
-            <div class="nav-links" style="margin-left: auto;">
-                <a href="my/" class="nav-btn primary">Dashboard</a>
-            </div>
+            <a class="dashboard" href="my/">Dashboard <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
         </div>
     </nav>
 
-    <!-- Mobile Nav Overlay -->
-    <!-- Hero Section -->
-    <header class="hero">
-        <div class="hero-content max-w">
-            <div class="hero-badge">100% Free & Open Source Software*</div>
-            <h1 class="hero-title">Lighting the Distance Between You.</h1>
-            <p class="hero-subtitle">
-                Designed for Friends, Family, and Significant Others.<br>
-                When you tap your lamp, theirs lights up with your chosen color. Anywhere in the world.
-            </p>
-            <div class="hero-cta">
-                <a href="setup.html" class="btn primary-btn pulse-hover">Get Started</a>
-                <a href="#how-it-works" class="btn outline-btn">See How It Works</a>
-            </div>
-        </div>
-
-        <!-- Interactive 3D Mockup Container (Glassmorphism card for visual flair) -->
-        <div class="hero-visual">
-            <div class="glass-card visual-card">
-                <div class="lamp-illustration">
-                    <div class="lamp-base"></div>
-                    <div class="lamp-body"></div>
-                    <!-- The light that animates -->
-                    <div class="lamp-light pulse-light"></div>
-                </div>
-                <div class="visual-text">
-                    <h3>Tap to light up their day.</h3>
-                    <p>Instant synchronization over any encrypted MQTT Broker.</p>
+    <main id="main">
+        <section class="hero wrap">
+            <div>
+                <p class="eyebrow"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M6 17a6 6 0 0 1 12 0M12 3v4M3 7l3 3m15-3-3 3M7 21h10"/></svg> Open-source friendship lamps</p>
+                <h1>A tap here.<br><em>A glow there.</em></h1>
+                <p class="lead">Build a pair of Wi-Fi lamps. Tap yours and the other lamp lights up in your color, anywhere in the world.</p>
+                <div class="actions">
+                    <a class="btn primary-btn" href="setup.html">Build your lamps <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+                    <a class="text-link" href="#how-it-works">How it works <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
                 </div>
             </div>
-        </div>
-    </header>
+            <img class="hero-photo" src="images/lamps_hero.jpg" width="1024" height="768" fetchpriority="high"
+                alt="A pair of Linked Lamps glowing yellow and turquoise on a wooden table">
+        </section>
 
-    <!-- Features Section -->
-    <section id="features" class="features-section max-w">
-        <div class="section-header">
-            <h2>Crafted for Connection.</h2>
-            <p>Every detail of the Linked Lamp is designed to feel magical, personal, and profoundly simple.</p>
-        </div>
+        <section id="how-it-works" class="story wrap">
+            <img src="images/blue_lamp.jpg" alt="A blue Linked Lamp next to a laptop" width="3283" height="2345" loading="lazy">
+            <div>
+                <h2>How it works</h2>
+                <ol class="guide-links">
+                    <li><a href="setup-parts.html"><strong>Choose your parts</strong>
+                            <span>Print two enclosures. For each lamp, choose a custom PCB or a NeoPixel ring. You can mix the two.</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+                    <li><a href="setup-assembly.html"><strong>Wire the lamps</strong>
+                            <span>Connect the lights and touch sensor to the ESP32 inside each base.</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+                    <li><a href="setup-software.html"><strong>Link the pair</strong>
+                            <span>Flash the firmware in your browser. Connect both lamps to Wi-Fi and use the same MQTT broker to pass taps between them.</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a></li>
+                </ol>
+            </div>
+        </section>
 
-        <div class="feature-grid mobile-feature-grid">
-            <div class="feature-card glass-card">
-                <div class="feature-icon" style="color: #ff4757;"><span class="material-icons-round">palette</span>
-                </div>
-                <h3>Infinite Colors</h3>
-                <p>Choose any color to represent your mood. Send a vibrant yellow for joy, or a peaceful blue for
-                    thinking of you.</p>
+        <section id="features" class="story wrap">
+            <div>
+                <h2>Make a color mean something.</h2>
+                <p>Maybe amber means “I’m home” and blue means “I miss you.” Hold the touch sensor to pick a color, then tap to send it. Their lamp pulses gently for 20 seconds before settling into a steady glow.</p>
+                <p>In the dashboard, you can save color sequences, set quiet hours, or leave a soft ambient light on between taps.</p>
+                <a class="text-link" href="usage.html">Learn the gestures <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
             </div>
+            <img src="images/red_lamp.jpg" alt="A red Linked Lamp reflected in a tabletop" width="2210" height="1625" loading="lazy">
+        </section>
 
-            <div class="feature-card glass-card">
-                <div class="feature-icon" style="color: #2ed573;"><span class="material-icons-round">language</span>
-                </div>
-                <h3>Global Range</h3>
-                <p>Powered by your choice of MQTT Broker. If both lamps have Wi-Fi, distance doesn't matter.</p>
+        <section class="project wrap">
+            <div>
+                <h2>Build your own pair</h2>
+                <p>The print files, electronics designs, and software are free and open source. You supply the parts and choose your MQTT provider.</p>
             </div>
+            <div class="actions">
+                <a href="setup.html" class="btn primary-btn">Build guide <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+                <a href="faq.html" class="text-link">Read the FAQ <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+            </div>
+        </section>
+    </main>
 
-            <div class="feature-card glass-card">
-                <div class="feature-icon" style="color: #6b4cff;"><span class="material-icons-round">app_shortcut</span>
-                </div>
-                <h3>Powerful Web App</h3>
-                <p>Control durations, night modes, colors, and save your favorite "signals" (presets) via a sleek web
-                    app—open on any device with a browser.</p>
-            </div>
-
-            <div class="feature-card glass-card">
-                <div class="feature-icon" style="color: #ffa502;"><span class="material-icons-round">nights_stay</span>
-                </div>
-                <h3>Smart Night Mode</h3>
-                <p>Set a timezone-aware sleep schedule using NTP. Taps received during night mode will illuminate the
-                    lamp dimly (or keep it off)
-                    so you never get woken up.</p>
-            </div>
-
-            <div class="feature-card glass-card">
-                <div class="feature-icon" style="color: #00d2d3;"><span class="material-icons-round">wb_twilight</span>
-                </div>
-                <h3>Ambient Glow</h3>
-                <p>Keep your lamp glowing gently at 10% of your daytime brightness when inactive. Pick any color to set
-                    a subtle mood
-                    in your room.</p>
-            </div>
-
-            <div class="feature-card glass-card">
-                <div class="feature-icon" style="color: #ff6b81;"><span class="material-icons-round">auto_awesome</span>
-                </div>
-                <h3>Color Cycle Presets</h3>
-                <p>Send animated multi-color sequences from the web app. Each color can have its own hold and transition
-                    time for beautiful flowing patterns.</p>
-            </div>
-        </div>
-
-        <!-- Desktop Features Rows -->
-        <div class="desktop-feature-rows">
-        <!-- Row 1 -->
-        <div class="feature-row">
-            <div class="feature-text">
-                <h2>Open Source. Build It Your Way.</h2>
-                <p>Flash the firmware directly from your browser. Use our custom PCB or wire up your own WS2812B NeoPixel ring. The entire project is 100% free and open source, complete with a powerful web dashboard to control settings.</p>
-                <div class="feature-badges">
-                    <span class="feature-badge"><span class="material-icons-round" style="color: #6b4cff;">memory</span> Web Flasher</span>
-                    <span class="feature-badge"><span class="material-icons-round" style="color: #2ed573;">dashboard</span> Dashboard</span>
-                </div>
-            </div>
-            <div class="feature-image">
-                <img src="images/blue_lamp.jpg" alt="Web Flasher and Lamp">
-            </div>
-        </div>
-
-        <!-- Row 2 -->
-        <div class="feature-row reverse">
-            <div class="feature-text">
-                <h2>Set the Mood.</h2>
-                <p>Choose any color to represent how you feel. When inactive, the lamp maintains a gentle ambient glow. With Smart Night Mode, the lamp dims automatically based on your timezone so you're never woken up by a bright tap.</p>
-                <div class="feature-badges">
-                    <span class="feature-badge"><span class="material-icons-round" style="color: #ff4757;">palette</span> Infinite Colors</span>
-                    <span class="feature-badge"><span class="material-icons-round" style="color: #ffa502;">nights_stay</span> Night Mode</span>
-                </div>
-            </div>
-            <div class="feature-image">
-                <img src="images/red_lamp.jpg" alt="Red Lamp">
-            </div>
-        </div>
-
-        <!-- Row 3 -->
-        <div class="feature-row">
-            <div class="feature-text">
-                <h2>Stay Linked Anywhere.</h2>
-                <p>Powered by your choice of encrypted MQTT Broker. As long as both lamps have Wi-Fi, distance doesn't matter. A single tap sends your chosen color to their lamp instantly, anywhere on Earth.</p>
-                <div class="feature-badges">
-                    <span class="feature-badge"><span class="material-icons-round" style="color: #00d2d3;">language</span> Global Range</span>
-                    <span class="feature-badge"><span class="material-icons-round" style="color: #ff6b81;">auto_awesome</span> Color Cycles</span>
-                </div>
-            </div>
-            <div class="feature-image">
-                <img src="images/lamps_hero.jpg" alt="Two Lamps Connected">
-            </div>
-        </div>
-    </section>
-
-    <!-- How It Works Section -->
-    <section id="how-it-works" class="features-section max-w" style="padding-top: 8vh;">
-        <div class="section-header">
-            <h2>How It Works</h2>
-            <p>Three simple steps from a box of parts to a glowing connection.</p>
-        </div>
-
-        <div class="feature-grid" style="grid-template-columns: repeat(3, 1fr);">
-            <div class="feature-card glass-card" style="text-align: center;">
-                <div class="feature-icon" style="color: #ff6b81;">
-                    <span class="material-icons-round">handyman</span>
-                </div>
-                <h3>1. Build It</h3>
-                <p>3D print the enclosure. Solder the LEDs onto the custom PCB, or simply use a WS2812B NeoPixel Ring!
-                    Wire up the ESP32 and touch sensor.
-                    All files are provided free.</p>
-            </div>
-
-            <div class="feature-card glass-card" style="text-align: center;">
-                <div class="feature-icon" style="color: #70a1ff;">
-                    <span class="material-icons-round">memory</span>
-                </div>
-                <h3>2. Flash It</h3>
-                <p>Use our <a href="setup.html" style="color: var(--accent);">Setup Wizard</a> to enter your details and
-                    flash the firmware directly from your browser — no coding required. Chrome and Edge support
-                    one-click flashing.</p>
-            </div>
-
-            <div class="feature-card glass-card" style="text-align: center;">
-                <div class="feature-icon" style="color: #2ed573;">
-                    <span class="material-icons-round">touch_app</span>
-                </div>
-                <h3>3. Tap It</h3>
-                <p>Place both lamps on Wi-Fi, and you're connected. A single tap sends your color to their lamp —
-                    instantly, anywhere on Earth.</p>
-            </div>
-        </div>
-    </section>
-
-    <!-- Call to Action Section -->
-    <section class="cta-section">
-        <div class="cta-container max-w">
-            <h2>Ready to build your Linked Lamp?</h2>
-            <p>We provide the 3D files, the PCB schematics, and the software absolutely free. Use our PCB or your own
-                WS2812B NeoPixel Ring.</p>
-            <div class="cta-buttons mt-3">
-                <a href="setup.html" class="btn primary-btn">Launch Setup Guide</a>
-                <a href="faq.html" class="btn secondary-btn">Read the FAQ</a>
-            </div>
-        </div>
-    </section>
-
-    <!-- Footer -->
-    <footer>
-        <div class="footer-content max-w">
-            <div class="footer-brand">
-                <img src="images/logo.png" alt="Linked Lamp" style="height: 24px; width: 24px; object-fit: contain;">
-                Linked
-                Lamp
-            </div>
-            <p>&copy; 2026 Aarush Magic. An Open Source Project.</p>
-            <div class="footer-links">
-                <a href="privacy.html">Privacy</a>
-                <a href="terms.html">Terms</a>
-                <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub Repository</a>
-            </div>
+    <footer class="site-footer">
+        <div class="wrap">
+            <p>© 2026 Aarush Magic</p>
+            <a href="privacy.html">Privacy</a>
+            <a href="terms.html">Terms</a>
+            <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub ↗</a>
         </div>
     </footer>
 
-    <script>
-        // Toggle navigation bar styling dynamically on page scroll
-        window.addEventListener("scroll", () => {
-            const nav = document.querySelector(".navbar");
-            if (window.scrollY > 50) {
-                nav.classList.add("scrolled");
-            } else {
-                nav.classList.remove("scrolled");
-            }
-        });
-    </script>
 </body>
-
 </html>

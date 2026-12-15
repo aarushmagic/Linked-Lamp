@@ -1,176 +1,141 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <title>Privacy Policy | Linked Lamp</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-    <link rel="stylesheet" href="landing.css">
     <link rel="icon" type="image/png" href="images/logo.png">
-    <style>
-        .legal-container {
-            max-width: 800px;
-            margin: 15vh auto 10vh;
-        }
-
-        .legal-container h1 {
-            font-size: 3rem;
-            margin-bottom: 2rem;
-        }
-
-        .legal-container h2 {
-            font-size: 1.8rem;
-            margin: 2rem 0 1rem;
-            color: var(--accent);
-        }
-
-        .legal-container p {
-            color: var(--text-dim);
-            margin-bottom: 1rem;
-            line-height: 1.7;
-        }
-
-        .legal-container ul {
-            color: var(--text-dim);
-            margin-left: 20px;
-            margin-bottom: 1rem;
-            line-height: 1.7;
-        }
-
-        .legal-container li {
-            margin-bottom: 0.5rem;
-        }
-    </style>
+    <link rel="preload" href="fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="landing.css">
+    <link rel="stylesheet" href="guides.css">
+    <script src="site.js" defer></script>
 </head>
-
-<body>
-    <nav class="navbar scrolled">
-        <div class="nav-content max-w">
-            <div class="logo">
-                <a href="index.html"
-                    style="color:inherit; text-decoration:none; display:flex; align-items:center; gap:10px;">
-                    <img src="images/logo.png" alt="Linked Lamp"
-                        style="height: 28px; width: 28px; object-fit: contain;">
-                    <span class="logo-text">Linked Lamp</span>
-                </a>
+<body class="privacy">
+    <a href="#main" class="skip">Skip to content</a>
+    <nav class="site-nav" aria-label="Main">
+        <div class="wrap">
+            <a class="brand" href="index.html"><img src="images/logo.png" width="38" height="38" alt="">Linked Lamp</a>
+            <button class="menu-toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu"><span></span></button>
+            <div class="menu" id="menu">
+                <a href="setup.html">Build guide</a>
+                <a href="usage.html">How to use</a>
+                <details class="tool-menu">
+                    <summary>Tools <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <div>
+                        <a href="setup-software.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg> Web flasher</a>
+                        <a href="serial.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 9l3 3-3 3m6 0h4"/></svg> Serial monitor</a>
+                        <a href="wifi-tool.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20v.1"/></svg> Wi-Fi tool</a>
+                    </div>
+                </details>
+                <a href="faq.html">FAQ</a>
             </div>
-            <div class="nav-links" style="margin-left: auto;">
-                <a href="my/" class="nav-btn primary">Dashboard</a>
-            </div>
+            <a class="dashboard" href="my/">Dashboard <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
         </div>
     </nav>
 
-    <div class="legal-container max-w">
-        <h1>Privacy Policy</h1>
-        <p><strong>Last Updated:</strong> May 2026</p>
+    <main id="main" class="wrap reading">
+        <nav class="contents" aria-label="On this page">
+            <strong>On this page</strong>
+            <a href="#section-1">Data collection</a>
+            <a href="#section-2">Local storage & IDs</a>
+            <a href="#section-3">Third parties</a>
+            <a href="#section-4">Security risks</a>
+            <a href="#section-5">Open source</a>
+        </nav>
+        <article class="prose">
+            <h1>Privacy Policy</h1>
+            <p><strong>Last Updated:</strong> May 2026</p>
 
-        <h2>1. No Centralized Data Collection</h2>
-        <p>The Linked Lamp is a decentralized, open-source Do-It-Yourself (DIY) hardware and software project. The
-            maintainers, creators, and contributors of the Linked Lamp project <strong>do not own, operate, or maintain
+            <h2 id="section-1">1. No Centralized Data Collection</h2>
+            <p>The Linked Lamp is a decentralized, open-source Do-It-Yourself (DIY) hardware and software project. The
+                maintainers, creators, and contributors of the Linked Lamp project <strong>do not own, operate, or maintain
                 any backend servers that collect, store, process, or transmit your personal data</strong>. We do not
             collect telemetry, IP addresses, usage statistics, or device identifiers.</p>
 
-        <h2>2. Local Execution, Plaintext Storage, and Unique IDs</h2>
-        <p>All setup and configuration tools provided on this website execute 100% locally within your web browser. When
+            <h2 id="section-2">2. Local Execution, Plaintext Storage, and Unique IDs</h2>
+            <p>All setup and configuration tools provided on this website execute 100% locally within your web browser. When
             you use the Setup Guide or the Web Serial API (WiFi Configuration & Serial Tool) to configure your lamp:</p>
-        <ul>
-            <li>Your Wi-Fi SSID, Wi-Fi password, MQTT broker credentials, and personal identifiers are written directly
+            <ul>
+                <li>Your Wi-Fi SSID, Wi-Fi password, MQTT broker credentials, and personal identifiers are written directly
                 from your browser to your physical ESP32 device via USB.</li>
-            <li>No configuration data is transmitted over the internet to our servers.</li>
-            <li>The Web App dashboard uses your browser's LocalStorage and IndexedDB to cache user interface settings,
-                presets, and your raw MQTT connection credentials (broker URL, username, and password). This data
+                <li>No configuration data is transmitted over the internet to our servers.</li>
+                <li>The Web App dashboard uses your browser's LocalStorage and IndexedDB to cache user interface settings,
+                    presets, and your raw MQTT connection credentials (broker URL, username, and password). This data
                 remains on your local device and is never uploaded to the project maintainers.</li>
-            <li><strong>The "Unique ID" (UID) Sharing Risk:</strong> The Web App encodes your MQTT broker host,
-                username, password, and device ID into a single string called the "Unique ID" (UID). This is designed as
-                a convenience feature to easily link your partner's device. <strong>You must acknowledge that this UID
+                <li><strong>The "Unique ID" (UID) Sharing Risk:</strong> The Web App encodes your MQTT broker host,
+                    username, password, and device ID into a single string called the "Unique ID" (UID). This is designed as
+                    a convenience feature to easily link your partner's device. <strong>You must acknowledge that this UID
                     is formatted using standard Base64url encoding, which is NOT a secure form of encryption.</strong>
-                Anyone with access to your UID can instantly decode it to reveal your raw, plaintext MQTT broker
-                credentials. Treat your Unique ID as highly sensitive, secret information. Never share it over public,
+                        Anyone with access to your UID can instantly decode it to reveal your raw, plaintext MQTT broker
+                        credentials. Treat your Unique ID as highly sensitive, secret information. Never share it over public,
                 unencrypted, or untrusted communication channels.</li>
-        </ul>
+            </ul>
 
-        <h2>3. Third-Party Service Providers</h2>
-        <p>To function, the Linked Lamp relies entirely on third-party infrastructure. <strong>None of these third-party
+            <h2 id="section-3">3. Third-Party Service Providers</h2>
+            <p>To function, the Linked Lamp relies entirely on third-party infrastructure. <strong>None of these third-party
                 services are affiliated with, endorsed by, or operated by the Linked Lamp project.</strong> You
-            acknowledge that your data is subject to the privacy practices of these third parties, for which we have no
+                    acknowledge that your data is subject to the privacy practices of these third parties, for which we have no
             control or liability:</p>
-        <ul>
-            <li><strong>MQTT Brokers (e.g., EMQX, HiveMQ, AWS IoT):</strong> Your lamp communicates over the
-                internet by routing messages through your chosen MQTT broker. Payloads (color hex codes, tap durations),
-                connection metadata, and your home network's IP address are visible to and processed by your broker.
-            </li>
-            <li><strong>Public Content Delivery Networks (CDNs - unpkg.com & jsDelivr):</strong> This static website and
-                the Web App dashboard dynamically load open-source scripts and UI components (including
-                <code>mqtt.js</code>, <code>iro.js</code>, and <code>esptool-js</code>) from public CDN networks at
-                runtime. When your browser requests these libraries, your IP address, user-agent string, and referrer
-                headers are transmitted to and processed by <code>unpkg.com</code> and <code>jsdelivr.net</code> in
+            <ul>
+                <li><strong>MQTT Brokers (e.g., EMQX, HiveMQ, AWS IoT):</strong> Your lamp communicates over the
+                    internet by routing messages through your chosen MQTT broker. Payloads (color hex codes, tap durations),
+                    connection metadata, and your home network's IP address are visible to and processed by your broker.
+                </li>
+                <li><strong>Public Content Delivery Networks (CDNs - unpkg.com & jsDelivr):</strong> This static website and
+                    the Web App dashboard dynamically load open-source scripts and UI components (including
+                    <code>mqtt.js</code>, <code>iro.js</code>, and <code>esptool-js</code>) from public CDN networks at
+                        runtime. When your browser requests these libraries, your IP address, user-agent string, and referrer
+                    headers are transmitted to and processed by <code>unpkg.com</code> and <code>jsdelivr.net</code> in
                 accordance with their respective Privacy Policies.</li>
-            <li><strong>Web Hosting & Domain Routing (GitHub Pages & Cloudflare):</strong> This static website and the
-                Web App are hosted via GitHub Pages, with domain routing provided by Cloudflare. Both GitHub and
-                Cloudflare may collect standard server access logs, including your IP address and user-agent string, in
+                <li><strong>Web Hosting & Domain Routing (GitHub Pages & Cloudflare):</strong> This static website and the
+                    Web App are hosted via GitHub Pages, with domain routing provided by Cloudflare. Both GitHub and
+                    Cloudflare may collect standard server access logs, including your IP address and user-agent string, in
                 accordance with their respective Privacy Policies.</li>
-            <li><strong>Over-The-Air (OTA) Updates (GitHub):</strong> The firmware does not periodically or automatically check
-                for updates. Instead, updates are strictly triggered on-demand when an update command is sent via the Web App. When
+                <li><strong>Over-The-Air (OTA) Updates (GitHub):</strong> The firmware does not periodically or automatically check
+                    for updates. Instead, updates are strictly triggered on-demand when an update command is sent via the Web App. When
                 applying an update, the lamp downloads the binary from GitHub's servers, which exposes your IP address to GitHub.</li>
-            <li><strong>Public DNS (Google & Cloudflare):</strong> To ensure reliable connectivity, the Linked Lamp
-                firmware explicitly configures your ESP32 to use public DNS servers (<code>8.8.8.8</code> provided by
-                Google and <code>1.1.1.1</code> provided by Cloudflare). This means your lamp's DNS queries are routed
+                <li><strong>Public DNS (Google & Cloudflare):</strong> To ensure reliable connectivity, the Linked Lamp
+                    firmware explicitly configures your ESP32 to use public DNS servers (<code>8.8.8.8</code> provided by
+                    Google and <code>1.1.1.1</code> provided by Cloudflare). This means your lamp's DNS queries are routed
                 through and processed by these entities.</li>
-        </ul>
+            </ul>
 
-        <h2>4. Data Security Risks and Firmware Limitations</h2>
-        <p>Because this is a DIY project, it is your responsibility to secure your MQTT broker and home network. You
+            <h2 id="section-4">4. Data Security Risks and Firmware Limitations</h2>
+            <p>Because this is a DIY project, it is your responsibility to secure your MQTT broker and home network. You
             must understand the following security architecture decisions implemented in this open-source project:</p>
-        <ul>
-            <li><strong>Plaintext MQTT vs. TLS:</strong> If you configure your lamp to use unencrypted MQTT (port 1883)
-                rather than MQTT over TLS (port 8883), your network traffic will be transmitted in plaintext and may be
+            <ul>
+                <li><strong>Plaintext MQTT vs. TLS:</strong> If you configure your lamp to use unencrypted MQTT (port 1883)
+                    rather than MQTT over TLS (port 8883), your network traffic will be transmitted in plaintext and may be
                 intercepted by network operators or malicious actors.</li>
-            <li><strong>Bypassed Server Certificate Validation (setInsecure):</strong> To enable a flexible,
-                broker-agnostic design, prevent connectivity failures when root CAs expire, and bypass dependencies on
-                local clock synchronization (NTP), the firmware is explicitly programmed to disable SSL/TLS Certificate
-                Authority (CA) validation (by calling <code>espClientSecure.setInsecure()</code>). <strong>While the
+                <li><strong>Bypassed Server Certificate Validation (setInsecure):</strong> To enable a flexible,
+                    broker-agnostic design, prevent connectivity failures when root CAs expire, and bypass dependencies on
+                    local clock synchronization (NTP), the firmware is explicitly programmed to disable SSL/TLS Certificate
+                    Authority (CA) validation (by calling <code>espClientSecure.setInsecure()</code>). <strong>While the
                     connection is encrypted, the lamp does not verify the identity of the remote server.</strong>
-                Consequently, the firmware is vulnerable to Man-in-the-Middle (MitM) certificate spoofing, interception,
-                and credential hijacking if connected to compromised, public, or untrusted network environments. By
-                compiling and flashing this open-source software, you assume all risks associated with this security
+                        Consequently, the firmware is vulnerable to Man-in-the-Middle (MitM) certificate spoofing, interception,
+                        and credential hijacking if connected to compromised, public, or untrusted network environments. By
+                        compiling and flashing this open-source software, you assume all risks associated with this security
                 compromise. We are not responsible for any unauthorized access to your devices, network, or data.</li>
-            <li><strong>Unauthenticated & Unsigned Remote OTA Updates:</strong> The firmware is programmed to process Over-The-Air (OTA) update commands pushed over your MQTT trigger feed. Because this update channel is entirely unauthenticated, lacks cryptographic binary signature verification, and bypasses TLS certificate validation, anyone with write access to your MQTT topic can force your lamp to flash arbitrary, unverified third-party binaries. This creates a risk of remote code execution, which could be used to compromise your local home network. By deploying this software, you acknowledge and assume this risk.</li>
-        </ul>
+                <li><strong>Unauthenticated & Unsigned Remote OTA Updates:</strong> The firmware is programmed to process Over-The-Air (OTA) update commands pushed over your MQTT trigger feed. Because this update channel is entirely unauthenticated, lacks cryptographic binary signature verification, and bypasses TLS certificate validation, anyone with write access to your MQTT topic can force your lamp to flash arbitrary, unverified third-party binaries. This creates a risk of remote code execution, which could be used to compromise your local home network. By deploying this software, you acknowledge and assume this risk.</li>
+            </ul>
 
-        <h2>5. Open Source Transparency</h2>
-        <p>The source code for the Linked Lamp firmware and web interface is publicly available under the <strong>GNU
+            <h2 id="section-5">5. Open Source Transparency</h2>
+            <p>The source code for the Linked Lamp firmware and web interface is publicly available under the <strong>GNU
                 General Public License v3.0 (GPLv3)</strong>. You are encouraged to review, audit, and modify the code
             to suit your personal privacy requirements.</p>
+            <a class="text-link" href="index.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Return home</a>
+        </article>
+    </main>
 
-        <a href="index.html" class="nav-btn outline-btn mt-3"
-            style="border: 1px solid var(--border); padding: 10px 20px; border-radius: 8px; text-decoration: none; color: var(--text); display: inline-block; margin-top: 2rem;">Return
-            to Home</a>
-    </div>
-
-    <!-- Footer -->
-    <footer>
-        <div class="footer-content max-w">
-            <div class="footer-brand">
-                <img src="images/logo.png" alt="Linked Lamp" style="height: 24px; width: 24px; object-fit: contain;">
-                Linked Lamp
-            </div>
-            <p>&copy; 2026 Aarush Magic. An Open Source Project.</p>
-            <div class="footer-links">
-                <a href="privacy.html">Privacy</a>
-                <a href="terms.html">Terms</a>
-                <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub Repository</a>
-            </div>
-        </div>
-        <div class="max-w mt-3" style="text-align: center; font-size: 0.8rem; color: var(--text-dim); padding: 0 20px;">
-            * The Linked Lamp software and hardware designs are open source. Third-party services required for
-            connectivity (such as EMQX, HiveMQ, or AWS) are proprietary and governed by their respective owners.
+    <footer class="site-footer">
+        <div class="wrap">
+            <p>© 2026 Aarush Magic</p>
+            <a href="privacy.html">Privacy</a>
+            <a href="terms.html">Terms</a>
+            <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub ↗</a>
         </div>
     </footer>
 
-    <script>
-    </script>
 </body>
-
 </html>

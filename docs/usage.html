@@ -1,487 +1,302 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="index" />
-    <title>Linked Lamp | How to Use</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-    <link rel="stylesheet" href="landing.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="index">
+    <title>How to use your lamp | Linked Lamp</title>
     <link rel="icon" type="image/png" href="images/logo.png">
-    <style>
-        .usage-container {
-            max-width: 800px;
-            margin: 14vh auto 6vh;
-        }
-
-        .usage-container h1 {
-            font-size: 2.8rem;
-            margin-bottom: 0.8rem;
-            text-align: center;
-        }
-
-        .usage-container .subtitle {
-            color: var(--text-dim);
-            font-size: 1.05rem;
-            text-align: center;
-            max-width: 650px;
-            margin: 0 auto 2.5rem;
-            line-height: 1.7;
-        }
-
-        .usage-section {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
-            padding: 2rem 2.5rem;
-            margin-bottom: 1.5rem;
-        }
-
-        .usage-section h2 {
-            font-size: 1.4rem;
-            margin-bottom: 1rem;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .usage-section h2 .material-icons-round {
-            font-size: 1.5rem;
-        }
-
-        .usage-section p {
-            color: var(--text-dim);
-            line-height: 1.7;
-            margin-bottom: 1rem;
-        }
-
-        .usage-section p:last-child {
-            margin-bottom: 0;
-        }
-
-        .usage-section strong {
-            color: white;
-        }
-
-        .usage-section code {
-            background: rgba(107, 76, 255, 0.12);
-            padding: 2px 7px;
-            border-radius: 5px;
-            font-size: 0.9em;
-            color: var(--accent);
-        }
-
-        /* Gesture table */
-        .gesture-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 1rem 0;
-        }
-
-        .gesture-table th,
-        .gesture-table td {
-            padding: 12px 16px;
-            text-align: left;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .gesture-table th {
-            color: var(--text);
-            font-weight: 600;
-            font-size: 0.9rem;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        .gesture-table td {
-            color: var(--text-dim);
-        }
-
-        .gesture-table td:first-child {
-            color: white;
-            font-weight: 500;
-            white-space: nowrap;
-        }
-
-        .gesture-table tr:last-child td {
-            border-bottom: none;
-        }
-
-        /* Numbered steps */
-        .step-list {
-            counter-reset: usage-step;
-            list-style: none;
-            padding: 0;
-            margin: 0;
-        }
-
-        .step-list li {
-            counter-increment: usage-step;
-            position: relative;
-            padding: 12px 0 12px 44px;
-            border-bottom: 1px solid var(--border);
-            color: var(--text-dim);
-            line-height: 1.7;
-        }
-
-        .step-list li:last-child {
-            border-bottom: none;
-        }
-
-        .step-list li::before {
-            content: counter(usage-step);
-            position: absolute;
-            left: 0;
-            top: 14px;
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            background: rgba(107, 76, 255, 0.15);
-            color: var(--accent);
-            font-weight: 700;
-            font-size: 0.85rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .step-list li strong {
-            color: white;
-        }
-
-        /* Tip box */
-        .tip-box {
-            background: rgba(46, 213, 115, 0.08);
-            border-left: 3px solid #2ed573;
-            padding: 12px 16px;
-            border-radius: 0 8px 8px 0;
-            margin: 12px 0 0;
-            font-size: 0.9rem;
-            line-height: 1.6;
-            color: var(--text-dim);
-        }
-
-        .tip-box strong {
-            color: #2ed573;
-        }
-
-        .warning-box {
-            background: rgba(255, 165, 2, 0.08);
-            border-left: 3px solid #ffa502;
-            padding: 12px 16px;
-            border-radius: 0 8px 8px 0;
-            margin: 12px 0 0;
-            font-size: 0.9rem;
-            line-height: 1.6;
-            color: var(--text-dim);
-        }
-
-        .warning-box strong {
-            color: #ffa502;
-        }
-
-        @media (max-width: 768px) {
-            .usage-container h1 {
-                font-size: 2rem;
-            }
-
-            .usage-section {
-                padding: 1.5rem;
-            }
-        }
-    </style>
+    <link rel="preload" href="fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="landing.css">
+    <link rel="stylesheet" href="guides.css">
+    <script src="site.js" defer></script>
 </head>
-
-<body>
-
-    <nav class="navbar scrolled">
-        <div class="nav-content max-w">
-            <div class="logo">
-                <a href="index.html"
-                    style="color:inherit; text-decoration:none; display:flex; align-items:center; gap:10px;">
-                    <img src="images/logo.png" alt="Linked Lamp"
-                        style="height: 28px; width: 28px; object-fit: contain;">
-                    <span class="logo-text">Linked Lamp</span>
-                </a>
+<body class="usage">
+    <a href="#main" class="skip">Skip to content</a>
+    <nav class="site-nav" aria-label="Main">
+        <div class="wrap">
+            <a class="brand" href="index.html"><img src="images/logo.png" width="38" height="38" alt="">Linked Lamp</a>
+            <button class="menu-toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu"><span></span></button>
+            <div class="menu" id="menu">
+                <a href="setup.html">Build guide</a>
+                <a href="usage.html" aria-current="page">How to use</a>
+                <details class="tool-menu">
+                    <summary>Tools <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <div>
+                        <a href="setup-software.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg> Web flasher</a>
+                        <a href="serial.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 9l3 3-3 3m6 0h4"/></svg> Serial monitor</a>
+                        <a href="wifi-tool.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20v.1"/></svg> Wi-Fi tool</a>
+                    </div>
+                </details>
+                <a href="faq.html">FAQ</a>
             </div>
-            <div class="nav-links" style="margin-left: auto;">
-                <a href="my/" class="nav-btn primary">Dashboard</a>
-            </div>
+            <a class="dashboard" href="my/">Dashboard <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
         </div>
     </nav>
 
-    <div class="usage-container max-w">
-        <h1>How to Use Your Lamp</h1>
-        <p class="subtitle">You've built and flashed both lamps — here's how to get them running and how to use them
-            day-to-day.</p>
+    <main id="main" class="wrap reading">
+        <nav class="contents" aria-label="On this page">
+            <strong>On this page</strong>
+            <a href="#first-setup">First-time setup</a>
+            <a href="#gestures">Touch gestures</a>
+            <a href="#dashboard">The web app</a>
+            <a href="#updates">Firmware updates</a>
+            <a href="#indicators">LED indicators</a>
+            <a href="#recovery">Connectivity & recovery</a>
+            <a href="#troubleshooting">Troubleshooting</a>
+        </nav>
+        <article class="prose">
+            <h1>Using your lamp</h1>
+            <p class="lead">Connect both lamps to Wi-Fi, send your first color, and set up the dashboard.</p>
+            <!-- First-Time Setup -->
+            <div class="usage-section">
+                <h2 id="first-setup">First-time setup</h2>
+                <p>After flashing the firmware, follow these steps to get each lamp online:</p>
+                <ol class="step-list">
+                    <li>
+                        <strong>Plug in the lamp</strong> using a USB-C cable connected to any USB power adapter (5V). The
+                            lamp will power on automatically.
+                    </li>
+                    <li>
+                        <strong>Connect to Wi-Fi.</strong> On first boot, the lamp creates a Wi-Fi hotspot called
+                        <strong>"Linked Lamp Setup"</strong>. Connect to it from your phone.
+                    </li>
+                    <li>
+                        <strong>Choose your network.</strong> A configuration page will open automatically. Select your home
+                            Wi-Fi network, enter the password, and tap Save. The lamp will restart and connect to your network.
+                        A light will blink twice to indicate it is connected to Wi-Fi.<br>
+                            If the configuration page doesn't open automatically, open your browser and go to
+                        <code>http://192.168.4.1</code>
+                        <div class="tip-box">
+                            <strong>Tip:</strong> The ESP32 only supports <strong>2.4 GHz</strong> Wi-Fi. Make sure you're
+                                selecting the 2.4 GHz band if your router has separate network names.
+                        </div>
+                    </li>
+                    <li>
+                        <strong>Connect to the Web App.</strong> Open the <a href="my/">Dashboard</a> and paste in your <strong>Unique ID (UID)</strong>
+                            when prompted. You
+                            were given these UIDs at the end of the software setup. If you received this lamp from someone, ask
+                            them for your UID.
+                    </li>
+                    <li>
+                        <strong>Tap the lamp!</strong> Once both lamps are connected and both web apps are open, try a tap —
+                            the other lamp should light up.
+                    </li>
+                </ol>
+            </div>
 
-        <!-- First-Time Setup -->
-        <div class="usage-section">
-            <h2><span class="material-icons-round" style="color: #ffa502;">play_circle</span> First-Time Setup</h2>
-            <p>After flashing the firmware, follow these steps to get each lamp online:</p>
-            <ol class="step-list">
-                <li>
-                    <strong>Plug in the lamp</strong> using a USB-C cable connected to any USB power adapter (5V). The
-                    lamp will power on automatically.
-                </li>
-                <li>
-                    <strong>Connect to Wi-Fi.</strong> On first boot, the lamp creates a Wi-Fi hotspot called
-                    <strong>"Linked Lamp Setup"</strong>. Connect to it from your phone.
-                </li>
-                <li>
-                    <strong>Choose your network.</strong> A configuration page will open automatically. Select your home
-                    Wi-Fi network, enter the password, and tap Save. The lamp will restart and connect to your network.
-                    A light will blink twice to indicate it is connected to WiFI.<br>
-                    If the configuration page doesn't open automatically, open your browser and go to
-                    <code>http://192.168.4.1</code>
-                    <div class="tip-box">
-                        <strong>Tip:</strong> The ESP32 only supports <strong>2.4 GHz</strong> Wi-Fi. Make sure you're
-                        selecting the 2.4 GHz band if your router has separate network names.
-                    </div>
-                </li>
-                <li>
-                    <strong>Connect to the Web App.</strong> Open the <a href="my/"
-                        style="color:var(--accent);">Dashboard</a> and paste in your <strong>Unique ID (UID)</strong>
-                    when prompted. You
-                    were given these UIDs at the end of the software setup. If you received this lamp from someone, ask
-                    them for your UID.
-                    <div class="tip-box">
-                        <strong>NFC Tip:</strong> If there is an NFC tag sticker on the bottom of your lamp, tap your
-                        phone on
-                        the base to open the app directly.
-                    </div>
-                </li>
-                <li>
-                    <strong>Tap the lamp!</strong> Once both lamps are connected and both web apps are open, try a tap —
-                    the other lamp should light up.
-                </li>
-            </ol>
-        </div>
-
-        <!-- Touch Gestures -->
-        <div class="usage-section">
-            <h2><span class="material-icons-round" style="color: var(--accent);">touch_app</span> Touch Gestures</h2>
-            <p>All gestures use the TTP223 touch sensor on the base of the lamp:</p>
-            <table class="gesture-table">
-                <thead>
-                    <tr>
-                        <th>Action</th>
-                        <th>What happens</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Single Tap</td>
-                        <td>Sends your default color to the other lamp. Your lamp briefly flashes the sent color for 1
+            <!-- Touch Gestures -->
+            <div class="usage-section">
+                <h2 id="gestures">Touch gestures</h2>
+                <p>All gestures use the TTP223 touch sensor on the base of the lamp:</p>
+                <table class="gesture-table">
+                    <thead>
+                        <tr>
+                            <th>Action</th>
+                            <th>What happens</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Single Tap</td>
+                            <td>Sends your default color to the other lamp. Your lamp briefly flashes the sent color for 1
                             second as confirmation, then reverts to its previous state.</td>
-                    </tr>
-                    <tr>
-                        <td>Double Tap</td>
-                        <td>Turns off your lamp (if it's currently on). If Virtual Bonfire mode is active, double-tapping extinguishes the fire for both lamps.</td>
-                    </tr>
-                    <tr>
-                        <td>Hold (1.5s+)</td>
-                        <td>Cycles through all colors (~6 seconds per full hue rotation). Lift your finger to select a
+                        </tr>
+                        <tr>
+                            <td>Double Tap</td>
+                            <td>Turns off your lamp (if it's currently on). If Virtual Bonfire mode is active, double-tapping extinguishes the fire for both lamps.</td>
+                        </tr>
+                        <tr>
+                            <td>Hold (1.5s+)</td>
+                            <td>Cycles through all colors (~6 seconds per full hue rotation). Lift your finger to select a
                             color — the lamp flashes your pick for 3 seconds, then saves it as your new default.</td>
-                    </tr>
-                    <tr>
-                        <td>5+ Taps</td>
-                        <td>Resets Wi-Fi settings (only works when the light on the lamp is off). Flashes red twice
+                        </tr>
+                        <tr>
+                            <td>5+ Taps</td>
+                            <td>Resets Wi-Fi settings (only works when the light on the lamp is off). Flashes red twice
                             before restarting with the "Linked Lamp Setup" hotspot.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-        <!-- Web App -->
-        <div class="usage-section">
-            <h2><span class="material-icons-round" style="color: #2ed573;">phone_iphone</span> The Web App</h2>
-            <p>
-                The Web App dashboard is your remote control.
-                Open it in any browser or download the Progressive Web App (PWA) to your device. Once you enter your
-                Unique ID (UID), your lamp is
-                linked!
-            </p>
-            <p>
-                From the web app you can:
-            </p>
-            <ul style="color: var(--text-dim); line-height: 2; padding-left: 20px; margin-bottom: 1rem;">
-                <li><strong>Send a color</strong> — pick any color and tap send</li>
-                <li><strong>Use presets</strong> — quick-send "I Love You", "I Miss You", or custom saved messages</li>
-                <li><strong>Share a preset</strong> — turn on sharing when creating or editing a Quick Signal and save.
-                    You can each arrange it independently. Edits and deletions affect both lists.
+            <!-- Web App -->
+            <div class="usage-section">
+                <h2 id="dashboard">The web app</h2>
+                <p>
+                    The Web App dashboard is your remote control.
+                    Open it in any browser or download the Progressive Web App (PWA) to your device. Once you enter your
+                    Unique ID (UID), your lamp is
+                    linked!
+                </p>
+                <p>
+                    From the web app you can:
+                </p>
+                <ul>
+                    <li><strong>Send a color</strong> — pick any color and tap send</li>
+                    <li><strong>Use presets</strong> — quick-send "I Love You", "I Miss You", or custom saved messages</li>
+                    <li><strong>Share a preset</strong> — turn on sharing when creating or editing a Quick Signal and save.
+                        You can each arrange it independently. Edits and deletions affect both lists.
                     Turn sharing off and save to keep the signal only on your list.</li>
-                <li><strong>Virtual Bonfire Mode</strong> — share a synchronized, organic campfire glow with your partner, complete with flame flickering and logs you can add together</li>
-                <li><strong>Change your default color</strong> — the color sent when you physically tap the lamp</li>
-                <li><strong>Ambient Mode</strong> — optional low-power glow (10% brightness) in a chosen color or animated effect</li>
-                <li><strong>Set the lamp-on duration</strong> — how long your lamp stays lit (1–30 minutes)</li>
-                <li><strong>Adjust brightness</strong> — set maximum brightness level for your lamp</li>
-                <li><strong>Schedule nighttime mode</strong> — reduce brightness or turn the lamp off during quiet hours
-                </li>
-                <li><strong>Check for firmware updates</strong> — download and apply updates wirelessly</li>
-            </ul>
-            <p>
-                Your credentials are saved locally after the first visit, so you can bookmark the URL and open it
-                directly next time without re-entering your UID.
-            </p>
+                    <li><strong>Virtual Bonfire Mode</strong> — share a synchronized, organic campfire glow with your partner, complete with flame flickering and logs you can add together</li>
+                    <li><strong>Change your default color</strong> — the color sent when you physically tap the lamp</li>
+                    <li><strong>Ambient Mode</strong> — optional low-power glow (10% brightness) in a chosen color or animated effect</li>
+                    <li><strong>Set the lamp-on duration</strong> — how long your lamp stays lit (1–30 minutes)</li>
+                    <li><strong>Adjust brightness</strong> — set maximum brightness level for your lamp</li>
+                    <li><strong>Schedule nighttime mode</strong> — reduce brightness or turn the lamp off during quiet hours
+                    </li>
+                    <li><strong>Check for firmware updates</strong> — download and apply updates wirelessly</li>
+                </ul>
+                <p>
+                    Your credentials are saved locally after the first visit, so you can bookmark the URL and open it
+                    directly next time without re-entering your UID.
+                </p>
 
-        </div>
+            </div>
 
-        <!-- OTA Updates -->
-        <div class="usage-section">
-            <h2><span class="material-icons-round" style="color: #ff6b81;">system_update</span> Firmware Updates</h2>
-            <p>
-                You can check for updates manually by opening the web app, going to <strong>Settings</strong>, and tapping 
-                <strong>"Check for Update"</strong>. The lamp does not perform any automatic updates or periodic update checks on its own.
-            </p>
-            <p>
-                Updates are downloaded over Wi-Fi and applied automatically. The lamp reboots after installing. If a new
-                firmware version crashes or can't connect to the MQTT broker, the lamp automatically rolls back to the
-                previous working version.
-            </p>
-        </div>
+            <!-- OTA Updates -->
+            <div class="usage-section">
+                <h2 id="updates">Firmware updates</h2>
+                <p>
+                    You can check for updates manually by opening the web app, going to <strong>Settings</strong>, and tapping
+                    <strong>"Check for Update"</strong>. The lamp does not perform any automatic updates or periodic update checks on its own.
+                </p>
+                <p>
+                    Updates are downloaded over Wi-Fi and applied automatically. The lamp reboots after installing. If a new
+                    firmware version crashes or can't connect to the MQTT broker, the lamp automatically rolls back to the
+                    previous working version.
+                </p>
+            </div>
 
-        <!-- LED Indicators -->
-        <div class="usage-section">
-            <h2><span class="material-icons-round" style="color: #2ed573;">lightbulb</span> LED Indicators</h2>
-            <p>The lamp uses brief LED flashes to communicate status and confirm actions:</p>
-            <table class="gesture-table">
-                <thead>
-                    <tr>
-                        <th>Indicator</th>
-                        <th>Meaning</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Double green flash</td>
-                        <td>WiFi connected successfully. Only shown on initial power-up (cold boot), not after software
+            <!-- LED Indicators -->
+            <div class="usage-section">
+                <h2 id="indicators">LED indicators</h2>
+                <p>The lamp uses brief LED flashes to communicate status and confirm actions:</p>
+                <table class="gesture-table">
+                    <thead>
+                        <tr>
+                            <th>Indicator</th>
+                            <th>Meaning</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Double green flash</td>
+                            <td>WiFi connected successfully. Only shown on initial power-up (cold boot), not after software
                             restarts.</td>
-                    </tr>
-                    <tr>
-                        <td>Double red flash</td>
-                        <td>WiFi credentials are being reset (triggered by 5+ taps). The lamp restarts with the setup
+                        </tr>
+                        <tr>
+                            <td>Double red flash</td>
+                            <td>WiFi credentials are being reset (triggered by 5+ taps). The lamp restarts with the setup
                             hotspot.</td>
-                    </tr>
-                    <tr>
-                        <td>1-second color flash</td>
-                        <td>Send confirmation. After a single tap, the lamp briefly shows the color you sent, then
+                        </tr>
+                        <tr>
+                            <td>1-second color flash</td>
+                            <td>Send confirmation. After a single tap, the lamp briefly shows the color you sent, then
                             reverts to its previous state.</td>
-                    </tr>
-                    <tr>
-                        <td>3-second color flash</td>
-                        <td>Color pick confirmation. After holding to select a new default color, the lamp shows your
+                        </tr>
+                        <tr>
+                            <td>3-second color flash</td>
+                            <td>Color pick confirmation. After holding to select a new default color, the lamp shows your
                             selection for 3 seconds.</td>
-                    </tr>
-                    <tr>
-                        <td>20-second breathing pulse</td>
-                        <td>Signal received. The lamp gently pulses (30–100% brightness, ~2-second cycles) for 20
+                        </tr>
+                        <tr>
+                            <td>20-second breathing pulse</td>
+                            <td>Signal received. The lamp gently pulses (30–100% brightness, ~2-second cycles) for 20
                             seconds, then holds a steady glow until the timer expires.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
 
-        <!-- Connectivity & Recovery -->
-        <div class="usage-section">
-            <h2><span class="material-icons-round" style="color: #00d2d3;">wifi</span> Connectivity & Recovery</h2>
-            <p>The lamp is designed to recover from network issues automatically:</p>
-            <ul style="color: var(--text-dim); line-height: 2; padding-left: 20px; margin-bottom: 1rem;">
-                <li><strong>WiFi auto-reconnect</strong> — if WiFi drops, the lamp retries every 15 seconds</li>
-                <li><strong>5-minute reboot</strong> — if WiFi stays disconnected for 5 minutes, the lamp reboots</li>
-                <li><strong>MQTT retry</strong> — retries MQTT every 5 seconds; after 3 failures forces a clean
+            <!-- Connectivity & Recovery -->
+            <div class="usage-section">
+                <h2 id="recovery">Connectivity & recovery</h2>
+                <p>The lamp is designed to recover from network issues automatically:</p>
+                <ul>
+                    <li><strong>WiFi auto-reconnect</strong> — if WiFi drops, the lamp retries every 15 seconds</li>
+                    <li><strong>5-minute reboot</strong> — if WiFi stays disconnected for 5 minutes, the lamp reboots</li>
+                    <li><strong>MQTT retry</strong> — retries MQTT every 5 seconds; after 3 failures forces a clean
                     disconnect; after 6 failures forces a full WiFi reconnect</li>
-                <li><strong>Cold boot vs. software restart</strong> — on power cycle the lamp opens the WiFi config
+                    <li><strong>Cold boot vs. software restart</strong> — on power cycle the lamp opens the WiFi config
                     portal; on software restart it silently reconnects using saved credentials</li>
-            </ul>
-            <div class="tip-box">
-                <strong>Tip:</strong> Touch gestures continue to work even when the lamp is offline. You can still pick
-                colors and turn the lamp off — signals just won't send until connectivity is restored.
-            </div>
-            <div class="warning-box" style="margin-top: 12px;">
-                <strong>WiFi not working?</strong> If your lamp can't connect, you changed your password, or moved to a
-                new location, there are several easy ways to fix it without re-flashing. <a
-                    href="faq.html#faq-wifi-not-connecting" style="color: var(--accent);">See WiFi troubleshooting steps
+                </ul>
+                <div class="tip-box">
+                    <strong>Tip:</strong> Touch gestures continue to work even when the lamp is offline. You can still pick
+                        colors and turn the lamp off — signals just won't send until connectivity is restored.
+                </div>
+                <div class="warning-box">
+                    <strong>WiFi not working?</strong> If your lamp can't connect, you changed your password, or moved to a
+                    new location, there are several easy ways to fix it without re-flashing. <a
+                        href="faq.html#faq-wifi-not-connecting">See WiFi troubleshooting steps
                     →</a>
+                </div>
             </div>
-        </div>
 
-        <!-- Troubleshooting -->
-        <div class="usage-section">
-            <h2><span class="material-icons-round" style="color: #ffa502;">help_outline</span> Quick Troubleshooting
-            </h2>
-            <table class="gesture-table">
-                <thead>
-                    <tr>
-                        <th>Problem</th>
-                        <th>Solution</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td>Lamp won't connect to Wi-Fi</td>
-                        <td>Tap 5+ times (while powered but lights are off) to reset Wi-Fi, then reconnect via the
-                            "Linked
-                            Lamp Setup" hotspot. Make sure you're using a 2.4 GHz network. <a
-                                href="faq.html#faq-wifi-not-connecting" style="color: var(--accent);">See all WiFi
+            <!-- Troubleshooting -->
+            <div class="usage-section">
+                <h2 id="troubleshooting">Troubleshooting</h2>
+                <table class="gesture-table">
+                    <thead>
+                        <tr>
+                            <th>Problem</th>
+                            <th>Solution</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Lamp won't connect to Wi-Fi</td>
+                            <td>Tap 5+ times (while powered but lights are off) to reset Wi-Fi, then reconnect via the
+                                "Linked
+                                Lamp Setup" hotspot. Make sure you're using a 2.4 GHz network. <a
+                                    href="faq.html#faq-wifi-not-connecting">See all WiFi
                                 recovery options →</a></td>
-                    </tr>
-                    <tr>
-                        <td>Other lamp doesn't light up</td>
-                        <td>Make sure both lamps are on and connected to Wi-Fi. Open both web apps to verify
+                        </tr>
+                        <tr>
+                            <td>Other lamp doesn't light up</td>
+                            <td>Make sure both lamps are on and connected to Wi-Fi. Open both web apps to verify
                             connectivity.</td>
-                    </tr>
-                    <tr>
-                        <td>Web app isn't loading</td>
-                        <td>Check that you've entered the correct Unique ID (UID). Try opening in Chrome or Safari for
-                            best compatibility. If possible, tap your phone on the NFC tag sticker on the bottom of your
-                            lamp
-                            to open the app directly.</td>
-                    </tr>
-                    <tr>
-                        <td>Lamp keeps restarting</td>
-                        <td>This usually means the lamp can't connect to WiFi or the MQTT broker. Check that your WiFi
-                            network is online and the MQTT broker credentials are correct. The lamp reboots every 5
+                        </tr>
+                        <tr>
+                            <td>Web app isn't loading</td>
+                            <td>Check that you've entered the correct Unique ID (UID). Try opening in Chrome or Safari for
+                            best compatibility.</td>
+                        </tr>
+                        <tr>
+                            <td>Lamp keeps restarting</td>
+                            <td>This usually means the lamp can't connect to WiFi or the MQTT broker. Check that your WiFi
+                                network is online and the MQTT broker credentials are correct. The lamp reboots every 5
                             minutes if WiFi stays disconnected.</td>
-                    </tr>
-                    <tr>
-                        <td>Lamp shows config portal unexpectedly</td>
-                        <td>This happens after a power cycle (unplugging and replugging), a WiFi reset (5+ taps), or if
-                            the lamp was unable to connect. Connect to the "Linked Lamp Setup" hotspot and re-enter your
+                        </tr>
+                        <tr>
+                            <td>Lamp shows config portal unexpectedly</td>
+                            <td>This happens after a power cycle (unplugging and replugging), a WiFi reset (5+ taps), or if
+                                the lamp was unable to connect. Connect to the "Linked Lamp Setup" hotspot and re-enter your
                             WiFi credentials.</td>
-                    </tr>
-                </tbody>
-            </table>
-            <p style="margin-top: 1rem;">For more help, check the <a href="faq.html"
-                    style="color: var(--accent);">FAQ</a> or <a href="https://github.com/aarushmagic/Linked-Lamp/issues"
-                    target="_blank" style="color: var(--accent);">open an issue on GitHub</a>.</p>
-            
-            <div id="serialBtnWrapper" style="display: none; margin-top: 1.5rem; text-align: center;">
-                <a href="serial.html" style="display: inline-flex; align-items: center; gap: 8px; padding: 12px 24px; border-radius: 10px; background: var(--accent); color: white; text-decoration: none; font-weight: 600; font-family: var(--font); transition: all 0.3s ease;">
-                    <span class="material-icons-round">terminal</span> Open Serial Monitor
-                </a>
-            </div>
-        </div>
-    </div>
+                        </tr>
+                    </tbody>
+                </table>
+                <p>For more help, check the <a href="faq.html">FAQ</a> or <a href="https://github.com/aarushmagic/Linked-Lamp/issues"
+                        target="_blank">open an issue on GitHub</a>.</p>
 
-    <!-- Footer -->
-    <footer>
-        <div class="footer-content max-w">
-            <div class="footer-brand">
-                <img src="images/logo.png" alt="Linked Lamp" style="height: 24px; width: 24px; object-fit: contain;">
-                Linked Lamp
+                <div id="serialBtnWrapper" style="display: none;">
+                    <a href="serial.html" class="btn outline-btn"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 9l3 3-3 3m6 0h4"/></svg>
+                        Open Serial Monitor
+                    </a>
+                </div>
             </div>
-            <p>&copy; 2026 Aarush Magic. An Open Source Project.</p>
-            <div class="footer-links">
-                <a href="privacy.html">Privacy</a>
-                <a href="terms.html">Terms</a>
-                <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub Repository</a>
-            </div>
+        </article>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <p>© 2026 Aarush Magic</p>
+            <a href="privacy.html">Privacy</a>
+            <a href="terms.html">Terms</a>
+            <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub ↗</a>
         </div>
     </footer>
-
     <script>
         if ("serial" in navigator) {
             const wrapper = document.getElementById('serialBtnWrapper');
@@ -489,5 +304,4 @@
         }
     </script>
 </body>
-
 </html>

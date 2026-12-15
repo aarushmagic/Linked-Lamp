@@ -2,289 +2,162 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Linked Lamp | WiFi Tool</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-    <link rel="stylesheet" href="landing.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Wi-Fi tool | Linked Lamp</title>
     <link rel="icon" type="image/png" href="images/logo.png">
-    <style>
-        .tool-container { max-width: 700px; margin: 12vh auto 10vh; }
-        .tool-header { text-align: center; margin-bottom: 40px; }
-        .tool-header h1 { font-size: 2.8rem; margin-bottom: 0.8rem; }
-
-        .tool-card {
-            background: var(--bg-card); border: 1px solid var(--border);
-            border-radius: var(--radius); padding: 30px; backdrop-filter: blur(20px);
-            margin-bottom: 20px;
-        }
-        .tool-card h3 { font-size: 1.3rem; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
-        .tool-card p { color: var(--text-dim); font-size: 0.95rem; margin-bottom: 15px; }
-
-        /* Connection bar */
-        .connect-bar {
-            display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
-        }
-        .connect-bar .status-dot {
-            width: 10px; height: 10px; border-radius: 50%; background: #ff4757;
-            flex-shrink: 0; transition: background 0.3s;
-        }
-        .connect-bar .status-dot.connected { background: #2ed573; box-shadow: 0 0 8px rgba(46,213,115,0.5); }
-        .connect-bar .status-text { color: var(--text-dim); font-size: 0.9rem; flex: 1; }
-
-        .tool-btn {
-            padding: 12px 24px; border-radius: 10px; font-size: 0.95rem; font-weight: 600;
-            font-family: var(--font); cursor: pointer; transition: all 0.3s ease;
-            display: inline-flex; align-items: center; gap: 8px; border: none;
-        }
-        .tool-btn.primary { background: var(--accent); color: white; }
-        .tool-btn.primary:hover { background: var(--accent-hover); transform: translateY(-2px); box-shadow: 0 4px 15px rgba(107,76,255,0.4); }
-        .tool-btn.outline { background: transparent; border: 1px solid var(--border); color: white; }
-        .tool-btn.outline:hover { border-color: rgba(255,255,255,0.3); background: rgba(255,255,255,0.05); }
-        .tool-btn.danger { background: rgba(255,71,87,0.15); border: 1px solid rgba(255,71,87,0.3); color: #ff4757; }
-        .tool-btn.danger:hover { background: rgba(255,71,87,0.25); }
-        .tool-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
-
-        /* Network list */
-        .network-list { max-height: 300px; overflow-y: auto; margin: 15px 0; }
-        .network-list::-webkit-scrollbar { width: 6px; }
-        .network-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
-        .network-item {
-            display: flex; align-items: center; gap: 12px; padding: 14px 16px;
-            border: 1px solid var(--border); border-radius: 12px; margin-bottom: 8px;
-            cursor: pointer; transition: all 0.2s ease; background: rgba(0,0,0,0.2);
-        }
-        .network-item:hover { border-color: var(--accent); background: rgba(107,76,255,0.08); }
-        .network-item.selected { border-color: var(--accent); background: rgba(107,76,255,0.12); box-shadow: 0 0 0 1px var(--accent); }
-        .network-item .net-icon { font-size: 1.4rem; color: var(--text-dim); }
-        .network-item .net-info { flex: 1; }
-        .network-item .net-ssid { font-weight: 600; font-size: 1rem; }
-        .network-item .net-meta { font-size: 0.8rem; color: var(--text-dim); margin-top: 2px; }
-        .network-item .net-signal { font-size: 0.8rem; color: var(--text-dim); }
-        .network-item .net-lock { font-size: 1rem; color: var(--text-dim); }
-
-        /* Password field */
-        .wifi-form { margin-top: 15px; display: none; }
-        .wifi-form.visible { display: block; }
-        .form-row { margin-bottom: 15px; }
-        .form-row label { display: block; margin-bottom: 6px; font-weight: 500; font-size: 0.95rem; }
-        .form-row input {
-            width: 100%; padding: 12px 15px; border-radius: 10px;
-            background: rgba(0,0,0,0.3); border: 1px solid var(--border);
-            color: white; font-family: var(--font); font-size: 1rem; outline: none;
-        }
-        .form-row input:focus { border-color: var(--accent); }
-        .form-row .hint { font-size: 0.8rem; color: #888; margin-top: 4px; }
-
-        /* Log area */
-        .serial-log {
-            background: #0a0c14; border: 1px solid var(--border); border-radius: 10px;
-            padding: 15px; max-height: 200px; overflow-y: auto; font-family: monospace;
-            font-size: 0.8rem; color: #a5b1c2; margin-top: 15px; display: none;
-            scrollbar-width: none;
-        }
-        .serial-log::-webkit-scrollbar { display: none; }
-        .serial-log.visible { display: block; }
-        .serial-log .log-success { color: #2ed573; }
-        .serial-log .log-error { color: #ff4757; }
-        .serial-log .log-cmd { color: var(--accent); }
-
-        /* Status info */
-        .status-grid {
-            display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px;
-        }
-        .status-item {
-            background: rgba(0,0,0,0.2); border: 1px solid var(--border);
-            border-radius: 10px; padding: 12px 16px; min-width: 0;
-        }
-        .status-item .status-label { font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
-        .status-item .status-value { font-size: 1rem; font-weight: 600; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .status-item .status-value.online { color: #2ed573; }
-        .status-item .status-value.offline { color: #ff4757; }
-
-        /* Scan spinner */
-        .scanning-indicator {
-            text-align: center; padding: 30px; color: var(--text-dim); display: none;
-        }
-        .scanning-indicator.visible { display: block; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-        .spin-icon { animation: spin 1.5s linear infinite; display: inline-block; }
-
-        /* Success toast */
-        .toast {
-            position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px);
-            background: #2ed573; color: #070911; padding: 14px 28px; border-radius: 12px;
-            font-weight: 600; font-family: var(--font); z-index: 9999;
-            transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1); display: flex; align-items: center; gap: 8px;
-        }
-        .toast.show { transform: translateX(-50%) translateY(0); }
-
-        /* Browser warning */
-        .browser-warning {
-            background: rgba(255,165,2,0.1); border: 1px solid rgba(255,165,2,0.3);
-            border-radius: var(--radius); padding: 25px; text-align: center; margin-bottom: 20px;
-        }
-        .browser-warning .material-icons-round { font-size: 3rem; color: #ffa502; margin-bottom: 10px; }
-        .browser-warning h3 { margin-bottom: 8px; }
-        .browser-warning p { color: var(--text-dim); }
-
-        .action-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
-
-        @media (max-width: 768px) {
-            .tool-header h1 { font-size: 2rem; }
-            .status-grid { grid-template-columns: 1fr; }
-            .connect-bar { flex-direction: column; align-items: stretch; }
-            .action-row { flex-direction: column; }
-        }
-    </style>
+    <link rel="preload" href="fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="landing.css">
+    <link rel="stylesheet" href="tools.css">
+    <script src="site.js" defer></script>
 </head>
-<body>
-    <nav class="navbar scrolled">
-        <div class="nav-content max-w">
-            <div class="logo">
-                <a href="index.html" style="color:inherit; text-decoration:none; display:flex; align-items:center; gap:10px;">
-                    <img src="images/logo.png" alt="Linked Lamp" style="height: 28px; width: 28px; object-fit: contain;">
-                    <span class="logo-text">Linked Lamp</span>
-                </a>
+<body class="wifi-tool">
+    <a href="#main" class="skip">Skip to content</a>
+    <nav class="site-nav" aria-label="Main">
+        <div class="wrap">
+            <a class="brand" href="index.html"><img src="images/logo.png" width="38" height="38" alt="">Linked Lamp</a>
+            <button class="menu-toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu"><span></span></button>
+            <div class="menu" id="menu">
+                <a href="setup.html">Build guide</a>
+                <a href="usage.html">How to use</a>
+                <details class="tool-menu">
+                    <summary>Tools <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <div>
+                        <a href="setup-software.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg> Web flasher</a>
+                        <a href="serial.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 9l3 3-3 3m6 0h4"/></svg> Serial monitor</a>
+                        <a href="wifi-tool.html" aria-current="page"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20v.1"/></svg> Wi-Fi tool</a>
+                    </div>
+                </details>
+                <a href="faq.html">FAQ</a>
             </div>
-            <div class="nav-links" style="margin-left: auto;">
-                <a href="my/" class="nav-btn primary">Dashboard</a>
-            </div>
+            <a class="dashboard" href="my/">Dashboard <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
         </div>
     </nav>
 
-    <div class="tool-container max-w">
-        <div class="tool-header">
-            <h1>WiFi Configuration Tool</h1>
-            <p class="hero-subtitle" style="margin:0 auto;">Connect your lamp via USB to scan for networks, change WiFi settings, or troubleshoot connectivity issues.</p>
-        </div>
+    <main id="main" class="wrap wifi-layout">
+        <header>
+            <h1>Wi-Fi tool</h1>
+            <p class="lead">Check the lamp’s connection, scan for nearby networks, or change its Wi-Fi settings over USB.</p>
+            <a class="text-link" href="faq.html#faq-wifi-not-connecting">Wi-Fi troubleshooting <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
+        </header>
+        <div class="device">
+            <!-- Browser warning (hidden by default) -->
+            <div class="browser-warning" id="browserWarning" style="display: none;">
+                <h2>Web Serial unavailable</h2>
+                <p>This tool requires <strong>Web Serial API</strong>, which is only available in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> on desktop. Please switch to one of those browsers.</p>
+            </div>
 
-        <!-- Browser warning (hidden by default) -->
-        <div class="browser-warning" id="browserWarning" style="display:none;">
-            <span class="material-icons-round">warning</span>
-            <h3>Browser Not Supported</h3>
-            <p>This tool requires <strong>Web Serial API</strong>, which is only available in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> on desktop. Please switch to one of those browsers.</p>
-        </div>
+            <!-- Step 1: Connect -->
+            <div class="tool-card" id="cardConnect">
+                <h2>USB connection</h2>
+                <p>Plug a lamp with firmware installed into your computer using a USB data cable.</p>
+                <div class="connect-bar">
+                    <button class="tool-btn primary" id="btnConnect" onclick="connectSerial()">
+                        Connect
+                    </button>
+                    <div class="status-dot" id="statusDot"></div>
+                    <span class="status-text" id="statusText" role="status">Disconnected</span>
+                </div>
+            </div>
 
-        <!-- Step 1: Connect -->
-        <div class="tool-card" id="cardConnect">
-            <h3><span class="material-icons-round" style="color:var(--accent);">usb</span> Connect Your Lamp</h3>
-            <p>Plug your Linked Lamp into your computer via USB, then click Connect. The lamp must already have firmware flashed.</p>
-            <div class="connect-bar">
-                <button class="tool-btn primary" id="btnConnect" onclick="connectSerial()">
-                    <span class="material-icons-round">cable</span> Connect
+            <!-- Step 2: Device status -->
+            <div class="tool-card" id="cardStatus" style="display: none;">
+                <h2>Device status</h2>
+                <p>Current connection info from your lamp.</p>
+                <div class="status-grid" id="statusGrid"></div>
+                <div class="action-row">
+                    <button class="tool-btn outline" onclick="refreshStatus()">
+                        Refresh
+                    </button>
+                </div>
+            </div>
+
+            <!-- Step 3: Wi-Fi Networks -->
+            <div class="tool-card" id="cardNetworks" style="display: none;">
+                <h2>Available networks</h2>
+                <p>Select a 2.4 GHz network to connect your lamp to.</p>
+
+                <button class="tool-btn outline" id="btnScan" onclick="scanNetworks()">
+                    Scan for networks
                 </button>
-                <div class="status-dot" id="statusDot"></div>
-                <span class="status-text" id="statusText">Not connected</span>
-            </div>
-        </div>
 
-        <!-- Step 2: Device Status -->
-        <div class="tool-card" id="cardStatus" style="display:none;">
-            <h3><span class="material-icons-round" style="color:#2ed573;">info</span> Device Status</h3>
-            <p>Current connection info from your lamp.</p>
-            <div class="status-grid" id="statusGrid"></div>
-            <div class="action-row">
-                <button class="tool-btn outline" onclick="refreshStatus()">
-                    <span class="material-icons-round">refresh</span> Refresh
-                </button>
-            </div>
-        </div>
+                <div class="scanning-indicator" id="scanSpinner" role="status">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <p>Scanning for nearby networks...</p>
+                </div>
 
-        <!-- Step 3: WiFi Networks -->
-        <div class="tool-card" id="cardNetworks" style="display:none;">
-            <h3><span class="material-icons-round" style="color:var(--accent);">wifi</span> Available Networks</h3>
-            <p>Select a 2.4 GHz network to connect your lamp to.</p>
+                <div class="network-list" id="networkList"></div>
 
-            <button class="tool-btn outline" id="btnScan" onclick="scanNetworks()">
-                <span class="material-icons-round">search</span> Scan for Networks
-            </button>
-
-            <div class="scanning-indicator" id="scanSpinner">
-                <span class="material-icons-round spin-icon" style="font-size:2rem;">wifi_find</span>
-                <p style="margin-top:10px;">Scanning for nearby networks...</p>
+                <div class="wifi-form" id="wifiForm">
+                    <div class="form-row">
+                        <label for="inputSSID">Network name (SSID)</label>
+                        <input type="text" id="inputSSID" readonly>
+                    </div>
+                    <div class="form-row">
+                        <label for="inputPassword">Password</label>
+                        <input type="password" id="inputPassword" placeholder="Enter Wi-Fi password">
+                        <span class="hint" id="passwordHint">Required for secured networks.</span>
+                    </div>
+                    <div class="action-row">
+                        <button class="tool-btn primary" id="btnSetWifi" onclick="setWifi()">
+                            Connect to network
+                        </button>
+                        <button class="tool-btn outline" onclick="cancelWifiForm()">Cancel</button>
+                    </div>
+                </div>
             </div>
 
-            <div class="network-list" id="networkList"></div>
-
-            <div class="wifi-form" id="wifiForm">
+            <!-- Manual SSID entry -->
+            <div class="tool-card" id="cardManual" style="display: none;">
+                <h2>Manual entry</h2>
+                <p>Can't find your network? Enter the details manually. Make sure the network is 2.4 GHz.</p>
                 <div class="form-row">
-                    <label>Network Name (SSID)</label>
-                    <input type="text" id="inputSSID" readonly>
+                    <label for="manualSSID">Network name (SSID)</label>
+                    <input type="text" id="manualSSID" placeholder="Enter network name exactly">
                 </div>
                 <div class="form-row">
-                    <label>Password</label>
-                    <input type="password" id="inputPassword" placeholder="Enter WiFi password">
-                    <span class="hint" id="passwordHint">Required for secured networks.</span>
+                    <label for="manualPassword">Password</label>
+                    <input type="password" id="manualPassword" placeholder="Enter Wi-Fi password (leave empty for open)">
                 </div>
                 <div class="action-row">
-                    <button class="tool-btn primary" id="btnSetWifi" onclick="setWifi()">
-                        <span class="material-icons-round">wifi</span> Connect to Network
+                    <button class="tool-btn primary" onclick="setWifiManual()">
+                        Connect to network
                     </button>
-                    <button class="tool-btn outline" onclick="cancelWifiForm()">Cancel</button>
                 </div>
             </div>
-        </div>
 
-        <!-- Manual SSID entry -->
-        <div class="tool-card" id="cardManual" style="display:none;">
-            <h3><span class="material-icons-round" style="color:var(--accent);">edit</span> Manual Entry</h3>
-            <p>Can't find your network? Enter the details manually. Make sure the network is 2.4 GHz.</p>
-            <div class="form-row">
-                <label>Network Name (SSID)</label>
-                <input type="text" id="manualSSID" placeholder="Enter network name exactly">
+            <!-- Actions -->
+            <div class="tool-card" id="cardActions" style="display: none;">
+                <h2>Device controls</h2>
+                <p>Reset Wi-Fi credentials or reboot the device.</p>
+                <div class="action-row">
+                    <button class="tool-btn danger" onclick="resetWifi()">
+                        Reset Wi-Fi
+                    </button>
+                    <button class="tool-btn outline" onclick="rebootDevice()">
+                        Reboot
+                    </button>
+                </div>
             </div>
-            <div class="form-row">
-                <label>Password</label>
-                <input type="password" id="manualPassword" placeholder="Enter WiFi password (leave empty for open)">
-            </div>
-            <div class="action-row">
-                <button class="tool-btn primary" onclick="setWifiManual()">
-                    <span class="material-icons-round">wifi</span> Connect to Network
-                </button>
-            </div>
-        </div>
 
-        <!-- Actions -->
-        <div class="tool-card" id="cardActions" style="display:none;">
-            <h3><span class="material-icons-round" style="color:#ffa502;">build</span> Advanced Actions</h3>
-            <p>Reset WiFi credentials or reboot the device.</p>
-            <div class="action-row">
-                <button class="tool-btn danger" onclick="resetWifi()">
-                    <span class="material-icons-round">delete_forever</span> Reset WiFi
-                </button>
-                <button class="tool-btn outline" onclick="rebootDevice()">
-                    <span class="material-icons-round">restart_alt</span> Reboot
-                </button>
+            <!-- Serial log -->
+            <div class="tool-card" id="cardLog" style="display: none;">
+                <h2>Serial log</h2>
+                <div class="serial-log visible" id="serialLog"></div>
             </div>
         </div>
+        <div class="toast" id="toast" role="status"><span id="toastMsg"></span></div>
+    </main>
 
-        <!-- Serial Log -->
-        <div class="tool-card" id="cardLog" style="display:none;">
-            <h3><span class="material-icons-round" style="color:var(--text-dim);">terminal</span> Serial Log</h3>
-            <div class="serial-log visible" id="serialLog"></div>
-        </div>
-    </div>
-
-    <!-- Toast -->
-    <div class="toast" id="toast"><span class="material-icons-round">check_circle</span> <span id="toastMsg"></span></div>
-
-    <!-- Footer -->
-    <footer>
-        <div class="footer-content max-w">
-            <div class="footer-brand">
-                <img src="images/logo.png" alt="Linked Lamp" style="height:24px;width:24px;object-fit:contain;"> Linked Lamp
-            </div>
-            <p>&copy; 2026 Aarush Magic. An Open Source Project.</p>
-            <div class="footer-links">
-                <a href="privacy.html">Privacy</a>
-                <a href="terms.html">Terms</a>
-                <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub Repository</a>
-            </div>
+    <footer class="site-footer">
+        <div class="wrap">
+            <p>© 2026 Aarush Magic</p>
+            <a href="privacy.html">Privacy</a>
+            <a href="terms.html">Terms</a>
+            <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub ↗</a>
         </div>
     </footer>
-
-<script>
+    <script>
 // =================================================================
 // Web Serial WiFi Configuration Utility
 // =================================================================
@@ -311,7 +184,7 @@ async function connectSerial() {
 
         document.getElementById('statusDot').classList.add('connected');
         document.getElementById('statusText').textContent = 'Connected';
-        document.getElementById('btnConnect').innerHTML = '<span class="material-icons-round">link_off</span> Disconnect';
+        document.getElementById('btnConnect').textContent = 'Disconnect';
         document.getElementById('btnConnect').onclick = disconnectSerial;
 
         // Show all cards
@@ -325,6 +198,7 @@ async function connectSerial() {
         // Retrieve initial device status parameters
         await sendCommand('GET_STATUS');
     } catch (e) {
+        showToast('Connection failed: ' + e.message);
         logEntry('Connection failed: ' + e.message, 'error');
     }
 }
@@ -339,7 +213,7 @@ async function disconnectSerial() {
 
     document.getElementById('statusDot').classList.remove('connected');
     document.getElementById('statusText').textContent = 'Disconnected';
-    document.getElementById('btnConnect').innerHTML = '<span class="material-icons-round">cable</span> Connect';
+    document.getElementById('btnConnect').textContent = 'Connect';
     document.getElementById('btnConnect').onclick = connectSerial;
     ['cardStatus','cardNetworks','cardManual','cardActions','cardLog'].forEach(id => {
         document.getElementById(id).style.display = 'none';
@@ -347,9 +221,8 @@ async function disconnectSerial() {
 }
 
 async function startReading() {
-    const decoder = new TextDecoderStream();
-    const readableStreamClosed = port.readable.pipeTo(decoder.writable);
-    reader = decoder.readable.getReader();
+    // Keep cancellation and stream errors on the reader handled below.
+    reader = port.readable.pipeThrough(new TextDecoderStream()).getReader();
 
     try {
         while (true) {
@@ -382,7 +255,7 @@ async function sendCommand(cmd) {
     if (!writer) return;
     const encoder = new TextEncoder();
     await writer.write(encoder.encode(cmd + '\n'));
-    logEntry('> ' + cmd, 'cmd');
+    logEntry('> ' + (cmd.startsWith('SET_WIFI:') ? 'SET_WIFI:••••••' : cmd), 'cmd');
 }
 
 // ESP32 serial data parser state machine
@@ -429,8 +302,8 @@ function renderStatus(lines) {
         map[key] = val;
     }
     const items = [
-        { label: 'WiFi', value: map['WiFi'] || 'Unknown', cls: (map['WiFi']||'').includes('CONNECTED') ? 'online' : 'offline' },
-        { label: 'MQTT', value: map['MQTT'] || 'Unknown', cls: (map['MQTT']||'').includes('CONNECTED') ? 'online' : 'offline' },
+        { label: 'WiFi', value: map['WiFi'] || 'Unknown', cls: (map['WiFi']||'') === 'CONNECTED' ? 'online' : 'offline' },
+        { label: 'MQTT', value: map['MQTT'] || 'Unknown', cls: (map['MQTT']||'') === 'CONNECTED' ? 'online' : 'offline' },
         { label: 'SSID', value: map['SSID'] || 'N/A' },
         { label: 'IP Address', value: map['IP'] || 'N/A' },
         { label: 'Signal', value: map['RSSI'] || 'N/A' },
@@ -441,7 +314,7 @@ function renderStatus(lines) {
     for (const item of items) {
         const div = document.createElement('div');
         div.className = 'status-item';
-        div.innerHTML = `<div class="status-label">${item.label}</div><div class="status-value ${item.cls||''}">${item.value}</div>`;
+        div.innerHTML = `<div class="status-label">${item.label}</div><div class="status-value ${item.cls||''}">${escHtml(item.value)}</div>`;
         grid.appendChild(div);
     }
 }
@@ -485,26 +358,23 @@ function renderNetworks(lines) {
     networks.sort((a, b) => b.rssi - a.rssi);
 
     if (networks.length === 0) {
-        list.innerHTML = '<p style="text-align:center;color:var(--text-dim);padding:20px;">No networks found. Make sure the lamp is powered on and try again.</p>';
+        list.innerHTML = '<p>No networks found. Make sure the lamp is powered on and try again.</p>';
         return;
     }
 
     for (const net of networks) {
-        const div = document.createElement('div');
+        const div = document.createElement('button');
         div.className = 'network-item';
         div.onclick = () => selectNetwork(net.ssid, net.encrypted, div);
 
-        const signalIcon = net.rssi > -50 ? 'signal_wifi_4_bar' :
-                           net.rssi > -65 ? 'network_wifi_3_bar' :
-                           net.rssi > -75 ? 'network_wifi_2_bar' : 'network_wifi_1_bar';
+        const bars = net.rssi > -50 ? 4 : net.rssi > -65 ? 3 : net.rssi > -75 ? 2 : 1;
 
         div.innerHTML = `
-            <span class="material-icons-round net-icon">${signalIcon}</span>
-            <div class="net-info">
-                <div class="net-ssid">${escHtml(net.ssid)}</div>
-                <div class="net-meta">${net.rssi} dBm ${net.encrypted ? '· Secured' : '· Open'}</div>
-            </div>
-            ${net.encrypted ? '<span class="material-icons-round net-lock">lock</span>' : '<span class="material-icons-round net-lock" style="color:#2ed573;">lock_open</span>'}
+            <span aria-hidden="true" class="signal" data-bars="${bars}"><i></i><i></i><i></i><i></i></span>
+            <span class="net-info">
+                <span class="net-ssid">${escHtml(net.ssid)}</span>
+                <span class="net-meta">${net.rssi} dBm ${net.encrypted ? '· Secured' : '· Open'}</span>
+            </span>
         `;
         list.appendChild(div);
     }
@@ -588,8 +458,6 @@ function escHtml(s) {
     d.textContent = s;
     return d.innerHTML;
 }
-</script>
+    </script>
 </body>
 </html>
-
-

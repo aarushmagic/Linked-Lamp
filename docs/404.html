@@ -1,114 +1,49 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex" />
-    <title>Page Not Found | Linked Lamp</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-    <link rel="stylesheet" href="landing.css">
+    <script>
+        // A missing URL can be several directories deep on GitHub Pages.
+        if (location.protocol !== 'file:') {
+            const base = document.createElement('base');
+            base.href = '/';
+            document.head.append(base);
+        }
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex">
+    <title>Page not found | Linked Lamp</title>
     <link rel="icon" type="image/png" href="images/logo.png">
-    <style>
-        .error-container {
-            min-height: 80vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-        }
-
-        .cat-lamp-svg {
-            width: 300px;
-            max-width: 100%;
-            margin-bottom: 30px;
-        }
-
-        /* SVG Animations */
-        .lamp-light-anim {
-            animation: flipSwitch 3s infinite;
-        }
-
-        .cat-paw-anim {
-            transform-origin: 180px 150px;
-            animation: pawSwat 3s infinite;
-        }
-
-        .error-title {
-            font-size: 3rem;
-            margin-bottom: 15px;
-            color: var(--text);
-        }
-
-        .error-desc {
-            color: var(--text-dim);
-            font-size: 1.1rem;
-            margin-bottom: 30px;
-            max-width: 400px;
-        }
-
-        @keyframes flipSwitch {
-
-            0%,
-            45% {
-                opacity: 0;
-            }
-
-            50%,
-            95% {
-                opacity: 1;
-            }
-
-            100% {
-                opacity: 0;
-            }
-        }
-
-        @keyframes pawSwat {
-
-            0%,
-            40% {
-                transform: rotate(0deg);
-            }
-
-            45% {
-                transform: rotate(-25deg);
-            }
-
-            50%,
-            90% {
-                transform: rotate(0deg);
-            }
-
-            95% {
-                transform: rotate(-25deg);
-            }
-
-            100% {
-                transform: rotate(0deg);
-            }
-        }
-    </style>
+    <link rel="preload" href="fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="landing.css">
+    <link rel="stylesheet" href="guides.css">
+    <script src="site.js" defer></script>
 </head>
-
-<body>
-
-    <nav class="navbar scrolled">
-        <div class="nav-content max-w">
-            <div class="logo">
-                <a href="index.html"
-                    style="color:inherit; text-decoration:none; display:flex; align-items:center; gap:10px;">
-                    <img src="images/logo.png" alt="Linked Lamp" style="height: 28px; width: 28px; object-fit: contain;">
-                    <span class="logo-text">Linked Lamp</span>
-                </a>
+<body class="missing">
+    <a href="#main" class="skip">Skip to content</a>
+    <nav class="site-nav" aria-label="Main">
+        <div class="wrap">
+            <a class="brand" href="index.html"><img src="images/logo.png" width="38" height="38" alt="">Linked Lamp</a>
+            <button class="menu-toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu"><span></span></button>
+            <div class="menu" id="menu">
+                <a href="setup.html">Build guide</a>
+                <a href="usage.html">How to use</a>
+                <details class="tool-menu">
+                    <summary>Tools <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <div>
+                        <a href="setup-software.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg> Web flasher</a>
+                        <a href="serial.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 9l3 3-3 3m6 0h4"/></svg> Serial monitor</a>
+                        <a href="wifi-tool.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20v.1"/></svg> Wi-Fi tool</a>
+                    </div>
+                </details>
+                <a href="faq.html">FAQ</a>
             </div>
-</div>
+            <a class="dashboard" href="my/">Dashboard <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        </div>
     </nav>
 
-<div class="error-container max-w">
-
+    <main id="main" class="wrap error-page">
         <svg class="cat-lamp-svg" viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
             <rect x="250" y="240" width="80" height="20" rx="5" fill="#333" />
             <rect x="285" y="100" width="10" height="140" fill="#444" />
@@ -125,13 +60,13 @@
             <path d="M 100 240 C 40 250, 20 150, 60 130" fill="none" stroke="#5a5e70" stroke-width="12"
                 stroke-linecap="round" />
 
-            <path d="M 80 260 
-             C 70 230, 100 190, 118 165 
-             C 115 140, 115 120, 120 100 
-             L 140 125 
-             Q 150 120 160 125 
-             L 180 100 
-             C 185 120, 185 140, 182 165 
+            <path d="M 80 260
+             C 70 230, 100 190, 118 165
+             C 115 140, 115 120, 120 100
+             L 140 125
+             Q 150 120 160 125
+             L 180 100
+             C 185 120, 185 140, 182 165
              C 200 190, 230 230, 220 260 Z" fill="#5a5e70" />
 
             <g class="cat-paw-anim" style="transform-origin: 200px 210px;">
@@ -162,36 +97,22 @@
                 </linearGradient>
             </defs>
         </svg>
-        <h1 class="error-title">404</h1>
-        <p class="error-desc">We couldn't find the page you were looking for. The cat might have played with the wires.
-        </p>
-
-        <a href="index.html" class="btn primary-btn">Return to Home</a>
-    </div>
-
-    <!-- Footer -->
-    <footer style="margin-top: 0; border-top: none; padding-top: 0;">
-        <div class="footer-content max-w">
-            <div class="footer-brand">
-                <img src="images/logo.png" alt="Linked Lamp" style="height: 24px; width: 24px; object-fit: contain;"> Linked
-                Lamp
-            </div>
-            <p>&copy; 2026 Aarush Magic. An Open Source Project.</p>
-            <div class="footer-links">
-                <a href="privacy.html">Privacy</a>
-                <a href="terms.html">Terms</a>
-                <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub Repository</a>
-            </div>
+        <div>
+            <p class="eyebrow">Error 404</p>
+            <h1>Page not found</h1>
+            <p class="lead">The cat may have unplugged something.</p>
+            <a class="btn primary-btn" href="index.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Return home</a>
         </div>
-        <div class="max-w mt-3" style="text-align: center; font-size: 0.8rem; color: var(--text-dim); padding: 0 20px;">
-            * The Linked Lamp software and hardware designs are open source. Third-party services required for
-            connectivity (such as EMQX, HiveMQ, or AWS) are proprietary and governed by their respective owners.
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <p>© 2026 Aarush Magic</p>
+            <a href="privacy.html">Privacy</a>
+            <a href="terms.html">Terms</a>
+            <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub ↗</a>
         </div>
     </footer>
 
-    <script>
-</script>
-
 </body>
-
 </html>

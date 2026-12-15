@@ -30,47 +30,41 @@ const designs = [
 
 const preferredHardware = new URLSearchParams(location.search).get('hw') === 'neopixel' ? 'neopixel' : 'pcb';
 const jump = document.querySelector('.jump select');
-const list = document.querySelector('tbody');
+const list = document.querySelector('.design-list');
 document.querySelector('#back').href = 'setup-parts.html?hw=' + preferredHardware;
 document.querySelector('#count').textContent = designs.length;
 
-function downloadCell(design, slug, hardware, icon) {
+function downloadLink(design, slug, hardware) {
     const id = hardware.toLowerCase();
-    const fileCount = slug === 'stack' || slug === 'better-together' ? 3 : 2;
-    return `<td class="${id}">
-        <span class="hardware"><svg aria-hidden="true"><use href="#${icon}"/></svg>${hardware}</span>
-        <a href="designs/linked-lamp-${slug}-${id}.zip" download
-           aria-label="Download ${design.name} for ${hardware} as a ZIP">
-            <svg aria-hidden="true"><use href="#download"/></svg>Download ZIP
-        </a>
-        <small>${fileCount} STEP files</small>
-    </td>`;
+    return `<a class="download-btn" href="designs/linked-lamp-${slug}-${id}.zip" download
+               aria-label="Download ${design.name} for ${hardware} as a ZIP">
+            <svg aria-hidden="true"><use href="#download"/></svg>${hardware} ZIP
+        </a>`;
 }
 
 for (const design of designs) {
     const slug = design.name.toLowerCase().replaceAll(' ', '-');
-    const row = list.insertRow();
+    const row = document.createElement('article');
     row.id = slug;
-    row.style.setProperty('--base', design.color);
-    row.innerHTML = `<th scope="row">
-        <div class="design">
-            <button class="preview" type="button" aria-label="View ${design.name} in 3D" aria-haspopup="dialog">
-                <img src="designs/${slug}.webp" loading="lazy" alt="" width="480" height="480">
-                <span><svg aria-hidden="true"><use href="#rotate"/></svg>3D</span>
-            </button>
-            <div class="details">
-                <h2>${design.name}</h2>
-                <p>${design.description}</p>
-                <div class="specs">
-                    <span><svg aria-hidden="true"><use href="#height"/></svg>${design.height} mm</span>
-                    ${design.easy ? '<span>Easier to Print</span>' : ''}
-                </div>
-            </div>
+    const fileCount = slug === 'stack' || slug === 'better-together' ? 3 : 2;
+    row.innerHTML = `
+        <button class="preview poster" type="button" aria-label="View ${design.name} in 3D" aria-haspopup="dialog">
+            <img src="designs/${slug}.webp" loading="lazy" alt="" width="480" height="480">
+            <span><svg aria-hidden="true"><use href="#rotate"/></svg>3D</span>
+        </button>
+        <h2>${design.name}</h2>
+        <p>${design.description}</p>
+        <div class="specs">
+            <span>${design.height} mm</span>
+            <span>${fileCount} STEP files</span>
+            ${design.easy ? '<span>Easier to print</span>' : ''}
         </div>
-    </th>
-    ${downloadCell(design, slug, 'PCB', 'board')}
-    ${downloadCell(design, slug, 'NeoPixel', 'ring')}`;
+        <div class="downloads">
+            ${downloadLink(design, slug, 'PCB')}
+            ${downloadLink(design, slug, 'NeoPixel')}
+        </div>`;
 
+    list.append(row);
     row.querySelector('.preview').addEventListener('click', () => openLamp(design, slug, preferredHardware));
     jump.add(new Option(design.name, slug));
 }
