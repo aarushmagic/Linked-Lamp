@@ -15,7 +15,8 @@
             option.setAttribute("aria-pressed", String(option.value === preference));
         });
         document.querySelectorAll(".theme-button").forEach(button => {
-            button.firstElementChild.textContent = preference === "system" ? "brightness_auto" : preference + "_mode";
+            const icon = preference === "system" ? "brightness_auto" : preference + "_mode";
+            button.querySelector("use").setAttribute("href", "#i-" + icon);
             button.title = "Change theme (currently " + preference + ")";
         });
     }

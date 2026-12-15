@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Linked Lamp</title>
     <meta name="description"
         content="Control your Linked Friendship Lamp - send signals, manage settings, and customize your lamp experience.">
@@ -17,15 +17,14 @@
         }
     </script>
 
-    <meta name="theme-color" content="#0d0f17">
-    <link rel="stylesheet" href="style.css?v=4">
-    <script src="theme.js"></script>
+    <meta name="theme-color" content="#191a1b">
+    <link rel="stylesheet" href="style.css?v=10">
+    <script src="theme.js?v=5"></script>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@700&display=swap" rel="stylesheet">
 
     <!-- Color Picker Library (iro.js v5) -->
     <script src="https://cdn.jsdelivr.net/npm/@jaames/iro@5"></script>
@@ -48,19 +47,110 @@
 </head>
 
 <body>
+    <!-- Shared illustration of the hexagonal diffuser and its touch surface.
+         The color is inherited from the signal or group control. -->
+    <svg class="art-definitions" aria-hidden="true" width="0" height="0">
+        <defs>
+            <path id="i-brightness_auto" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 2v20m3-19v18m3-16v14m2-12v10"/>
+            <path id="i-light_mode" d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>
+            <path id="i-dark_mode" d="M21 14a9.5 9.5 0 1 1-11-11 9 9 0 0 0 11 11Z"/>
+            <path id="i-tap" d="M5.5 10a6 6 0 1 1 10.7-1.8M9 15V7a1.6 1.6 0 1 1 3.2 0v5l5.7 1.3a2.5 2.5 0 0 1 2 2.7l-.8 5.5H10l-6-6a1.7 1.7 0 0 1 2.3-2.4Z"/>
+            <path id="i-favorite" d="M12 21C-7 9 6-2 12 6 18-2 31 9 12 21Z"/>
+            <path id="i-send" d="m3 10 18-7-7 18-3-8-8-3Zm8 3L21 3"/>
+            <path id="i-tune" d="M3 7h5m5 0h8M3 17h10m5 0h3M13 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0m5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/>
+            <path id="i-swap_horiz" d="M3 7h18l-4-4M21 17H3l4 4"/>
+            <path id="i-edit" d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1 1-6Zm10-10 5 5"/>
+            <path id="i-add" d="M12 4v16M4 12h16"/>
+            <path id="i-check" d="M4 12l5 5L20 6"/>
+            <path id="i-close" d="M5 5l14 14M5 19 19 5"/>
+            <path id="i-arrow_back" d="M4 12h16M12 4l-8 8 8 8"/>
+            <path id="i-description" d="m9 5 7 7-7 7"/>
+            <path id="i-autorenew" d="M3 10a9 9 0 0 1 16-4l2 3m0-5v5h-5M21 14a9 9 0 0 1-16 4l-2-3m0 5v-5h5"/>
+            <path id="i-water_drop" d="M12 2C9 7 5 10 5 15a7 7 0 1 0 14 0c0-5-4-8-7-13Z"/>
+            <path id="i-local_fire_department" d="M12 22a8 8 0 0 1-8-8c0-3 1-5 3-7 0 2 1 3 2 4 3-3 4-6 3-10 6 4 8 9 8 13a8 8 0 0 1-8 8ZM12 22c-5-2-2-6 1-9 0 3 5 6-1 9Z"/>
+            <path id="i-palette" d="M12 22a10 10 0 1 1 10-10c0 6-10 1-8 6 1 2 0 4-2 4ZM6 12h.5M9 7h.5M15 7h.5M18 11h.5"/>
+            <path id="i-qr_code_scanner" d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M7 7h3v3H7zm7 0h3v3h-3zm-7 7h3v3H7zm7 0h1v1h2v2"/>
+            <path id="i-download" d="M12 2v13l5-5m-5 5-5-5M3 16v4h18v-4"/>
+            <path id="i-ios_share" d="M12 15V2l5 5m-5-5L7 7M6 10H4v11h16V10h-2"/>
+            <path id="i-air" d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h10a3 3 0 1 1-3 3"/>
+            <path id="i-waves" d="M2 7q3-4 7 0t7 0q3-3 6 0M2 12q3-4 7 0t7 0q3-3 6 0M2 17q3-4 7 0t7 0q3-3 6 0"/>
+            <path id="i-bubble_chart" d="M11 14a4 4 0 1 1-8 0 4 4 0 1 1 8 0m9-8a3 3 0 1 1-6 0 3 3 0 1 1 6 0m1 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/>
+            <path id="i-drag_indicator" stroke-width="3" d="M9 6h.2M15 6h.2M9 12h.2M15 12h.2M9 18h.2M15 18h.2"/>
+            <path id="i-delete" d="M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7"/>
+            <path id="i-star_border" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/>
+            <path id="i-wb_twilight" d="M2 16h20M6 16a6 6 0 1 1 12 0M12 7V4M4 9 2 7m18 2 2-2M5 20h14"/>
+            <path id="i-zoom_in" d="M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0m-1 5 6 6M7 10h6m-3-3v6"/>
+            <path id="i-zoom_out" d="M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0m-1 5 6 6M7 10h6"/>
+            <path id="i-history" d="M3 12a9 9 0 1 1 2 6M3 6v6h6m3-5v6l3 2"/>
+            <path id="i-link" d="m8 11-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3m-2 9 8-8"/>
+            <path id="i-switch_camera" d="M3 10a9 9 0 0 1 16-4l2 3m0-5v5h-5M21 14a9 9 0 0 1-16 4l-2-3m0 5v-5h5"/>
+            <path id="i-star" fill="currentColor" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/>
+            <path id="i-add_circle_outline" d="M12 4v16M4 12h16"/>
+            <path id="i-add_circle" d="M12 4v16M4 12h16"/>
+            <path id="i-system_update" d="M12 2v13l5-5m-5 5-5-5M3 16v4h18v-4"/>
+            <path id="i-get_app" d="M12 2v13l5-5m-5 5-5-5M3 16v4h18v-4"/>
+            <path id="i-wb_sunny" d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>
+            <path id="i-nights_stay" d="M21 14a9.5 9.5 0 1 1-11-11 9 9 0 0 0 11 11Z"/>
+            <path id="i-delete_outline" d="M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7"/>
+
+            <linearGradient id="base-front" x2="0.15" y2="1">
+                <stop stop-color="#514d4a"/><stop offset=".16" stop-color="#393839"/>
+                <stop offset="1" stop-color="#201f21"/>
+            </linearGradient>
+            <linearGradient id="base-side" x2="1" y2=".2">
+                <stop stop-color="#201f21"/><stop offset="1" stop-color="#101012"/>
+            </linearGradient>
+            <linearGradient id="diffuser-side" x2="0" y2="1">
+                <stop stop-color="#060316" stop-opacity=".18"/>
+                <stop offset=".65" stop-color="#180311" stop-opacity=".04"/>
+                <stop offset="1" stop-color="white" stop-opacity=".16"/>
+            </linearGradient>
+            <radialGradient id="diffuser-light" cx=".47" cy=".85" r=".92">
+                <stop stop-color="#fffcee" stop-opacity=".74"/>
+                <stop offset=".48" stop-color="#fff9f1" stop-opacity=".32"/>
+                <stop offset=".94" stop-color="#fff" stop-opacity=".08"/>
+            </radialGradient>
+            <radialGradient id="diffuser-top" cx=".42" cy=".45" r=".65">
+                <stop stop-color="#fff" stop-opacity=".56"/><stop offset="1" stop-color="white" stop-opacity=".2"/>
+            </radialGradient>
+            <linearGradient id="lamp-facet">
+                <stop stop-color="white" stop-opacity=".24"/>
+                <stop offset="1" stop-color="white" stop-opacity=".04"/>
+            </linearGradient>
+            <symbol id="lamp" viewBox="0 0 200 226">
+                <path d="M17 147l166-5-2 43q0 3-4 5l-46 23q-4 2-9 1l-78-10q-5-1-7-4l-18-30z" fill="url(#base-front)"/>
+                <path d="M126 172l57-30-2 43q0 3-4 5l-46 23-5 1z" fill="url(#base-side)"/>
+                <path d="M17 147l23 27 1 28-22-30z" fill="#595756"/>
+                <path d="M17 46l56-26 82 9 29 29-2 98-54 29-88-11-22-30z" fill="currentColor"/>
+                <path d="M17 46l56-26 82 9 29 29-2 98-54 29-88-11-22-30z" fill="url(#diffuser-light)" stroke="#3f3125" stroke-opacity=".11"/>
+                <path d="M17 46l26 29-3 99-22-30z" fill="url(#lamp-facet)"/>
+                <path d="M128 84l56-26-2 98-54 29z" fill="url(#diffuser-side)"/>
+                <path d="M17 46l56-26 82 9 29 29-56 26-85-9z" fill="url(#diffuser-top)" stroke="white" stroke-opacity=".45"/>
+                <g stroke="white" fill="none" stroke-opacity=".38">
+                    <path d="M43 75l-3 99m88 11V84M18 144l22 30 88 11 54-29"/>
+                    <path d="M20 151l20 27 88 11 54-29" stroke="currentColor" stroke-width="3" stroke-opacity=".36"/>
+                </g>
+                <g transform="translate(99 51) skewX(-16) scale(1.2 .65) rotate(9)" fill="none" stroke-width="1.6">
+                    <path d="M0 11C-22-2-8-15 0-6C8-15 22-2 0 11Z" stroke="#231510" opacity=".25"/>
+                    <path d="M0 12C-22-1-8-14 0-5C8-14 22-1 0 12Z" stroke="white" opacity=".6"/>
+                </g>
+                <circle cx="84" cy="195" r="3" fill="currentColor" stroke="#131216" stroke-width="1.6"/>
+            </symbol>
+        </defs>
+    </svg>
     <div class="app-container">
         <!-- Header -->
         <header class="app-header">
-            <h1 id="pageTitle"><a href="../index.html" style="color:inherit; text-decoration:none;">Linked Lamp</a></h1>
-            <div class="status-indicator" id="statusIndicator" onclick="toggleStatusPopup(event)"
-                style="cursor:pointer; position:relative;">
-                <span id="connectionDot" class="dot connecting"></span>
-                <span id="connectionText">Connecting...</span>
+            <button type="button" class="brand" onclick="goToAppHome()" aria-label="Linked Lamp home"><img src="../images/logo.png" width="28" height="28" alt=""></button>
+            <h1 id="pageTitle">Linked Lamp</h1>
+            <div class="status-indicator" id="statusIndicator">
+                <button id="statusButton" type="button" onclick="toggleStatusPopup(event)" aria-controls="statusPopup" aria-expanded="false">
+                    <span id="connectionDot" class="dot connecting"></span>
+                    <span id="connectionText">Connecting...</span>
+                </button>
                 <div id="statusPopup" class="status-popup" style="display:none;"></div>
             </div>
-            <button class="icon-btn theme-button" type="button" aria-label="Change theme" aria-haspopup="dialog">
-                <span class="material-icons-round" aria-hidden="true">brightness_auto</span>
-            </button>
+            <button class="icon-btn theme-button" type="button" aria-label="Change theme" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg></button>
         </header>
 
         <!-- Main Content Area -->
@@ -70,37 +160,27 @@
             <div id="view-partner" class="view active">
                 <div id="partnerSendContainer">
                     <div class="main-action-area">
-                        <button id="btnMainSignal" class="pulse-button">
-                            <span class="material-icons-round">favorite</span>
-                            <span class="btn-text">Send Signal</span>
+                        <button id="btnMainSignal" type="button" title="Tap the lamp to send your default color">
+                            <span class="lamp-stage"><svg class="lamp" viewBox="0 0 200 226" aria-hidden="true"><use href="#lamp"/></svg></span>
+                            <span class="send-hint">
+                                <svg class="icon tap-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-tap"/></svg>
+                                <svg class="icon sent-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-check"/></svg>
+                                <span id="signalSubtitle" aria-live="polite">Tap to send a signal</span>
+                            </span>
                         </button>
-                        <p class="subtitle" id="signalSubtitle">Tap to turn on their lamp</p>
+                        <p class="last-received"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-history"/></svg><span id="lastTapDisplay">No signals received yet</span></p>
                     </div>
-
-                    <div class="presets-section">
-                        <div class="signals-header-row">
-                            <h3 id="signalsSectionTitle">Quick Signals</h3>
-                            <div class="pill-segmented-toggle" id="signalsModeToggle" role="tablist" aria-label="Signal view selection">
-                                <button type="button" class="pill-toggle-btn active" id="btnPillSignals" onclick="setDashboardSignalsMode('signals')" role="tab" aria-selected="true" title="Quick Signals" aria-label="Quick Signals">
-                                    <span class="material-icons-round">bolt</span>
-                                </button>
-                                <button type="button" class="pill-toggle-btn" id="btnPillConnections" onclick="setDashboardSignalsMode('connections')" role="tab" aria-selected="false" title="Connections" aria-label="Connections">
-                                    <span class="material-icons-round">link</span>
-                                </button>
-                            </div>
+                    <section class="presets-section" aria-labelledby="signalHeading">
+                        <div class="signal-heading">
+                            <h2 id="signalHeading" aria-live="polite">Quick signals</h2>
+                            <button type="button" id="signalView" value="connections" aria-controls="presetsGrid connectionsGrid" onclick="setDashboardSignalsMode(this.value)">
+                                <span>Connections</span>
+                                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow_back"/></svg>
+                            </button>
                         </div>
-                        <div class="presets-grid" id="presetsGrid">
-                            <!-- JS generated -->
-                        </div>
-                        <div class="presets-grid" id="connectionsGrid" style="display: none;">
-                            <!-- JS generated hardcoded connections -->
-                        </div>
-                    </div>
-                    <div style="text-align: center; margin-top: 25px; padding-bottom: 80px;">
-                        <p id="lastTapDisplay"
-                            style="font-size: 0.8rem; font-style: italic; color: var(--text-dim);">
-                            Last Tap Received: Unknown</p>
-                    </div>
+                        <div class="presets-grid" id="presetsGrid"></div>
+                        <div class="presets-grid" id="connectionsGrid" hidden></div>
+                    </section>
                 </div>
 
                 <!-- Bonfire Mode View (shown during active bonfire) -->
@@ -118,8 +198,8 @@
                         </div>
                     </div>
                     <div class="bonfire-info-area">
-                        <h3 id="bonfireHeading" class="bonfire-heading">Virtual Bonfire Burning</h3>
-                        <p id="bonfireSubheading" class="desc">Co-presence glow synchronized with your partner.</p>
+                        <h3 id="bonfireHeading" class="bonfire-heading">Virtual Bonfire</h3>
+                        <p id="bonfireSubheading" class="desc">Both lamps are glowing together.</p>
                         <p id="bonfireStatusLine" class="bonfire-status-line">
                             <span id="bonfireTimerText">Fire dies in 60:00</span>
                             <span class="status-sep">&bull;</span>
@@ -129,16 +209,15 @@
                     <div class="bonfire-actions-row">
                         <button id="btnAddLogBtn" class="action-btn primary-btn bonfire-action-btn"
                             onclick="handleAddLogFromUI()">
-                            <span class="material-icons-round">local_fire_department</span>
-                            <span>Add Log</span>
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-local_fire_department"/></svg>
+                            <span>Add log</span>
                         </button>
                         <button id="btnExtinguishBtn" class="action-btn secondary-btn bonfire-action-btn"
                             onclick="handleExtinguishFromUI()">
-                            <span class="material-icons-round">water_drop</span>
-                            <span>Put Out Fire</span>
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-water_drop"/></svg>
+                            <span>Put out fire</span>
                         </button>
                     </div>
-                    <div style="height: 60px;"></div>
                 </div>
             </div>
 
@@ -147,7 +226,7 @@
 
                 <!-- Default Color -->
                 <div class="settings-card color-picker-card">
-                    <h3>My Default Color</h3>
+                    <h3>Default color</h3>
                     <p class="desc">The color sent when you tap your lamp.</p>
                     <div id="colorPickerContainer" class="color-wheel-wrapper"></div>
                     <div class="selected-color-preview" id="colorPreview" style="color: transparent; display: none;">
@@ -158,14 +237,14 @@
                 <div class="settings-card">
                     <h3>Daytime</h3>
                     <div class="time-row mt-2">
-                        <div class="time-block" id="btnDayDuration">
-                            <label>Lamp On Time</label>
+                        <div class="time-block" role="button" tabindex="0" id="btnDayDuration">
+                            <label>Stay on for</label>
                             <div class="time-display" id="dayDurationDisplay">5 min</div>
                         </div>
                     </div>
 
                     <div class="setting-row mt-3">
-                        <label for="dayBrightness">Max Brightness</label>
+                        <label for="dayBrightness">Max brightness</label>
                         <span id="dayBrightnessVal" class="setting-val">100%</span>
                     </div>
                     <input type="range" id="dayBrightness" min="10" max="255" value="255" class="custom-slider">
@@ -175,16 +254,16 @@
                 <div class="settings-card">
                     <div class="night-mode-header">
                         <div>
-                            <h3>Ambient Mode</h3>
-                            <p class="desc">Glow gently when inactive.</p>
+                            <h3>Ambient mode</h3>
+                            <p class="desc">Choose a soft glow or an effect for idle time.</p>
                         </div>
                         <div style="display: flex; align-items: center; gap: 12px;">
-                            <button id="btnAmbientModePill" class="ambient-mode-pill" style="display: none;"
+                            <button aria-label="Choose ambient lighting" id="btnAmbientModePill" class="ambient-mode-pill" style="display: none;"
                                 onclick="openAmbientSettingsModal()" title="Ambient lighting settings">
-                                <span class="material-icons-round ambient-pill-icon" id="ambientPillIcon"></span>
+                                <span id="ambientPillIcon"></span>
                             </button>
                             <label class="toggle-switch">
-                                <input type="checkbox" id="ambientModeToggle">
+                                <input type="checkbox" id="ambientModeToggle" aria-label="Ambient mode">
                                 <span class="toggle-slider"></span>
                             </label>
                         </div>
@@ -194,27 +273,27 @@
                 <!-- Nighttime Settings -->
                 <div class="settings-card">
                     <div class="night-mode-header">
-                        <h3>Nighttime Mode</h3>
+                        <div><h3>Nighttime mode</h3><p class="desc">Set quiet hours and brightness.</p></div>
                         <label class="toggle-switch">
-                            <input type="checkbox" id="nightModeToggle">
+                            <input type="checkbox" id="nightModeToggle" aria-label="Nighttime mode">
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
 
                     <div id="nightSettings" class="expandable-section hidden">
                         <div class="time-row">
-                            <div class="time-block" id="btnStartTime">
-                                <label>Starts At</label>
+                            <div class="time-block" role="button" tabindex="0" id="btnStartTime">
+                                <label>Starts</label>
                                 <div class="time-display" id="nightStartDisplay">10:00 PM</div>
                             </div>
-                            <div class="time-block" id="btnEndTime">
-                                <label>Ends At</label>
+                            <div class="time-block" role="button" tabindex="0" id="btnEndTime">
+                                <label>Ends</label>
                                 <div class="time-display" id="nightEndDisplay">08:00 AM</div>
                             </div>
                         </div>
 
                         <div class="setting-row mt-3">
-                            <label>Timezone</label>
+                            <label for="timezoneSelect">Time zone</label>
                             <select id="timezoneSelect" class="timezone-select">
                                 <option value="Pacific/Midway">Midway Island (UTC-11)</option>
                                 <option value="HST">Hawaii (HST)</option>
@@ -258,14 +337,14 @@
                         </div>
 
                         <div class="time-row mt-3">
-                            <div class="time-block" id="btnNightDuration">
-                                <label>Lamp On Time</label>
+                            <div class="time-block" role="button" tabindex="0" id="btnNightDuration">
+                                <label>Stay on for</label>
                                 <div class="time-display" id="nightDurationDisplay">5 min</div>
                             </div>
                         </div>
 
                         <div class="setting-row mt-3">
-                            <label for="nightBrightness">Max Brightness</label>
+                            <label for="nightBrightness">Max brightness</label>
                             <span id="nightBrightnessVal" class="setting-val">30%</span>
                         </div>
                         <input type="range" id="nightBrightness" min="0" max="255" value="76" class="custom-slider">
@@ -277,32 +356,31 @@
                 <!-- Firmware Update -->
                 <div class="settings-card" id="firmwareUpdateCard">
                     <button id="btnCheckUpdate" class="action-btn secondary-btn" onclick="triggerUpdate()">
-                        <span class="material-icons-round">system_update</span> Check for Update
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-system_update"/></svg> Check for update
                     </button>
                 </div>
 
                 <!-- Switch Accounts -->
                 <div class="settings-card" id="accountSwitcherCard">
                     <button id="btnSwitchAccounts" class="action-btn secondary-btn" onclick="switchTab('groups')">
-                        <span class="material-icons-round">swap_horiz</span> Switch Accounts
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-swap_horiz"/></svg> Switch accounts
                     </button>
                 </div>
 
                 <!-- Firmware Version Footer Text (when up to date) -->
                 <p id="fwVersionFooterText" class="desc text-center" style="text-align: center; margin-top: 20px; margin-bottom: 10px; font-size: 0.82rem; opacity: 0.7; display: none;"></p>
-
-                <div style="height: 80px;"></div>
             </div>
 
             <!-- ============ View 3: My Groups ============ -->
             <div id="view-groups" class="view">
                 <div class="groups-header">
+                    <button type="button" class="brand" onclick="goToAppHome()" aria-label="Linked Lamp home"><img src="../images/logo.png" width="28" height="28" alt=""></button>
                     <h2>My Groups</h2>
-                    <button id="btnGroupsEdit" class="icon-btn" onclick="toggleGroupsEdit()">
-                        <span class="material-icons-round" id="groupsEditIcon">edit</span>
+                    <button id="btnGroupsEdit" aria-label="Edit groups" class="icon-btn" onclick="toggleGroupsEdit()">
+                        <span id="groupsEditIcon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-edit"/></svg></span>
                     </button>
                     <button class="icon-btn theme-button" type="button" aria-label="Change theme" aria-haspopup="dialog">
-                        <span class="material-icons-round" aria-hidden="true">brightness_auto</span>
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg>
                     </button>
                 </div>
 
@@ -312,38 +390,29 @@
 
                 <div id="groupsAddContainer" class="mt-4" style="display: none;">
                     <button class="action-btn secondary-btn" onclick="showInlineAddGroup()">
-                        <span class="material-icons-round">add</span> Add Group
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-add"/></svg> Add group
                     </button>
                 </div>
 
                 <!-- Inline Add Group Form (shown below list in Edit Mode) -->
-                <div id="inlineAddGroupSection"
-                    style="display: none; margin-top: 15px; background: var(--subtle); padding: 15px; border-radius: 12px; border: 1px solid var(--border);">
-                    <p class="desc" style="margin-bottom: 10px; font-size: 0.82rem;">Enter the Unique ID for the new
-                        account:</p>
-                    <input type="text" id="inlineNewAccountUidInput" placeholder="Paste Unique ID here"
-                        style="width: 100%; padding: 10px; border-radius: 8px; background: var(--field); border: 1px solid var(--border); color: var(--text); font-family: monospace; font-size: 0.82rem; outline: none; margin-bottom: 10px; box-sizing: border-box;"
+                <form id="inlineAddGroupSection" class="account-form" style="display: none" onsubmit="addInlineNewAccount();return false">
+                    <label for="inlineNewAccountUidInput">Unique ID or lamp link</label>
+                    <input type="text" id="inlineNewAccountUidInput" placeholder="Paste ID or link"
                         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 2px 2px;">
-                        <span style="font-size: 0.82rem; color: var(--text-dim);">Beta Tester Program</span>
-                        <label class="toggle-switch" style="transform: scale(0.8); transform-origin: right center;">
+                    <p id="inlineNewAccountError" role="alert" style="display: none"></p>
+                    <label class="beta-row">Beta tester program
+                        <span class="toggle-switch">
                             <input type="checkbox" id="inlineNewAccountBetaToggle">
                             <span class="toggle-slider"></span>
-                        </label>
-                    </div>
-                    <div style="display: flex; gap: 10px;">
-                        <button class="action-btn primary-btn" onclick="addInlineNewAccount()"
-                            style="font-size: 0.85rem; padding: 9px; flex: 1;">
-                            <span class="material-icons-round" style="font-size: 16px;">add_circle</span> Add
-                        </button>
-                        <button class="action-btn secondary-btn" onclick="openQRScanner('inlineAddAccount')"
-                            style="font-size: 0.85rem; padding: 9px; flex: 1; background: var(--bg-card); border: 1px solid var(--border);">
-                            <span class="material-icons-round" style="font-size: 16px;">qr_code_scanner</span> Scan QR
+                        </span>
+                    </label>
+                    <div class="form-actions">
+                        <button class="action-btn primary-btn" type="submit"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-add"/></svg> Add</button>
+                        <button class="action-btn secondary-btn" type="button" onclick="openQRScanner('inlineAddAccount')">
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-qr_code_scanner"/></svg> Scan QR
                         </button>
                     </div>
-                    <p id="inlineNewAccountError"
-                        style="color: var(--danger); font-size: 0.78rem; margin-top: 8px; display: none;"></p>
-                </div>
+                </form>
 
             </div>
 
@@ -352,11 +421,11 @@
         <!-- Bottom Navigation -->
         <nav class="bottom-nav">
             <button class="nav-item active" id="navSend" onclick="switchTab('partner')">
-                <span class="material-icons-round">send</span>
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-send"/></svg>
                 <span>Send</span>
             </button>
             <button class="nav-item" id="navSettings" onclick="switchTab('settings')">
-                <span class="material-icons-round">tune</span>
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-tune"/></svg>
                 <span>Settings</span>
             </button>
         </nav>
@@ -366,23 +435,23 @@
         <div class="theme-header">
             <h2 id="themeTitle">App theme</h2>
             <button class="icon-btn" type="button" aria-label="Close" onclick="this.closest('dialog').close()">
-                <span class="material-icons-round" aria-hidden="true">close</span>
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg>
             </button>
         </div>
         <button class="theme-option" type="button" value="system">
-            <span class="material-icons-round" aria-hidden="true">brightness_auto</span>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg>
             <span>System<small>Follow your device</small></span>
-            <span class="material-icons-round" aria-hidden="true">check</span>
+            <svg class="icon theme-check" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-check"/></svg>
         </button>
         <button class="theme-option" type="button" value="light">
-            <span class="material-icons-round" aria-hidden="true">light_mode</span>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-light_mode"/></svg>
             Light
-            <span class="material-icons-round" aria-hidden="true">check</span>
+            <svg class="icon theme-check" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-check"/></svg>
         </button>
         <button class="theme-option" type="button" value="dark">
-            <span class="material-icons-round" aria-hidden="true">dark_mode</span>
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-dark_mode"/></svg>
             Dark
-            <span class="material-icons-round" aria-hidden="true">check</span>
+            <svg class="icon theme-check" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-check"/></svg>
         </button>
     </dialog>
 
@@ -390,15 +459,14 @@
     <div id="presetModal" class="modal">
         <div class="modal-content fullscreen-modal">
             <div class="modal-header">
-                <button class="icon-btn" id="btnPresetBack" onclick="closePresetModal()">
-                    <span class="material-icons-round">arrow_back</span>
+                <button class="icon-btn" aria-label="Back" id="btnPresetBack" onclick="closePresetModal()">
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow_back"/></svg>
                 </button>
-                <h2 id="presetModalTitle">New Signal</h2>
-                <div style="flex:1"></div>
+                <h2 id="presetModalTitle">New signal</h2>
             </div>
 
             <div class="modal-body">
-                <input type="text" id="presetName" class="preset-name-input" placeholder="Signal Name (e.g. I Love You)"
+                <input type="text" id="presetName" class="preset-name-input" aria-label="Signal name" placeholder="Signal name"
                     maxlength="20">
 
                 <label class="preset-share" for="presetShared">
@@ -416,10 +484,10 @@
                 <!-- Mode Toggle -->
                 <div class="cycle-mode-toggle mt-3">
                     <button class="cycle-mode-btn active" id="btnModeSingle" onclick="setPresetMode('single')">
-                        <span class="material-icons-round">palette</span> Single Color
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-palette"/></svg> Single color
                     </button>
                     <button class="cycle-mode-btn" id="btnModeCycle" onclick="setPresetMode('cycle')">
-                        <span class="material-icons-round">autorenew</span> Color Cycle
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-autorenew"/></svg> Color cycle
                     </button>
                 </div>
 
@@ -434,16 +502,16 @@
                         <!-- JS generated -->
                     </div>
                     <button class="btn-add-color" id="btnAddColor" onclick="addCycleColorEntry()">
-                        <span class="material-icons-round">add_circle_outline</span> Add Color
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-add_circle_outline"/></svg> Add color
                     </button>
                     <div class="color-wheel-wrapper" id="cycleColorPickerContainer"></div>
                 </div>
             </div>
 
             <div class="preset-modal-actions mt-3">
-                <button class="action-btn primary-btn" id="btnSavePreset" onclick="savePreset()">Save Signal</button>
+                <button class="action-btn primary-btn" id="btnSavePreset" onclick="savePreset()">Save signal</button>
                 <button class="action-btn danger-btn hidden mt-2" id="btnDeletePreset"
-                    onclick="deleteCurrentPreset()">Delete Signal</button>
+                    onclick="deleteCurrentPreset()">Delete signal</button>
             </div>
         </div>
     </div>
@@ -452,44 +520,44 @@
     <div id="ambientSettingsModal" class="modal">
         <div class="modal-content fullscreen-modal">
             <div class="modal-header">
-                <button class="icon-btn" onclick="closeAmbientSettingsModal()">
-                    <span class="material-icons-round">arrow_back</span>
+                <button class="icon-btn" aria-label="Back" onclick="closeAmbientSettingsModal()">
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow_back"/></svg>
                 </button>
-                <h2>Ambient Lighting</h2>
-                <div style="flex:1"></div>
+                <h2>Ambient lighting</h2>
+
             </div>
 
-            <div class="modal-body" style="display: flex; flex-direction: column; align-items: center;">
+            <div class="modal-body ambient-body">
                 <!-- Mode Selection Grid -->
                 <div class="ambient-mode-grid" id="ambientModeGrid">
                     <button type="button" class="ambient-mode-tile active" id="ambientTileSolid"
                         onclick="selectAmbientMode('SOLID')">
-                        <span class="material-icons-round">palette</span>
-                        <span>Solid Color</span>
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-palette"/></svg>
+                        <span>Solid color</span>
                     </button>
                     <button type="button" class="ambient-mode-tile" id="ambientTileFire"
                         onclick="selectAmbientMode('FIRE')">
-                        <span class="material-icons-round" style="color: #ff7700;">local_fire_department</span>
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-local_fire_department"/></svg>
                         <span>Fireplace</span>
                     </button>
                     <button type="button" class="ambient-mode-tile" id="ambientTileBreath"
                         onclick="selectAmbientMode('BREATH')">
-                        <span class="material-icons-round" style="color: #c77dff;">air</span>
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-air"/></svg>
                         <span>Breathe</span>
                     </button>
                     <button type="button" class="ambient-mode-tile" id="ambientTileLava"
                         onclick="selectAmbientMode('LAVA')">
-                        <span class="material-icons-round" style="color: #ff5722;">bubble_chart</span>
-                        <span>Lava Lamp</span>
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-bubble_chart"/></svg>
+                        <span>Lava lamp</span>
                     </button>
                     <button type="button" class="ambient-mode-tile" id="ambientTileRain"
                         onclick="selectAmbientMode('RAIN')">
-                        <span class="material-icons-round" style="color: #38bdf8;">water_drop</span>
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-water_drop"/></svg>
                         <span>Rain</span>
                     </button>
                     <button type="button" class="ambient-mode-tile" id="ambientTileAurora"
                         onclick="selectAmbientMode('AURORA')">
-                        <span class="material-icons-round" style="color: #00e676;">waves</span>
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-waves"/></svg>
                         <span>Aurora</span>
                     </button>
                 </div>
@@ -781,65 +849,30 @@
     </div>
 
     <!-- ============ Missing Credentials / UID Input Modal ============ -->
-    <div id="missingCredentialsModal" class="modal"
-        style="background: var(--bg); flex-direction: column; justify-content: center; align-items: center; padding: 2rem;">
-        <button class="icon-btn theme-button" type="button" aria-label="Change theme" aria-haspopup="dialog">
-            <span class="material-icons-round" aria-hidden="true">brightness_auto</span>
-        </button>
-        <div class="uid-input-modal" style="text-align: center; max-width: 400px; width: 100%;">
-            <div
-                style="width: 80px; height: 80px; border-radius: 20px; background: rgba(107, 76, 255, 0.12); border: 1px solid rgba(107, 76, 255, 0.25); display: flex; align-items: center; justify-content: center; margin: 0 auto 24px;">
-                <span class="material-icons-round" style="font-size: 3.5rem; color: var(--accent);">link</span>
-            </div>
-
-            <h2 style="font-size: 1.8rem; margin-bottom: 12px; font-weight: 700;">Connect Your Lamp</h2>
-
-            <p class="desc" style="margin-bottom: 30px; line-height: 1.6; font-size: 0.95rem;">
-                Enter your <strong>Unique ID</strong> to link this device. You can find it in the setup
-                instructions or ask the person who set up the lamp group.
-            </p>
-
-            <div
-                style="background: var(--bg-card); padding: 20px; border-radius: 16px; margin-bottom: 20px; border: 1px solid var(--border); box-shadow: 0 8px 24px var(--shadow);">
-                <input type="text" id="uidInput" placeholder="Paste your Unique ID here"
-                    style="width: 100%; padding: 14px 16px; margin-bottom: 12px; border-radius: 10px; background: var(--field); border: 1px solid var(--border); color: var(--text); font-family: monospace; font-size: 0.9rem; outline: none; box-sizing: border-box; transition: border-color 0.2s;"
-                    autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-                    onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
-
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding: 2px 2px;">
-                    <span style="font-size: 0.82rem; color: var(--text-dim);">Beta Tester Program</span>
-                    <label class="toggle-switch" style="transform: scale(0.8); transform-origin: right center;">
-                        <input type="checkbox" id="betaTesterInitToggle" onchange="handleBetaTesterToggle(this.checked)">
-                        <span class="toggle-slider"></span>
+    <div id="missingCredentialsModal" class="modal">
+        <div class="connect-wrap">
+            <div class="connect-header"><button type="button" class="brand" onclick="goToAppHome()" aria-label="Linked Lamp home"><img src="../images/logo.png" width="28" height="28" alt=""></button><strong>Linked Lamp</strong><button class="icon-btn theme-button" type="button" aria-label="Change theme" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg></button></div>
+            <div class="connect-content">
+                <div class="pair-art" aria-hidden="true">
+                    <span class="lamp-stage"><svg class="lamp" viewBox="0 0 200 226" aria-hidden="true"><use href="#lamp"/></svg></span>
+                    <span class="lamp-stage"><svg class="lamp" viewBox="0 0 200 226" aria-hidden="true"><use href="#lamp"/></svg></span>
+                </div>
+                <form class="uid-input-modal" onsubmit="connectWithUID();return false">
+                    <h2>Connect your lamp</h2>
+                    <p class="desc">Scan the QR code from your setup guide, or enter your lamp's unique ID or link.</p>
+                    <label for="uidInput">Unique ID or lamp link</label>
+                    <input type="text" id="uidInput" placeholder="Paste ID or link" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+                    <p id="uidInputError" role="alert" style="display:none;"></p>
+                    <label class="beta-row">Beta tester program
+                        <span class="toggle-switch">
+                            <input type="checkbox" id="betaTesterInitToggle" onchange="handleBetaTesterToggle(this.checked)">
+                            <span class="toggle-slider"></span>
+                        </span>
                     </label>
-                </div>
-
-                <div style="display: flex; gap: 10px;">
-                    <button class="action-btn primary-btn" onclick="connectWithUID()"
-                        style="font-size: 1rem; padding: 14px; flex: 1;">
-                        <span class="material-icons-round" style="font-size: 20px;">bolt</span> Connect
-                    </button>
-                    <button class="action-btn secondary-btn" onclick="openQRScanner('login')"
-                        style="font-size: 1rem; padding: 14px; flex: 1; background: var(--bg-card); border: 1px solid var(--border);">
-                        <span class="material-icons-round" style="font-size: 20px;">qr_code_scanner</span> Scan QR
-                    </button>
-                </div>
-
-                <p id="uidInputError"
-                    style="color: var(--danger); font-size: 0.85rem; margin-top: 12px; display: none; font-weight: 500;">
-                </p>
-            </div>
-
-            <p class="desc"
-                style="margin-bottom: 24px; line-height: 1.5; font-size: 0.8rem; color: var(--text-dim);">
-                You can also paste your full lamp URL here if you have that instead. Both formats will work.
-            </p>
-
-            <div style="margin-top: auto; padding-top: 20px;">
-                <button class="action-btn secondary-btn" onclick="window.location.href='../setup-software.html'"
-                    style="font-size: 0.9rem; background: transparent; border: 1px solid var(--border);">
-                    <span class="material-icons-round" style="font-size: 18px;">build</span> Set Up New Lamps
-                </button>
+                    <button class="action-btn primary-btn" type="submit">Connect</button>
+                    <button class="action-btn secondary-btn" type="button" onclick="openQRScanner('login')"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-qr_code_scanner"/></svg> Scan QR code</button>
+                    <a class="setup-link" href="../setup-software.html">Set up new lamps <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-description"/></svg></a>
+                </form>
             </div>
         </div>
     </div>
@@ -847,12 +880,11 @@
     <div id="pwaInstallOverlay" class="pwa-install-overlay" style="display: none;">
         <div class="pwa-install-content">
             <div class="pwa-install-icon">
-                <span class="material-icons-round" style="font-size: 3.5rem; color: var(--accent);">get_app</span>
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-get_app"/></svg>
             </div>
-            <h2>Get the App</h2>
+            <h2>Install Linked Lamp</h2>
             <p class="desc" style="margin-bottom: 20px; line-height: 1.5; text-align: center;">
-                Install Linked Lamp on your home screen for a better experience — instant access, fullscreen mode, and
-                multi-account support.
+                Add the app to your home screen for quick access to all your lamps.
             </p>
 
             <div id="pwaInstallInstructions" class="pwa-instructions">
@@ -861,13 +893,13 @@
 
             <button id="pwaInstallNativeBtn" class="action-btn primary-btn" onclick="triggerNativePWAInstall()"
                 style="display: none; margin-top: 15px;">
-                <span class="material-icons-round" style="font-size: 18px;">download</span> Install Now
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-download"/></svg> Install
             </button>
 
             <div class="pwa-dismiss-link" style="margin-top: 24px;">
                 <a href="javascript:void(0)" onclick="dismissPWAPrompt()"
                     style="color: var(--text-dim); font-size: 0.82rem; text-decoration: none;">
-                    Continue in Browser
+                    Continue in browser
                 </a>
             </div>
         </div>
@@ -877,9 +909,9 @@
     <div id="accountSwitcherModal" class="modal">
         <div class="modal-content timepicker-modal account-switcher-modal" style="max-width: 380px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <h2 style="margin: 0;">Switch Accounts</h2>
-                <button class="icon-btn" onclick="closeAccountSwitcher()">
-                    <span class="material-icons-round">close</span>
+                <h2 style="margin: 0;">Switch accounts</h2>
+                <button class="icon-btn" aria-label="Close" onclick="closeAccountSwitcher()">
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg>
                 </button>
             </div>
 
@@ -889,44 +921,36 @@
 
             <button class="action-btn secondary-btn" onclick="showAddAccountInput()"
                 style="margin-top: 12px; font-size: 0.9rem;">
-                <span class="material-icons-round" style="font-size: 18px;">add</span> Add Account
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-add"/></svg> Add account
             </button>
 
-            <div id="addAccountSection"
-                style="display: none; margin-top: 15px; background: var(--subtle); padding: 15px; border-radius: 12px; border: 1px solid var(--border);">
-                <p class="desc" style="margin-bottom: 10px; font-size: 0.82rem;">Enter the Unique ID for the new
-                    account:</p>
-                <input type="text" id="newAccountUidInput" placeholder="Paste Unique ID here"
-                    style="width: 100%; padding: 10px; border-radius: 8px; background: var(--field); border: 1px solid var(--border); color: var(--text); font-family: monospace; font-size: 0.82rem; outline: none; margin-bottom: 10px; box-sizing: border-box;"
+            <form id="addAccountSection" class="account-form" style="display: none" onsubmit="addNewAccount();return false">
+                <label for="newAccountUidInput">Unique ID or lamp link</label>
+                <input type="text" id="newAccountUidInput" placeholder="Paste ID or link"
                     autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 2px 2px;">
-                    <span style="font-size: 0.82rem; color: var(--text-dim);">Beta Tester Program</span>
-                    <label class="toggle-switch" style="transform: scale(0.8); transform-origin: right center;">
+                <p id="newAccountError" role="alert" style="display: none"></p>
+                <label class="beta-row">Beta tester program
+                    <span class="toggle-switch">
                         <input type="checkbox" id="newAccountBetaToggle">
                         <span class="toggle-slider"></span>
-                    </label>
-                </div>
-                <div style="display: flex; gap: 10px;">
-                    <button class="action-btn primary-btn" onclick="addNewAccount()"
-                        style="font-size: 0.85rem; padding: 9px; flex: 1;">
-                        <span class="material-icons-round" style="font-size: 16px;">add_circle</span> Add
-                    </button>
-                    <button class="action-btn secondary-btn" onclick="openQRScanner('addAccount')"
-                        style="font-size: 0.85rem; padding: 9px; flex: 1; background: var(--bg-card); border: 1px solid var(--border);">
-                        <span class="material-icons-round" style="font-size: 16px;">qr_code_scanner</span> Scan QR
+                    </span>
+                </label>
+                <div class="form-actions">
+                    <button class="action-btn primary-btn" type="submit"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-add"/></svg> Add</button>
+                    <button class="action-btn secondary-btn" type="button" onclick="openQRScanner('addAccount')">
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-qr_code_scanner"/></svg> Scan QR
                     </button>
                 </div>
-                <p id="newAccountError" style="color: var(--danger); font-size: 0.78rem; margin-top: 8px; display: none;"></p>
-            </div>
+            </form>
         </div>
     </div>
 
     <!-- ============ QR Scanner Modal ============ -->
     <div id="qrScannerModal" class="modal"
-        style="background: rgba(0,0,0,0.9); flex-direction: column; justify-content: center; align-items: center; padding: 1rem;">
+        style="background: rgba(0,0,0,0.9); flex-direction: column; align-items: center; padding: 1rem;">
         <div class="modal-content"
-            style="max-width: 500px; width: 100%; padding: 20px; text-align: center; background: transparent; border: none; display: flex; flex-direction: column; align-items: center;">
-            <h2 style="margin-bottom: 20px; color: white;">Scan QR Code</h2>
+            style="max-width: 500px; width: 100%; margin: auto; padding: 12px; text-align: center; background: transparent; border: none; display: flex; flex-direction: column; align-items: center;">
+            <h2 style="margin-bottom: 20px; color: white;">Scan QR code</h2>
 
             <div style="position: relative; width: 100%; max-width: 400px; margin: 0 auto;">
                 <div id="qr-reader"
@@ -934,22 +958,21 @@
                 </div>
 
                 <!-- Switch Camera Button Overlay -->
-                <button id="switchCameraBtn" class="icon-btn" onclick="switchCamera()"
+                <button aria-label="Switch camera" id="switchCameraBtn" class="icon-btn" onclick="switchCamera()"
                     style="position: absolute; top: 15px; right: 15px; background: rgba(0, 0, 0, 0.6); color: white; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 50%; width: 40px; height: 40px; display: none; align-items: center; justify-content: center; z-index: 10; cursor: pointer; transition: background 0.2s;"
                     onmouseover="this.style.background='rgba(0,0,0,0.8)'"
                     onmouseout="this.style.background='rgba(0,0,0,0.6)'">
-                    <span class="material-icons-round" style="font-size: 20px;">switch_camera</span>
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-switch_camera"/></svg>
                 </button>
             </div>
 
             <!-- Zoom Slider Control -->
             <div id="zoomContainer"
                 style="margin-top: 15px; display: none; align-items: center; gap: 10px; justify-content: center; width: 100%; max-width: 400px; background: rgba(255,255,255,0.05); padding: 10px 15px; border-radius: 10px; border: 1px solid var(--border);">
-                <span class="material-icons-round"
-                    style="color: rgba(255,255,255,0.5); font-size: 20px;">zoom_out</span>
-                <input type="range" id="zoomSlider" min="1" max="3.5" step="0.1" value="1"
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zoom_out"/></svg>
+                <input type="range" aria-label="Camera zoom" id="zoomSlider" min="1" max="3.5" step="0.1" value="1"
                     style="flex: 1; accent-color: var(--accent); cursor: pointer; height: 6px; border-radius: 3px; outline: none; background: rgba(255,255,255,0.1);">
-                <span class="material-icons-round" style="color: rgba(255,255,255,0.5); font-size: 20px;">zoom_in</span>
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-zoom_in"/></svg>
             </div>
 
             <button class="action-btn secondary-btn" onclick="closeQRScanner()"
@@ -1009,7 +1032,7 @@
     </div>
 
     <script src="preset-sharing.js"></script>
-    <script src="script.js?v=4"></script>
+    <script src="script.js?v=9"></script>
 </body>
 
 </html>

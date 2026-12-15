@@ -64,6 +64,14 @@ function getTopic(deviceId, suffix) {
 // ==========================================================================
 // State
 // ==========================================================================
+function uiIcon(name) {
+    return `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${name}"/></svg>`;
+}
+
+function signalLabel() {
+    return partnerName && partnerName !== "Partner" ? "Tap to signal " + partnerName : "Tap to send a signal";
+}
+
 function getDefaultMySettings() {
     return {
         defaultColor: "#FF0000",
@@ -239,6 +247,20 @@ function decodeUID(uid) {
 // Initialization
 // ==========================================================================
 window.addEventListener("load", () => {
+    document.querySelectorAll(".time-block, .am-pm-btn, .tp-part").forEach(control => {
+        control.tabIndex = 0;
+        control.setAttribute("role", "button");
+        control.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                control.click();
+            }
+        });
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeStatusPopup();
+    });
+
     // Detect beta tester query param (?beta=true or ?beta=1)
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get("beta") === "true" || urlParams.get("beta") === "1") {
@@ -269,7 +291,7 @@ window.addEventListener("load", () => {
     setDashboardSignalsMode('signals');
     updateFirmwareUI();
 
-    // Show/hide account switcher button (PWA only)
+    // Keep existing groups reachable in the browser as well as the installed app.
     initAccountSwitcherButton();
 
     // Determine the default landing page based on number of accounts & default landing preference (PWA only)
@@ -300,8 +322,8 @@ window.addEventListener("load", () => {
     }
 
     // Update page title
-    document.getElementById("pageTitle").innerText = bonfireState.active ? "Virtual Bonfire" : "My Group";
-    document.getElementById("signalSubtitle").innerText = "Tap to turn on " + partnerName + "'s lamp";
+    document.getElementById("pageTitle").innerText = bonfireState.active ? "Virtual Bonfire" : "Linked Lamp";
+    document.getElementById("signalSubtitle").innerText = signalLabel();
 });
 
 // Ensure clean socket closing on page unload lifecycle events
@@ -961,7 +983,7 @@ function updateStatusUI() {
 
     if (!isMqttConnected) {
         dot.className = "dot connecting";
-        text.innerText = "Connecting...";
+        text.innerText = "Connecting";
         return;
     }
 
@@ -981,16 +1003,16 @@ function updateStatusUI() {
 
         if (myStatus && partnerStatus) {
             dot.className = "dot online";
-            text.innerText = "Both Online";
+            text.innerText = "Both online";
         } else if (myStatus && !partnerStatus) {
             dot.className = "dot partial";
-            text.innerText = partnerName + " Offline";
+            text.innerText = partnerName + " offline";
         } else if (!myStatus && partnerStatus) {
             dot.className = "dot partial";
-            text.innerText = "Your Lamp Offline";
+            text.innerText = "Your lamp offline";
         } else {
             dot.className = "dot offline";
-            text.innerText = "Lamps Offline";
+            text.innerText = "Lamps offline";
         }
     } else {
         // Multi-lamp mode: count total lamps and offline lamps
@@ -1007,18 +1029,18 @@ function updateStatusUI() {
 
         if (offlineCount === 0) {
             dot.className = "dot online";
-            text.innerText = "All Online";
+            text.innerText = "All online";
         } else if (offlineCount === totalLamps) {
             dot.className = "dot offline";
-            text.innerText = "All Offline";
+            text.innerText = "All offline";
         } else if (anyMineOffline) {
             // Orange: at least one of MY lamps is offline
             dot.className = "dot mine-offline";
-            text.innerText = offlineCount === 1 ? "One Offline" : offlineCount + " Offline";
+            text.innerText = offlineCount === 1 ? "One offline" : offlineCount + " offline";
         } else {
             // Yellow: only partner lamps offline
             dot.className = "dot partial";
-            text.innerText = offlineCount === 1 ? "One Offline" : offlineCount + " Offline";
+            text.innerText = offlineCount === 1 ? "One offline" : offlineCount + " offline";
         }
     }
 
@@ -1036,12 +1058,14 @@ function toggleStatusPopup(e) {
     // If it's already open and the click was on the indicator (not inside the popup itself), close it
     if (popup.style.display === "block" && !popup.contains(e.target)) {
         popup.style.display = "none";
+        document.getElementById("statusButton").setAttribute("aria-expanded", "false");
         document.removeEventListener("click", closeStatusPopup);
         return;
     }
 
     updateStatusPopupContent();
     popup.style.display = "block";
+    document.getElementById("statusButton").setAttribute("aria-expanded", "true");
 
     // Close on click outside
     document.removeEventListener("click", closeStatusPopup);
@@ -1072,7 +1096,7 @@ function updateStatusPopupContent() {
     if (hasPartnerSupLamp) lamps.push({ id: 'partner_secondary', name: partnerName + "'s Second Lamp", online: partnerSupLampOnline === true, mine: false });
 
     let html = '<div class="status-popup-content">';
-    html += '<h3>Lamp Status</h3>';
+    html += '<h3>Lamp status</h3>';
     lamps.forEach(l => {
         const dotClass = l.online ? 'status-dot-green' : 'status-dot-red';
         let rowHtml = `<div class="status-lamp-row"`;
@@ -1113,6 +1137,7 @@ function closeStatusPopup(e) {
     const indicator = document.getElementById("statusIndicator");
     if (popup && !indicator.contains(e?.target)) {
         popup.style.display = "none";
+        document.getElementById("statusButton").setAttribute("aria-expanded", "false");
         document.removeEventListener("click", closeStatusPopup);
     }
 }
@@ -1184,7 +1209,7 @@ function showSignalStatus() {
     }
 
     if (sub) {
-        sub.innerText = "Tap Sending...";
+        sub.innerText = "Sending...";
         sub.classList.remove("receipt-confirmed");
         sub.classList.add("receipt-pending");
     }
@@ -1214,7 +1239,7 @@ function confirmReadReceipt() {
 
     const sub = document.getElementById("signalSubtitle");
     if (sub) {
-        sub.innerText = "Tap Sent!";
+        sub.innerText = "Signal delivered";
         sub.classList.remove("receipt-pending");
         sub.classList.add("receipt-confirmed");
     }
@@ -1246,7 +1271,7 @@ function resetSignalSubtitle() {
     const sub = document.getElementById("signalSubtitle");
     if (sub) {
         sub.classList.remove("receipt-pending", "receipt-confirmed");
-        sub.innerText = "Tap to turn on " + partnerName + "'s lamp";
+        sub.innerText = signalLabel();
     }
 }
 
@@ -1381,9 +1406,13 @@ function applySettingsToUI() {
     if (lastTapEl) {
         if (mySettings.lastTapTimestamp > 0) {
             const tapDate = new Date(mySettings.lastTapTimestamp * 1000);
-            lastTapEl.innerText = "Last Tap Received: " + tapDate.toLocaleString();
+            lastTapEl.innerText = "Last received " + tapDate.toLocaleString(undefined, {
+                month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"
+            });
+            lastTapEl.title = tapDate.toLocaleString();
         } else {
-            lastTapEl.innerText = "Last Tap Received: Unknown";
+            lastTapEl.innerText = "No signals received yet";
+            lastTapEl.removeAttribute("title");
         }
     }
 
@@ -1473,7 +1502,7 @@ function updateFirmwareUI() {
     if (updateAvailable) {
         if (updateCard) updateCard.style.display = "block";
         if (updateBtn) {
-            updateBtn.innerHTML = `<span class="material-icons-round">system_update</span> Update to v${targetVersion}${targetVersion.includes("beta") ? " (Beta)" : ""}`;
+            updateBtn.innerHTML = `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-system_update"/></svg> Update to v${targetVersion}${targetVersion.includes("beta") ? " (Beta)" : ""}`;
             updateBtn.onclick = () => triggerUpdate(targetVersion);
         }
         if (fwFooterText) fwFooterText.style.display = "none";
@@ -1535,6 +1564,19 @@ function forceHardReload() {
 // ==========================================================================
 // Tab Navigation
 // ==========================================================================
+function goToAppHome() {
+    // Without credentials the connection screen is already home.
+    if (!mqtt_server || !mqtt_user || !mqtt_pass) return;
+
+    closeStatusPopup();
+    document.getElementById("missingCredentialsModal").style.display = "none";
+    isGroupsEditMode = false;
+    document.getElementById("inlineAddGroupSection").style.display = "none";
+
+    // A starred group controls startup only. Home never switches accounts.
+    switchTab(loadAccounts()?.length > 1 ? "groups" : "partner");
+}
+
 function switchTab(tabId) {
     // Reset scroll position of the content area to the top instantly (bypassing smooth scroll conflicts)
     const contentArea = document.querySelector(".content-area");
@@ -1561,7 +1603,11 @@ function switchTab(tabId) {
         if (appHeader) appHeader.style.display = "flex";
         document.getElementById("navSend").classList.toggle("active", tabId === "partner");
         document.getElementById("navSettings").classList.toggle("active", tabId === "settings");
-        document.getElementById("pageTitle").innerText = tabId === "partner" ? (bonfireState.active ? "Virtual Bonfire" : "My Group") : "Lamp Settings";
+        bottomNav.querySelectorAll(".nav-item").forEach(button => {
+            if (button.classList.contains("active")) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
+        });
+        document.getElementById("pageTitle").innerText = tabId === "partner" ? (bonfireState.active ? "Virtual Bonfire" : "Linked Lamp") : "Lamp Settings";
         if (tabId === "partner") {
             setDashboardSignalsMode('signals');
         }
@@ -1622,10 +1668,9 @@ function initColorPickers() {
     // Bind main send button
     document.getElementById("btnMainSignal").onclick = () => {
         sendSignal(mySettings.defaultColor);
-        // Animate main button press
-        const btn = document.getElementById("btnMainSignal");
-        btn.style.transform = "scale(0.88)";
-        setTimeout(() => { btn.style.transform = ""; }, 200);
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelector("#btnMainSignal .lamp").animate(
+            [{ transform: "scale(.96)" }, { transform: "scale(1)" }], { duration: 240, easing: "ease-out" }
+        );
     };
 }
 
@@ -1657,29 +1702,8 @@ function ensureCycleColorPicker() {
     });
 }
 
-function getLuminance(hexCode) {
-    let hex = hexCode.replace('#', '');
-    if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
-    const r = parseInt(hex.substr(0, 2), 16);
-    const g = parseInt(hex.substr(2, 2), 16);
-    const b = parseInt(hex.substr(4, 2), 16);
-    return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-}
-
 function updateMainButton(hex) {
-    const btn = document.getElementById("btnMainSignal");
-    btn.style.backgroundColor = hex;
-    // Dynamic glow based on the color
-    btn.style.boxShadow = `0 0 40px ${hex}55, inset 0 0 20px rgba(255,255,255,0.15)`;
-
-    // Adjust text readability based on background brightness
-    if (getLuminance(hex) > 0.6) {
-        btn.classList.add("dark-text");
-        btn.classList.remove("light-text");
-    } else {
-        btn.classList.add("light-text");
-        btn.classList.remove("dark-text");
-    }
+    document.getElementById("btnMainSignal").style.setProperty("--lamp-color", hex);
 }
 
 // ==========================================================================
@@ -1813,7 +1837,7 @@ function updateAmbientPill() {
         pill.style.backgroundColor = "";
         if (icon) {
             icon.style.display = "inline-block";
-            icon.textContent = modeInfo.icon;
+            icon.innerHTML = uiIcon(modeInfo.icon);
         }
     }
 }
@@ -3298,6 +3322,7 @@ function selectAmbientMode(code) {
         const isCurrent = tile.id.toLowerCase().includes(code.toLowerCase()) || 
                           (code === "SOLID" && tile.id === "ambientTileSolid");
         tile.classList.toggle("active", isCurrent);
+        tile.setAttribute("aria-pressed", String(isCurrent));
     });
 
     const pickerContainer = document.getElementById("ambientColorPickerContainer");
@@ -3450,7 +3475,7 @@ function openTimePicker(target) {
 
     if (isDuration) {
         tpTempDuration = target === 'dayDuration' ? mySettings.dayTimeMin : mySettings.nightTimeMin;
-        document.getElementById("timePickerTitle").innerText = "Duration (Minutes)";
+        document.getElementById("timePickerTitle").innerText = "Signal duration";
         updateTpHeader();
         renderDial();
     } else {
@@ -3459,7 +3484,7 @@ function openTimePicker(target) {
         const parts = currentVal.split(":");
         tpTempHour24 = parseInt(parts[0]);
         tpTempMinute = parseInt(parts[1]);
-        document.getElementById("timePickerTitle").innerText = target === 'start' ? "Starts At" : "Ends At";
+        document.getElementById("timePickerTitle").innerText = target === 'start' ? "Starts at" : "Ends at";
         updateTpHeader();
         renderClockFace();
     }
@@ -3706,8 +3731,6 @@ function renderDial() {
         progressArc.setAttribute("d", `M 100, 20 A 80,80 0 1,1 99.9,20`);
         progressArc.style.strokeDasharray = `${dashVal} ${circumference}`;
         progressArc.style.stroke = "var(--accent)"; // fallback
-        // Add purple glow dynamically based on our primary var
-        progressArc.style.stroke = "var(--accent)";
     }
 
     // Align circular dial progress handle position
@@ -3775,48 +3798,14 @@ const HARDCODED_CONNECTIONS = [
     }
 ];
 
-let currentDashboardSignalsMode = 'signals';
-
 function setDashboardSignalsMode(mode) {
-    currentDashboardSignalsMode = mode;
-    const presetsGrid = document.getElementById("presetsGrid");
-    const connectionsGrid = document.getElementById("connectionsGrid");
-    const pillBtnSignals = document.getElementById("btnPillSignals");
-    const pillBtnConnections = document.getElementById("btnPillConnections");
-    const sectionTitle = document.getElementById("signalsSectionTitle");
-
-    if (mode === 'connections') {
-        if (presetsGrid) presetsGrid.style.display = "none";
-        if (connectionsGrid) {
-            connectionsGrid.style.display = "grid";
-            renderConnections();
-        }
-        if (pillBtnSignals) {
-            pillBtnSignals.classList.remove("active");
-            pillBtnSignals.setAttribute("aria-selected", "false");
-        }
-        if (pillBtnConnections) {
-            pillBtnConnections.classList.add("active");
-            pillBtnConnections.setAttribute("aria-selected", "true");
-        }
-        if (sectionTitle) {
-            sectionTitle.innerText = "Connections";
-        }
-    } else {
-        if (connectionsGrid) connectionsGrid.style.display = "none";
-        if (presetsGrid) presetsGrid.style.display = "grid";
-        if (pillBtnSignals) {
-            pillBtnSignals.classList.add("active");
-            pillBtnSignals.setAttribute("aria-selected", "true");
-        }
-        if (pillBtnConnections) {
-            pillBtnConnections.classList.remove("active");
-            pillBtnConnections.setAttribute("aria-selected", "false");
-        }
-        if (sectionTitle) {
-            sectionTitle.innerText = "Quick Signals";
-        }
-    }
+    const connections = mode === "connections";
+    const link = document.getElementById("signalView");
+    link.value = connections ? "signals" : "connections";
+    link.querySelector("span").textContent = connections ? "Quick signals" : "Connections";
+    document.getElementById("signalHeading").textContent = connections ? "Connections" : "Quick signals";
+    document.getElementById("presetsGrid").hidden = connections;
+    document.getElementById("connectionsGrid").hidden = !connections;
 }
 
 function renderConnections() {
@@ -3838,14 +3827,12 @@ function renderConnections() {
 
         if (conn.icon) {
             const iconSpan = document.createElement("span");
-            iconSpan.className = "material-icons-round connection-icon";
-            iconSpan.innerText = conn.icon;
+            iconSpan.className = "connection-icon";
+            iconSpan.innerHTML = uiIcon(conn.icon);
             btn.appendChild(iconSpan);
         }
 
         btn.onclick = () => {
-            btn.style.transform = "scale(0.93)";
-            setTimeout(() => { btn.style.transform = ""; }, 200);
             if (typeof conn.action === 'function') {
                 conn.action();
             }
@@ -3864,111 +3851,89 @@ function renderPresets() {
 
     let touchTimer = null;
     let isTouchDragging = false;
-    let dragEl = null;
 
-    presets.forEach((p, idx) => {
-        const btn = document.createElement("button");
+    // Use the tile under the pointer so moves within a row and across rows
+    // behave the same for touch and mouse. Keep New signal at the end.
+    function movePreset(tile, { clientX, clientY }) {
+        const target = [...grid.children].find(item => {
+            const box = item.getBoundingClientRect();
+            return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
+        });
+        if (!target || target === tile) return;
+        const movingForward = tile.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING;
+        const after = movingForward && !target.classList.contains("add-new");
+        grid.insertBefore(tile, after ? target.nextElementSibling : target);
+    }
+
+    grid.ondragover = event => {
+        const tile = grid.querySelector(".dragging");
+        if (!tile) return;
+        event.preventDefault();
+        movePreset(tile, event);
+    };
+    grid.ondrop = event => {
+        const tile = grid.querySelector(".dragging");
+        if (!tile) return;
+        event.preventDefault();
+        movePreset(tile, event);
+        tile.classList.remove("dragging");
+        saveNewPresetsOrder();
+    };
+
+    presets.forEach(p => {
+        const btn = document.createElement("div");
         btn.className = "preset-btn";
         btn.draggable = true;
         btn.dataset.id = p.id;
-        btn.dataset.index = idx;
 
-        const isCycle = p.type === 'cycle' && p.colors && p.colors.length > 0;
-        btn.style.setProperty("--preset-color", isCycle ? p.colors[0].hex : p.color);
-
-        const nameSpan = document.createElement("span");
-        nameSpan.className = "preset-name";
-        nameSpan.innerText = p.name;
-        let badge;
-        if (p.shared) {
-            badge = document.createElement("span");
-            badge.className = "preset-shared-badge";
-            badge.textContent = "Shared";
-            nameSpan.appendChild(badge);
-        }
-
-        btn.appendChild(nameSpan);
-
+        const isCycle = p.type === "cycle" && p.colors?.length;
+        const send = document.createElement("button");
+        send.className = "preset-send";
+        const swatch = document.createElement("span");
+        swatch.className = "preset-swatch";
         if (isCycle) {
-            // Cycle icon
-            const cycleIcon = document.createElement("span");
-            cycleIcon.className = "material-icons-round preset-cycle-icon";
-            cycleIcon.innerText = "autorenew";
-            btn.appendChild(cycleIcon);
-
-            // Multi-dot indicator
-            const dotsWrap = document.createElement("span");
-            dotsWrap.className = "preset-color-dots";
-            const showCount = Math.min(p.colors.length, p.shared ? 3 : 5);
-            for (let i = 0; i < showCount; i++) {
-                const miniDot = document.createElement("span");
-                miniDot.className = "mini-dot";
-                miniDot.style.backgroundColor = p.colors[i].hex;
-                dotsWrap.appendChild(miniDot);
-            }
-            if (p.colors.length > showCount) {
-                const overflow = document.createElement("span");
-                overflow.className = "dots-overflow";
-                overflow.innerText = "+" + (p.colors.length - showCount);
-                dotsWrap.appendChild(overflow);
-            }
-            (badge || btn).appendChild(dotsWrap);
+            const colors = p.colors.map(c => c.hex);
+            swatch.style.backgroundImage = "linear-gradient(125deg," + colors.join(",") + ")";
         } else {
-            const dot = document.createElement("div");
-            dot.className = "preset-color-dot";
-            dot.style.background = p.color;
-            btn.appendChild(dot);
+            swatch.style.backgroundColor = p.color;
         }
 
-        const editIcon = document.createElement("span");
-        editIcon.className = "material-icons-round preset-edit-icon";
-        editIcon.innerText = "edit";
-        btn.appendChild(editIcon);
-
-        // Tap edit icon = edit
-        editIcon.onclick = (e) => { e.stopPropagation(); openPresetModal(p.id); };
-
-        // Tap the button area = send signal
-        btn.onclick = () => {
-            if (isTouchDragging) return; // Prevent tap while dragging
+        const label = document.createElement("span");
+        label.className = "preset-name";
+        label.textContent = p.name;
+        if (p.shared || isCycle) {
+            const detail = document.createElement("small");
+            if (p.shared) detail.textContent = "Shared";
             if (isCycle) {
-                sendSignal(p); // Pass full preset object for cycle encoding
-            } else {
-                sendSignal(p.color);
+                detail.insertAdjacentHTML("beforeend", uiIcon("autorenew"));
+                detail.append(p.colors.length + (p.shared ? "" : " colors"));
+                detail.title = p.colors.length + " colors";
+                send.setAttribute("aria-label", p.name + (p.shared ? ", shared" : "") + ", " + detail.title);
             }
-            // Visual feedback on the preset button itself
-            btn.style.transform = "scale(0.93)";
-            setTimeout(() => { btn.style.transform = ""; }, 200);
+            label.appendChild(detail);
+        }
+        send.append(swatch, label);
+        send.onclick = () => {
+            if (!isTouchDragging) sendSignal(isCycle ? p : p.color);
         };
+        const edit = document.createElement("button");
+        edit.className = "icon-btn preset-edit-icon";
+        edit.setAttribute("aria-label", "Edit " + p.name);
+        edit.innerHTML = uiIcon("edit");
+        edit.onclick = () => {
+            if (!isTouchDragging) openPresetModal(p.id);
+        };
+        btn.append(send, edit);
 
         // Desktop Drag and Drop reordering
         btn.addEventListener("dragstart", (e) => {
             e.dataTransfer.setData("text/plain", p.id);
             btn.classList.add("dragging");
-            dragEl = btn;
         });
 
         btn.addEventListener("dragend", () => {
-            btn.classList.remove("dragging");
-            dragEl = null;
-        });
-
-        btn.addEventListener("dragover", (e) => {
-            e.preventDefault();
-            const draggingBtn = grid.querySelector(".dragging");
-            if (!draggingBtn) return;
-            const siblings = [...grid.querySelectorAll(".preset-btn:not(.dragging):not(.add-new)")];
-            let nextSibling = siblings.find(sibling => {
-                const box = sibling.getBoundingClientRect();
-                return e.clientX < box.left + box.width / 2 && e.clientY < box.bottom;
-            });
-            const addBtn = grid.querySelector(".add-new");
-            grid.insertBefore(draggingBtn, nextSibling || addBtn);
-        });
-
-        btn.addEventListener("drop", (e) => {
-            e.preventDefault();
-            saveNewPresetsOrder();
+            // A cancelled drag should restore the saved order.
+            if (btn.classList.contains("dragging")) renderPresets();
         });
 
         // Mobile Touch long press to drag reordering
@@ -3986,15 +3951,13 @@ function renderPresets() {
                 return;
             }
             e.preventDefault(); // Prevent scrolling
-            const touch = e.touches[0];
-            const siblings = [...grid.querySelectorAll(".preset-btn:not(.dragging):not(.add-new)")];
-            let nextSibling = siblings.find(sibling => {
-                const box = sibling.getBoundingClientRect();
-                return touch.clientX < box.left + box.width / 2 && touch.clientY < box.bottom;
-            });
-            const addBtn = grid.querySelector(".add-new");
-            grid.insertBefore(btn, nextSibling || addBtn);
+            movePreset(btn, e.touches[0]);
         }, { passive: false });
+
+        btn.addEventListener("touchcancel", () => {
+            clearTimeout(touchTimer);
+            if (isTouchDragging) renderPresets();
+        });
 
         btn.addEventListener("touchend", () => {
             clearTimeout(touchTimer);
@@ -4013,7 +3976,7 @@ function renderPresets() {
     const addBtn = document.createElement("button");
     addBtn.className = "preset-btn add-new";
     addBtn.onclick = () => openPresetModal();
-    addBtn.innerHTML = `<span class="material-icons-round">add</span>`;
+    addBtn.innerHTML = uiIcon("add") + "New signal";
     grid.appendChild(addBtn);
 }
 
@@ -4043,10 +4006,10 @@ function openPresetModal(presetId = null) {
     if (presetId) {
         const p = original;
         if (!p) return;
-        title.innerText = "Edit Signal";
+        title.innerText = "Edit signal";
         nameInp.value = p.name;
         delBtn.classList.remove("hidden");
-        delBtn.textContent = p.shared ? "Delete for both" : "Delete Signal";
+        delBtn.textContent = p.shared ? "Delete for both" : "Delete signal";
 
         if (p.type === 'cycle' && p.colors && p.colors.length > 0) {
             cycleColorEntries = p.colors.map(c => ({ ...c }));
@@ -4056,7 +4019,7 @@ function openPresetModal(presetId = null) {
             setPresetMode('single');
         }
     } else {
-        title.innerText = "New Signal";
+        title.innerText = "New signal";
         nameInp.value = "";
         presetColorPicker.color.hexString = mySettings.defaultColor || "#ffffff";
         delBtn.classList.add("hidden");
@@ -4078,7 +4041,7 @@ function updatePresetShareHint() {
 function setPresetSaving(saving) {
     document.getElementById("btnSavePreset").disabled = saving;
     document.getElementById("btnDeletePreset").disabled = saving;
-    document.getElementById("btnSavePreset").textContent = saving ? "Saving..." : "Save Signal";
+    document.getElementById("btnSavePreset").textContent = saving ? "Saving..." : "Save signal";
 }
 
 function closePresetModal() {
@@ -4187,6 +4150,8 @@ function setPresetMode(mode) {
     const singleSection = document.getElementById("singleColorSection");
     const cycleSection = document.getElementById("cycleColorsSection");
 
+    btnSingle.setAttribute("aria-pressed", String(mode !== "cycle"));
+    btnCycle.setAttribute("aria-pressed", String(mode === "cycle"));
     if (mode === 'cycle') {
         btnSingle.classList.remove('active');
         btnCycle.classList.add('active');
@@ -4228,14 +4193,14 @@ function renderCycleColorEntries() {
         el.innerHTML = `
             <div class="color-entry-header">
                 <div class="color-entry-drag-handle" style="cursor: grab; display: flex; align-items: center; color: var(--text-dim); margin-right: 4px; user-select: none;">
-                    <span class="material-icons-round" style="font-size: 18px;">drag_indicator</span>
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-drag_indicator"/></svg>
                 </div>
                 <div class="color-entry-dot" style="background-color: ${entry.hex}"></div>
                 <span class="color-entry-label">Color ${idx + 1}</span>
                 <span class="color-entry-hex">${entry.hex}</span>
                 ${cycleColorEntries.length > 1 ? `
-                    <button class="color-entry-remove" onclick="event.stopPropagation(); removeCycleEntry(${idx})">
-                        <span class="material-icons-round" style="font-size:18px;">close</span>
+                    <button class="color-entry-remove" aria-label="Remove color ${idx + 1}" onclick="event.stopPropagation(); removeCycleEntry(${idx})">
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg>
                     </button>
                 ` : ''}
             </div>
@@ -4478,14 +4443,14 @@ function checkPWAInstallPrompt() {
 
     if (isIOS && isSafari) {
         steps = `
-            <div class="pwa-step"><span class="pwa-step-num">1</span><span>Tap the <strong>Share</strong> button <span class="material-icons-round" style="font-size:18px; vertical-align:middle;">ios_share</span> at the bottom of your screen</span></div>
+            <div class="pwa-step"><span class="pwa-step-num">1</span><span>Tap the <strong>Share</strong> button <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-ios_share"/></svg> at the bottom of your screen</span></div>
             <div class="pwa-step"><span class="pwa-step-num">2</span><span>Scroll down and tap <strong>"Add to Home Screen"</strong></span></div>
             <div class="pwa-step"><span class="pwa-step-num">3</span><span>Tap <strong>"Add"</strong> in the top right</span></div>
         `;
     } else if (isIOS && !isSafari) {
         steps = `
             <div class="pwa-step"><span class="pwa-step-num">1</span><span>Open this page in <strong>Safari</strong> for the best experience</span></div>
-            <div class="pwa-step"><span class="pwa-step-num">2</span><span>Tap the <strong>Share</strong> button <span class="material-icons-round" style="font-size:18px; vertical-align:middle;">ios_share</span></span></div>
+            <div class="pwa-step"><span class="pwa-step-num">2</span><span>Tap the <strong>Share</strong> button <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-ios_share"/></svg></span></div>
             <div class="pwa-step"><span class="pwa-step-num">3</span><span>Tap <strong>"Add to Home Screen"</strong></span></div>
         `;
     } else if (isAndroid && isChrome) {
@@ -4605,7 +4570,7 @@ function initAccountSwitcherButton() {
     const card = document.getElementById("accountSwitcherCard");
     if (!btn || !card) return;
 
-    if (isPWA()) {
+    if (isPWA() || (loadAccounts() || []).length > 1) {
         btn.style.display = "flex";
         card.style.display = "block";
         // Also ensure current account is in the accounts list
@@ -4665,7 +4630,8 @@ function renderAccountList() {
         if (accounts.length > 1) {
             const delBtn = document.createElement("button");
             delBtn.className = "account-delete-btn";
-            delBtn.innerHTML = '<span class="material-icons-round" style="font-size:18px;">delete_outline</span>';
+            delBtn.setAttribute("aria-label", "Remove account");
+            delBtn.innerHTML = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-delete_outline"/></svg>';
             delBtn.onclick = (e) => { e.stopPropagation(); deleteAccount(idx); };
             actions.appendChild(delBtn);
         }
@@ -4752,7 +4718,7 @@ function switchToAccount(index) {
 
     // Update page title
     const isSettingsActive = document.getElementById("view-settings")?.classList.contains("active");
-    document.getElementById("pageTitle").innerText = isSettingsActive ? "Lamp Settings" : (bonfireState.active ? "Virtual Bonfire" : "My Group");
+    document.getElementById("pageTitle").innerText = isSettingsActive ? "Lamp Settings" : (bonfireState.active ? "Virtual Bonfire" : "Linked Lamp");
     resetSignalSubtitle();
 
     closeAccountSwitcher();
@@ -5075,7 +5041,7 @@ function formatTime12h(time24) {
 }
 
 function formatLastTapDate(timestamp) {
-    if (!timestamp || timestamp <= 0) return "Unknown";
+    if (!timestamp || timestamp <= 0) return "None yet";
     const date = new Date(timestamp * 1000);
     const testDate = new Date(2026, 11, 31);
     const formattedTest = testDate.toLocaleDateString();
@@ -5117,7 +5083,8 @@ function renderGroupsPage() {
 
     if (updatedAccounts.length <= 1) {
         // If only 1 account, show add icon instead of edit
-        if (editIcon) editIcon.innerText = "add";
+        if (editIcon) editIcon.innerHTML = uiIcon("add");
+        if (editBtn) editBtn.setAttribute("aria-label", "Add group");
         if (editBtn) editBtn.onclick = () => {
             isGroupsEditMode = false; // Turn off edit mode
             showInlineAddGroup();
@@ -5125,7 +5092,8 @@ function renderGroupsPage() {
         if (addContainer) addContainer.style.display = "none";
     } else {
         if (editIcon) {
-            editIcon.innerText = isGroupsEditMode ? "check" : "edit";
+            editIcon.innerHTML = uiIcon(isGroupsEditMode ? "check" : "edit");
+            editBtn.setAttribute("aria-label", isGroupsEditMode ? "Done editing" : "Edit groups");
         }
         if (editBtn) editBtn.onclick = () => toggleGroupsEdit();
         if (addContainer) {
@@ -5138,7 +5106,7 @@ function renderGroupsPage() {
         const settings = loadAccountSettings(acct.uid);
 
         const card = document.createElement("div");
-        card.className = "group-card";
+        card.className = isGroupsEditMode ? "group-card editing" : "group-card";
         card.dataset.uid = acct.uid;
         card.dataset.index = idx;
 
@@ -5176,33 +5144,33 @@ function renderGroupsPage() {
 
         if (hasBonfire) {
             circleHtml = `
-                <div class="group-bonfire-circle" onclick="if(!isGroupsEditMode) handleGroupBonfireTap('${acct.uid}')" title="Virtual Bonfire Active (Tap to add log)">
-                    <span class="material-icons-round flame-icon">local_fire_department</span>
-                </div>
+                <button class="group-bonfire-circle" onclick="if(!isGroupsEditMode) handleGroupBonfireTap('${acct.uid}')" title="Virtual Bonfire Active (Tap to add log)">
+                    <svg class="icon flame-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-local_fire_department"/></svg>
+                </button>
             `;
             presetsHtml = `
-                <div class="group-presets-row" style="display: flex; gap: 10px; width: 100%; margin-top: 15px;">
-                    <button class="action-btn secondary-btn group-preset-btn group-bonfire-log-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 10px 14px; border-radius: 8px; cursor: pointer;" onclick="handleGroupAddLog('${acct.uid}', event)">
-                        <span class="material-icons-round" style="font-size: 18px; margin-right: 6px; color: #ff9800;">local_fire_department</span>
-                        <span>Add Log</span>
+                <div class="group-presets-row">
+                    <button class="group-preset-btn group-bonfire-log-btn" onclick="handleGroupAddLog('${acct.uid}', event)">
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-local_fire_department"/></svg>
+                        <span>Add log</span>
                     </button>
-                    <button class="action-btn secondary-btn group-preset-btn group-bonfire-extinguish-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; padding: 10px 14px; border-radius: 8px; cursor: pointer;" onclick="handleGroupExtinguish('${acct.uid}', event)">
-                        <span class="material-icons-round" style="font-size: 18px; margin-right: 6px; color: #54a0ff;">water_drop</span>
-                        <span>Put Out Fire</span>
+                    <button class="group-preset-btn group-bonfire-extinguish-btn" onclick="handleGroupExtinguish('${acct.uid}', event)">
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-water_drop"/></svg>
+                        <span>Put out fire</span>
                     </button>
                 </div>
             `;
         } else {
             circleHtml = `
-                <div class="group-color-circle ${getLuminance(settings.defaultColor) > 0.6 ? 'dark-text' : 'light-text'}" style="background-color: ${settings.defaultColor};" onclick="if(!isGroupsEditMode) handleGroupTileTap('${acct.uid}')" title="Tap to send signal">
-                    <span class="material-icons-round">send</span>
-                </div>
+                <button class="group-color-circle" style="color: ${settings.defaultColor}" onclick="if(!isGroupsEditMode) handleGroupTileTap('${acct.uid}')" aria-label="Send to ${escapeHtml(partnerNameVal)}" title="Send signal">
+                    <svg class="lamp" viewBox="0 0 200 226" aria-hidden="true"><use href="#lamp"/></svg>
+                </button>
             `;
             presetsHtml = `
-                <div class="group-presets-row" style="display: flex; gap: 10px; width: 100%; margin-top: 15px;">
+                <div class="group-presets-row">
                     ${topPresets.map(p => `
-                        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--track); color: var(--text); font-weight: 500; cursor: pointer; background: var(--bg-card); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${acct.uid}', ${escapeHtml(JSON.stringify(p))}, event)">
-                            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; width: 100%;">${escapeHtml(p.name)}</span>
+                        <button class="group-preset-btn" style="--preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${acct.uid}', ${escapeHtml(JSON.stringify(p))}, event)">
+                            <span>${escapeHtml(p.name)}</span>
                         </button>
                     `).join('')}
                 </div>
@@ -5210,33 +5178,33 @@ function renderGroupsPage() {
         }
 
         card.innerHTML = `
-            <div class="group-card-top" style="display: flex; width: 100%; align-items: center; gap: 16px; position: relative;">
+            <div class="group-card-top">
                 <div class="group-drag-handle" style="display: ${isGroupsEditMode ? 'flex' : 'none'};">
-                    <span class="material-icons-round">drag_indicator</span>
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-drag_indicator"/></svg>
                 </div>
                 ${circleHtml}
                 <div class="group-details" style="flex: 1; min-width: 0;">
                     <h3 class="group-title">${escapeHtml(displayName)}</h3>
                     <div class="group-settings-row">
                         <span class="group-setting-item" title="Day Brightness & Duration">
-                            <span class="material-icons-round">wb_sunny</span>
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-wb_sunny"/></svg>
                             <span>${Math.round((settings.dayBright / 255) * 100)}% (${settings.dayTimeMin}m)</span>
                         </span>
                         ${settings.ambientMode ? `
                         <span class="group-setting-item active" style="color: var(--accent);" title="Ambient Mode On">
-                            <span class="material-icons-round">wb_twilight</span>
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-wb_twilight"/></svg>
                             <span>On</span>
                         </span>
                         ` : ''}
                         ${settings.nightMode ? `
                         <span class="group-setting-item" title="Night Mode Timings">
-                            <span class="material-icons-round">nights_stay</span>
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-nights_stay"/></svg>
                             <span>${formatTime12h(settings.nightStart)} - ${formatTime12h(settings.nightEnd)}</span>
                         </span>
                         ` : ''}
                     </div>
                     <div class="group-last-tap" id="lastTap-${acct.uid}" style="margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%;">
-                        Last Tap: ${formatLastTapDate(settings.lastTapTimestamp)}
+                        Last tap: ${formatLastTapDate(settings.lastTapTimestamp)}
                     </div>
                 </div>
                 <div class="group-actions" style="display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; align-self: stretch;">
@@ -5245,15 +5213,15 @@ function renderGroupsPage() {
                         <span class="status-text" style="display: none !important;">Connecting</span>
                     </div>
                     <button class="icon-btn group-page-btn" onclick="navigateToGroup('${acct.uid}')" style="display: ${isGroupsEditMode ? 'none' : 'flex'}; margin-top: auto;" title="View Group Details">
-                        <span class="material-icons-round">description</span>
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-description"/></svg>
                     </button>
                     ${isGroupsEditMode ? `
                     <div style="display: flex; gap: 12px; margin-top: auto; align-items: center;">
-                        <button class="icon-btn" onclick="toggleDefaultGroup('${acct.uid}', event)" style="color: ${isDefault ? '#f1c40f' : 'var(--text-dim)'}; filter: ${isDefault ? 'drop-shadow(0 0 4px rgba(241,196,15,0.4))' : 'none'};" title="${isDefault ? 'Default Landing Group' : 'Make Default Landing'}">
-                            <span class="material-icons-round">${isDefault ? 'star' : 'star_border'}</span>
+                        <button class="icon-btn" onclick="toggleDefaultGroup('${acct.uid}', event)" style="color: ${isDefault ? 'var(--accent)' : 'var(--text-dim)'}" title="${isDefault ? 'Default Landing Group' : 'Make Default Landing'}">
+                            ${uiIcon(isDefault ? "star" : "star_border")}
                         </button>
                         <button class="icon-btn group-delete-btn" onclick="deleteGroup('${acct.uid}')" style="color: var(--danger);" title="Delete Group">
-                            <span class="material-icons-round">delete</span>
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-delete"/></svg>
                         </button>
                     </div>
                     ` : ''}
@@ -5474,16 +5442,16 @@ function updateGroupTileStatusUI(uid) {
 
         if (myStatus && partnerStatus) {
             dot.className = "dot online";
-            text.innerText = "Both Online";
+            text.innerText = "Both online";
         } else if (myStatus && !partnerStatus) {
             dot.className = "dot partial";
-            text.innerText = pName + " Offline";
+            text.innerText = pName + " offline";
         } else if (!myStatus && partnerStatus) {
             dot.className = "dot partial";
-            text.innerText = "Your Lamp Offline";
+            text.innerText = "Your lamp offline";
         } else {
             dot.className = "dot offline";
-            text.innerText = "Lamps Offline";
+            text.innerText = "Lamps offline";
         }
     } else {
         const lamps = [];
@@ -5499,16 +5467,16 @@ function updateGroupTileStatusUI(uid) {
 
         if (offlineCount === 0) {
             dot.className = "dot online";
-            text.innerText = "All Online";
+            text.innerText = "All online";
         } else if (offlineCount === totalLamps) {
             dot.className = "dot offline";
-            text.innerText = "All Offline";
+            text.innerText = "All offline";
         } else if (anyMineOffline) {
             dot.className = "dot mine-offline";
-            text.innerText = offlineCount === 1 ? "One Offline" : offlineCount + " Offline";
+            text.innerText = offlineCount === 1 ? "One offline" : offlineCount + " offline";
         } else {
             dot.className = "dot partial";
-            text.innerText = offlineCount === 1 ? "One Offline" : offlineCount + " Offline";
+            text.innerText = offlineCount === 1 ? "One offline" : offlineCount + " offline";
         }
     }
 }
@@ -5519,9 +5487,7 @@ function updateGroupTileDetails(uid, settings) {
 
     const circle = card.querySelector(".group-color-circle");
     if (circle && settings.defaultColor) {
-        circle.style.backgroundColor = settings.defaultColor;
-        circle.classList.remove("light-text", "dark-text");
-        circle.classList.add(getLuminance(settings.defaultColor) > 0.6 ? "dark-text" : "light-text");
+        circle.style.color = settings.defaultColor;
     }
 
     const settingsRow = card.querySelector(".group-settings-row");
@@ -5530,7 +5496,7 @@ function updateGroupTileDetails(uid, settings) {
         if (settings.dayBright !== undefined) {
             html += `
                 <span class="group-setting-item" title="Day Brightness & Duration">
-                    <span class="material-icons-round">wb_sunny</span>
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-wb_sunny"/></svg>
                     <span>${Math.round((settings.dayBright / 255) * 100)}% (${settings.dayTimeMin || 5}m)</span>
                 </span>
             `;
@@ -5538,7 +5504,7 @@ function updateGroupTileDetails(uid, settings) {
         if (settings.ambientMode) {
             html += `
                 <span class="group-setting-item active" style="color: var(--accent);" title="Ambient Mode On">
-                    <span class="material-icons-round">wb_twilight</span>
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-wb_twilight"/></svg>
                     <span>On</span>
                 </span>
             `;
@@ -5546,7 +5512,7 @@ function updateGroupTileDetails(uid, settings) {
         if (settings.nightMode) {
             html += `
                 <span class="group-setting-item" title="Night Mode Timings">
-                    <span class="material-icons-round">nights_stay</span>
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-nights_stay"/></svg>
                     <span>${formatTime12h(settings.nightStart)} - ${formatTime12h(settings.nightEnd)}</span>
                 </span>
             `;
@@ -5556,7 +5522,7 @@ function updateGroupTileDetails(uid, settings) {
 
     const label = card.querySelector(`#lastTap-${uid}`);
     if (label && !label.classList.contains("sending") && !label.classList.contains("sent")) {
-        label.innerText = "Last Tap: " + formatLastTapDate(settings.lastTapTimestamp);
+        label.innerText = "Last tap: " + formatLastTapDate(settings.lastTapTimestamp);
     }
 }
 
@@ -5607,7 +5573,7 @@ function startGroupReadReceiptTracking(uid) {
 
     const label = document.querySelector(`#lastTap-${uid}`);
     if (label) {
-        label.innerText = "Tap Sending...";
+        label.innerText = "Sending...";
         label.className = "group-last-tap sending";
     }
 
@@ -5636,7 +5602,7 @@ function confirmGroupReadReceipt(uid) {
 
     const label = document.querySelector(`#lastTap-${uid}`);
     if (label) {
-        label.innerText = "Tap Sent!";
+        label.innerText = "Signal delivered";
         label.className = "group-last-tap sent";
     }
 
@@ -5665,7 +5631,7 @@ function resetGroupLastTapLabel(uid) {
 
     label.className = "group-last-tap";
 
-    let lastTapVal = "Unknown";
+    let lastTapVal = "None yet";
     try {
         const saved = localStorage.getItem("ll_settings_" + uid);
         if (saved) {
@@ -5673,7 +5639,7 @@ function resetGroupLastTapLabel(uid) {
             lastTapVal = formatLastTapDate(settings.lastTapTimestamp);
         }
     } catch (e) { }
-    label.innerText = "Last Tap: " + lastTapVal;
+    label.innerText = "Last tap: " + lastTapVal;
 }
 
 // Drag and drop reordering
@@ -5843,8 +5809,8 @@ function updateGroupTilePresets(uid, presetsList) {
     }
 
     container.innerHTML = topPresets.map(p => `
-        <button class="action-btn secondary-btn group-preset-btn" style="flex: 1; display: inline-flex; align-items: center; justify-content: flex-start; padding: 10px 16px; border-radius: 8px; border: 1px solid var(--track); color: var(--text); font-weight: 500; cursor: pointer; background: var(--bg-card); --preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${uid}', ${escapeHtml(JSON.stringify(p))}, event)">
-            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; width: 100%;">${escapeHtml(p.name)}</span>
+        <button class="group-preset-btn" style="--preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${uid}', ${escapeHtml(JSON.stringify(p))}, event)">
+            <span>${escapeHtml(p.name)}</span>
         </button>
     `).join('');
 }
@@ -5888,7 +5854,7 @@ function updateGroupTileName(uid, name) {
         partnerName = name;
         const sub = document.getElementById("signalSubtitle");
         if (sub && !isSubtitleBusy()) {
-            sub.innerText = "Tap to turn on " + name + "'s lamp";
+            sub.innerText = signalLabel();
         }
     }
 }
@@ -6545,9 +6511,9 @@ function setBonfireModeUI(isActive, refreshGroups = true) {
 
         if (navSend) {
             navSend.classList.add("bonfire-active");
-            const icon = navSend.querySelector(".material-icons-round");
-            const label = navSend.querySelector("span:not(.material-icons-round)");
-            if (icon) icon.innerText = "local_fire_department";
+            const icon = navSend.querySelector("use");
+            const label = navSend.querySelector("span");
+            if (icon) icon.setAttribute("href", "#i-local_fire_department");
             if (label) label.innerText = "Bonfire";
         }
         if (pageTitle && document.getElementById("view-partner").classList.contains("active")) {
@@ -6555,17 +6521,17 @@ function setBonfireModeUI(isActive, refreshGroups = true) {
         }
     } else {
         if (bonfireContainer) bonfireContainer.style.display = "none";
-        if (sendContainer) sendContainer.style.display = "block";
+        if (sendContainer) sendContainer.style.display = "";
 
         if (navSend) {
             navSend.classList.remove("bonfire-active");
-            const icon = navSend.querySelector(".material-icons-round");
-            const label = navSend.querySelector("span:not(.material-icons-round)");
-            if (icon) icon.innerText = "send";
+            const icon = navSend.querySelector("use");
+            const label = navSend.querySelector("span");
+            if (icon) icon.setAttribute("href", "#i-send");
             if (label) label.innerText = "Send";
         }
         if (pageTitle && document.getElementById("view-partner").classList.contains("active")) {
-            pageTitle.innerText = "My Group";
+            pageTitle.innerText = "Linked Lamp";
         }
     }
 
@@ -6641,7 +6607,7 @@ function updateBonfireTimerUI() {
     // Subheading with partner name
     const subheading = document.getElementById("bonfireSubheading");
     if (subheading) {
-        subheading.innerText = `Co-presence glow synchronized with ${partnerName || 'your partner'}.`;
+        subheading.innerText = `Sharing a fire with ${partnerName || 'your partner'}.`;
     }
 }
 
@@ -7027,36 +6993,11 @@ function showToast(message, type = "info") {
     if (!toast) {
         toast = document.createElement("div");
         toast.id = "appToast";
-        toast.style.position = "fixed";
-        toast.style.bottom = "85px";
-        toast.style.left = "50%";
-        toast.style.transform = "translateX(-50%) translateY(20px)";
-        toast.style.background = "rgba(18, 20, 30, 0.95)";
-        toast.style.color = "#ffffff";
-        toast.style.padding = "10px 18px";
-        toast.style.borderRadius = "12px";
-        toast.style.border = "1px solid rgba(255, 255, 255, 0.15)";
-        toast.style.boxShadow = "0 8px 24px rgba(0, 0, 0, 0.6)";
-        toast.style.backdropFilter = "blur(10px)";
-        toast.style.webkitBackdropFilter = "blur(10px)";
-        toast.style.fontFamily = "var(--font)";
-        toast.style.fontSize = "0.88rem";
-        toast.style.fontWeight = "500";
-        toast.style.zIndex = "999999";
-        toast.style.pointerEvents = "none";
-        toast.style.opacity = "0";
-        toast.style.transition = "opacity 0.25s ease, transform 0.25s ease";
+        toast.setAttribute("role", "status");
         document.body.appendChild(toast);
     }
 
-    if (type === "error") {
-        toast.style.borderColor = "rgba(255, 71, 87, 0.5)";
-        toast.style.color = "#ff6b81";
-    } else {
-        toast.style.borderColor = "rgba(255, 152, 0, 0.4)";
-        toast.style.color = "#ffffff";
-    }
-
+    toast.classList.toggle("error", type === "error");
     toast.innerText = message;
     toast.style.opacity = "1";
     toast.style.transform = "translateX(-50%) translateY(0)";
