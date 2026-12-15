@@ -5193,7 +5193,7 @@ function renderGroupsPage() {
             presetsHtml = `
                 <div class="group-presets-row">
                     ${topPresets.map(p => `
-                        <button class="group-preset-btn" style="--preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${acct.uid}', ${escapeHtml(JSON.stringify(p))}, event)">
+                        <button class="group-preset-btn" style="--preset-color: ${presetSwatchBackground(p)};" onclick="handleGroupPresetTap('${acct.uid}', ${escapeHtml(JSON.stringify(p))}, event)">
                             <span>${escapeHtml(p.name)}</span>
                         </button>
                     `).join('')}
@@ -5826,6 +5826,14 @@ function handleGroupPresetTap(uid, preset, event) {
     startGroupReadReceiptTracking(uid);
 }
 
+function presetSwatchBackground(p) {
+    if (p.type === "cycle" && p.colors && p.colors.length > 0) {
+        const colors = p.colors.map(c => c.hex);
+        return colors.length > 1 ? `linear-gradient(125deg,${colors.join(",")})` : colors[0];
+    }
+    return p.color;
+}
+
 function updateGroupTilePresets(uid, presetsList) {
     const bgState = backgroundMqttClients[uid];
     const isCurrentActive = uid === localStorage.getItem("ll_uid");
@@ -5846,7 +5854,7 @@ function updateGroupTilePresets(uid, presetsList) {
     }
 
     container.innerHTML = topPresets.map(p => `
-        <button class="group-preset-btn" style="--preset-color: ${p.type === 'cycle' && p.colors && p.colors.length > 0 ? p.colors[0].hex : p.color};" onclick="handleGroupPresetTap('${uid}', ${escapeHtml(JSON.stringify(p))}, event)">
+        <button class="group-preset-btn" style="--preset-color: ${presetSwatchBackground(p)};" onclick="handleGroupPresetTap('${uid}', ${escapeHtml(JSON.stringify(p))}, event)">
             <span>${escapeHtml(p.name)}</span>
         </button>
     `).join('');
