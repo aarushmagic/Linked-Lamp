@@ -4,7 +4,20 @@
     const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
     const root = document.documentElement;
     const themeColor = document.querySelector('meta[name="theme-color"]');
+    const manifestLink = document.querySelector('link[rel="manifest"]');
+    const appleTouchIcon = document.querySelector('link[rel="apple-touch-icon"]');
     let preference = "system";
+
+    // PWA icons always follow the device's OS color scheme, independent of the in-app theme.
+    function applyDeviceIcons() {
+        const dark = systemDark.matches;
+        if (appleTouchIcon) {
+            appleTouchIcon.href = dark ? "../images/pwa-icon-dark.png" : "../images/pwa-icon-light.png";
+        }
+        if (manifestLink) {
+            manifestLink.href = dark ? "manifest-dark.json" : "manifest-light.json";
+        }
+    }
 
     function applyTheme(value) {
         preference = value === "light" || value === "dark" ? value : "system";
@@ -26,8 +39,10 @@
     } catch {
         // Storage can be disabled. Theme switching still works for this page.
     }
+    applyDeviceIcons();
     applyTheme(preference);
     systemDark.addEventListener("change", () => {
+        applyDeviceIcons();
         if (preference === "system") applyTheme("system");
     });
     window.addEventListener("storage", event => {
