@@ -3937,26 +3937,41 @@ function renderPresets() {
         });
 
         // Mobile Touch long press to drag reordering
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        btn.addEventListener("contextmenu", (e) => e.preventDefault());
+
         btn.addEventListener("touchstart", (e) => {
+            const touch = e.touches[0];
+            touchStartX = touch.clientX;
+            touchStartY = touch.clientY;
             touchTimer = setTimeout(() => {
                 isTouchDragging = true;
+                window.getSelection?.()?.removeAllRanges?.();
                 btn.classList.add("dragging");
                 if (navigator.vibrate) navigator.vibrate(50);
             }, 300); // 300ms hold to drag
         }, { passive: true });
 
         btn.addEventListener("touchmove", (e) => {
+            const touch = e.touches[0];
             if (!isTouchDragging) {
-                clearTimeout(touchTimer);
+                if (Math.hypot(touch.clientX - touchStartX, touch.clientY - touchStartY) > 8) {
+                    clearTimeout(touchTimer);
+                }
                 return;
             }
             e.preventDefault(); // Prevent scrolling
-            movePreset(btn, e.touches[0]);
+            movePreset(btn, touch);
         }, { passive: false });
 
         btn.addEventListener("touchcancel", () => {
             clearTimeout(touchTimer);
-            if (isTouchDragging) renderPresets();
+            if (isTouchDragging) {
+                isTouchDragging = false;
+                renderPresets();
+            }
         });
 
         btn.addEventListener("touchend", () => {
@@ -4192,7 +4207,7 @@ function renderCycleColorEntries() {
 
         el.innerHTML = `
             <div class="color-entry-header">
-                <div class="color-entry-drag-handle" style="cursor: grab; display: flex; align-items: center; color: var(--text-dim); margin-right: 4px; user-select: none;">
+                <div class="color-entry-drag-handle" style="cursor: grab; display: flex; align-items: center; color: var(--text-dim); margin-right: 4px; padding: 8px 4px; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;">
                     <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-drag_indicator"/></svg>
                 </div>
                 <div class="color-entry-dot" style="background-color: ${entry.hex}"></div>
@@ -4265,10 +4280,13 @@ function renderCycleColorEntries() {
         // Mobile touch drag handle binding
         const handle = el.querySelector(".color-entry-drag-handle");
         if (handle) {
+            handle.addEventListener("contextmenu", (e) => e.preventDefault());
             handle.addEventListener("touchstart", (e) => {
+                e.preventDefault();
+                window.getSelection?.()?.removeAllRanges?.();
                 touchDragColorEl = el;
                 el.classList.add("dragging");
-            }, { passive: true });
+            }, { passive: false });
         }
 
         list.appendChild(el);
@@ -4297,6 +4315,12 @@ function renderCycleColorEntries() {
             touchDragColorEl.classList.remove("dragging");
             touchDragColorEl = null;
             saveNewCycleColorsOrder();
+        });
+
+        list.addEventListener("touchcancel", () => {
+            if (!touchDragColorEl) return;
+            touchDragColorEl.classList.remove("dragging");
+            touchDragColorEl = null;
         });
     }
 
@@ -5691,7 +5715,12 @@ let touchDragEl = null;
 
 function makeGroupCardsTouchDraggable() {
     const list = document.getElementById("groupsList");
-    if (!list) return;
+    if (!list || list.dataset.touchBound) return;
+    list.dataset.touchBound = "true";
+
+    list.addEventListener("contextmenu", (e) => {
+        if (isGroupsEditMode) e.preventDefault();
+    });
 
     list.addEventListener("touchstart", (e) => {
         if (!isGroupsEditMode) return;
@@ -5700,9 +5729,11 @@ function makeGroupCardsTouchDraggable() {
         // Only reorder if dragging the drag handle
         if (!e.target.closest(".group-drag-handle")) return;
 
+        e.preventDefault();
+        window.getSelection?.()?.removeAllRanges?.();
         touchDragEl = card;
         card.classList.add("dragging");
-    }, { passive: true });
+    }, { passive: false });
 
     list.addEventListener("touchmove", (e) => {
         if (!isGroupsEditMode || !touchDragEl) return;
@@ -5726,6 +5757,12 @@ function makeGroupCardsTouchDraggable() {
         touchDragEl.classList.remove("dragging");
         touchDragEl = null;
         saveNewGroupsOrder();
+    });
+
+    list.addEventListener("touchcancel", () => {
+        if (!touchDragEl) return;
+        touchDragEl.classList.remove("dragging");
+        touchDragEl = null;
     });
 }
 
