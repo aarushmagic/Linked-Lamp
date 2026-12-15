@@ -214,6 +214,11 @@ RTC_NOINIT_ATTR uint32_t rtcBootMarker;
 RTC_NOINIT_ATTR bool rtcLastKnownIsNight;
 RTC_NOINIT_ATTR bool rtcBonfireActive;
 RTC_NOINIT_ATTR uint64_t rtcLastBonfireLogEpoch;
+RTC_NOINIT_ATTR bool rtcPomoActive;
+RTC_NOINIT_ATTR uint64_t rtcPomoStartEpoch;
+RTC_NOINIT_ATTR uint16_t rtcPomoTotalMin;
+RTC_NOINIT_ATTR uint16_t rtcPomoWorkMin;
+RTC_NOINIT_ATTR uint16_t rtcPomoBreakMin;
 const uint32_t BOOT_MARKER_VALUE = 0xCAFEBEEF;
 bool isColdBoot = false;
 
@@ -224,6 +229,17 @@ bool          isBonfireActive     = false;
 uint64_t      lastBonfireLogEpoch = 0;
 uint64_t      flareStartEpoch     = 0;
 bool          isBonfireFlaring    = false;
+
+// =============================================================================
+// Co-Pomodoro State (Synchronized Focus/Break Timer) - Zero Flash Writes
+// =============================================================================
+bool          isPomodoroActive    = false;
+uint64_t      pomoStartEpoch      = 0;
+uint16_t      pomoTotalMin        = 60;
+uint16_t      pomoWorkMin         = 25;
+uint16_t      pomoBreakMin        = 5;
+unsigned long lastPomoFrameMs     = 0;
+const unsigned long POMO_FRAME_MS = 20; // ~50 fps update rate
 
 // MQTT connection state
 unsigned long  lastMqttReconnectAttempt = 0;
@@ -248,6 +264,8 @@ String partnerStatusTopicSub;    // Subscribes to partner primary status
 String partnerSupStatusTopicSub; // Subscribes to partner secondary status
 String bonfireTopicSub;          // Retained bonfire state topic
 String bonfireTopicPub;          // Partner bonfire state topic
+String pomodoroTopicSub;         // Retained Co-Pomodoro state topic
+String pomodoroTopicPub;         // Partner Co-Pomodoro state topic
 
 // =============================================================================
 // Function Prototypes
@@ -285,6 +303,10 @@ void startBonfire(uint64_t logEpoch, bool publishMqtt);
 void addBonfireLog(bool publishMqtt);
 void extinguishBonfire(bool publishMqtt, const char* reason);
 void renderBonfireFrame(uint64_t epochMs);
+bool parsePomodoroPayload(const String& payload, uint64_t& startEpochMs, uint16_t& totalMin, uint16_t& workMin, uint16_t& breakMin);
+void startPomodoro(uint64_t startEpochMs, uint16_t totalMin, uint16_t workMin, uint16_t breakMin, bool publishMqtt);
+void stopPomodoro(bool publishMqtt, const char* reason);
+void renderPomodoroFrame(uint64_t epochMs);
 void resolveAmbientEffect();
 void renderAmbientFrame();
 void writeAmbientOutput(float rLin, float gLin, float bLin);
@@ -306,6 +328,11 @@ void setup() {
     rtcLastKnownIsNight = false; // Default to day on cold boot
     rtcBonfireActive = false;
     rtcLastBonfireLogEpoch = 0;
+    rtcPomoActive = false;
+    rtcPomoStartEpoch = 0;
+    rtcPomoTotalMin = 0;
+    rtcPomoWorkMin = 0;
+    rtcPomoBreakMin = 0;
     Serial.println("Cold boot detected (power cycle).");
   } else {
     isColdBoot = false;
@@ -315,6 +342,14 @@ void setup() {
       lastBonfireLogEpoch = rtcLastBonfireLogEpoch;
       isLampOn = true;
       Serial.println("Restored active Bonfire from RTC memory.");
+    } else if (rtcPomoActive && rtcPomoStartEpoch > 0 && rtcPomoTotalMin > 0 && rtcPomoWorkMin > 0) {
+      isPomodoroActive = true;
+      pomoStartEpoch = rtcPomoStartEpoch;
+      pomoTotalMin = rtcPomoTotalMin;
+      pomoWorkMin = rtcPomoWorkMin;
+      pomoBreakMin = rtcPomoBreakMin;
+      isLampOn = true;
+      Serial.println("Restored active Co-Pomodoro from RTC memory.");
     }
   }
 
@@ -349,6 +384,8 @@ void setup() {
   triggerTopicPub  = topicPrefix + target_id + d_sep + "color_trigger";
   bonfireTopicSub  = topicPrefix + device_id + d_sep + "bonfire";
   bonfireTopicPub  = topicPrefix + target_id + d_sep + "bonfire";
+  pomodoroTopicSub = topicPrefix + device_id + d_sep + "pomodoro";
+  pomodoroTopicPub = topicPrefix + target_id + d_sep + "pomodoro";
 
   // Set status topic suffix based on primary/secondary role
   if (isSupplementary) {
@@ -747,6 +784,7 @@ void handleMqttReconnect() {
     mqttClient.subscribe(triggerTopicSub.c_str());
     mqttClient.subscribe(settingsTopicSub.c_str());
     mqttClient.subscribe(bonfireTopicSub.c_str());
+    mqttClient.subscribe(pomodoroTopicSub.c_str());
     mqttClient.subscribe(statusTopicPub.c_str()); // Monitor own channel to prevent stale offline updates
 
     // Commit firmware write in NVS
@@ -807,6 +845,26 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     return;
   }
 
+  if (topicStr == pomodoroTopicSub) {
+    if (msg.startsWith("ON:")) {
+      uint64_t startMs = 0;
+      uint16_t totalM = 0, workM = 0, breakM = 0;
+      if (parsePomodoroPayload(msg.substring(3), startMs, totalM, workM, breakM)) {
+        uint64_t now = getEpochMs();
+        uint64_t totalMs = (uint64_t)totalM * 60000ULL;
+        if (now > startMs && (now - startMs) >= totalMs) {
+          Serial.println("Retained Co-Pomodoro has already expired — stopping.");
+          stopPomodoro(false, "retained_expired");
+        } else {
+          startPomodoro(startMs, totalM, workM, breakM, false);
+        }
+      }
+    } else if (msg.startsWith("OFF")) {
+      stopPomodoro(false, msg.c_str());
+    }
+    return;
+  }
+
   if (topicStr == triggerTopicSub) {
     // Process control actions (OTA triggers, cycles, color updates)
 
@@ -837,6 +895,26 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     }
     if (msg.startsWith("BONFIRE:STOP") || msg.startsWith("BONFIRE:OFF")) {
       extinguishBonfire(false, msg.c_str());
+      return;
+    }
+
+    // Direct Co-Pomodoro commands via trigger topic
+    if (msg.startsWith("POMO:START:")) {
+      uint64_t startMs = 0;
+      uint16_t totalM = 0, workM = 0, breakM = 0;
+      if (parsePomodoroPayload(msg.substring(11), startMs, totalM, workM, breakM)) {
+        startPomodoro(startMs, totalM, workM, breakM, false);
+      }
+      return;
+    }
+    if (msg.startsWith("POMO:STOP") || msg.startsWith("POMO:OFF")) {
+      stopPomodoro(false, msg.c_str());
+      return;
+    }
+
+    // If Co-Pomodoro is active: ignore incoming taps & cycles (do NOT update lastTapTimestamp)
+    if (isPomodoroActive) {
+      Serial.println("Signal ignored during active Co-Pomodoro.");
       return;
     }
 
@@ -1236,8 +1314,8 @@ void handleTouch() {
     unsigned long holdTime = millis() - touchStartTime;
 
     if (holdTime > 1500 && !longPressTriggered) {
-      if (!isBonfireActive) {
-        // Seed color spectrum cycling from active default (suppressed during bonfire)
+      if (!isBonfireActive && !isPomodoroActive) {
+        // Seed color spectrum cycling from active default (suppressed during bonfire / pomodoro)
         hue = hexToHue(defaultColor);
         cycleStartHue = hue;
         cycleStartTimeMs = millis();
@@ -1320,6 +1398,10 @@ void doActionBasedOnTaps() {
   Serial.printf("Tap Count: %d\n", tapCount);
 
   if (tapCount == 1) {
+    if (isPomodoroActive) {
+      Serial.println("Single Tap ignored during active Co-Pomodoro.");
+      return;
+    }
     if (isBonfireActive) {
       Serial.println("Single Tap in Bonfire: Adding log to fire!");
       addBonfireLog(true);
@@ -1359,6 +1441,11 @@ void doActionBasedOnTaps() {
     }
 
   } else if (tapCount == 2) {
+    if (isPomodoroActive) {
+      Serial.println("Double Tap in Co-Pomodoro: Ending session!");
+      stopPomodoro(true, "double_tap");
+      return;
+    }
     if (isBonfireActive) {
       Serial.println("Double Tap in Bonfire: Extinguishing fire!");
       extinguishBonfire(true, "double_tap");
@@ -1379,6 +1466,10 @@ void doActionBasedOnTaps() {
     }
 
   } else if (tapCount == 3) {
+    if (isPomodoroActive || isBonfireActive) {
+      Serial.println("Triple Tap ignored during active connection session.");
+      return;
+    }
     // Triple tap gesture: redundant shut down helper
     if (isLampOn) {
       
@@ -1392,6 +1483,10 @@ void doActionBasedOnTaps() {
       Serial.println("Triple Tap ignored: lamp already off.");
     }
   } else if (tapCount >= 5) {
+    if (isPomodoroActive || isBonfireActive) {
+      Serial.println("5+ Tap ignored during active connection session.");
+      return;
+    }
         if (isLampOn) {
       
       Serial.println("5+ Tap: Turning OFF (lamp was on).");
@@ -1482,6 +1577,17 @@ void handleLEDs() {
     }
     uint64_t now = getEpochMs();
     renderBonfireFrame(now);
+    return;
+  }
+
+  if (isPomodoroActive) {
+    if (nightModeEnabled && isNighttime()) {
+      Serial.println("Night mode active — ending Co-Pomodoro.");
+      stopPomodoro(true, "night");
+      return;
+    }
+    uint64_t now = getEpochMs();
+    renderPomodoroFrame(now);
     return;
   }
 
@@ -1733,6 +1839,10 @@ void startBonfire(uint64_t logEpoch, bool publishMqtt) {
     return;
   }
 
+  if (isPomodoroActive) {
+    stopPomodoro(false, "bonfire_override");
+  }
+
   isBonfireActive = true;
   isLampOn = true;
   isPulsing = false;
@@ -1929,6 +2039,220 @@ void renderBonfireFrame(uint64_t epochMs) {
     uint8_t dR = applyGammaNeo(ledR);
     uint8_t dG = applyGammaNeo(ledG);
     uint8_t dB = 0; // ZERO blue to completely eliminate any pinkish hue
+    strip.setPixelColor(i, strip.Color(dR, dG, dB));
+  }
+  strip.show();
+}
+
+// =============================================================================
+// Co-Pomodoro Logic & Synchronized Focus/Break Rendering (Zero Flash Writes)
+// =============================================================================
+
+bool parsePomodoroPayload(const String& payload, uint64_t& startEpochMs, uint16_t& totalMin, uint16_t& workMin, uint16_t& breakMin) {
+  // Format: <startEpochSec>:<totalMin>:<workMin>:<breakMin>
+  int c1 = payload.indexOf(':');
+  if (c1 <= 0) return false;
+  int c2 = payload.indexOf(':', c1 + 1);
+  if (c2 <= c1 + 1) return false;
+  int c3 = payload.indexOf(':', c2 + 1);
+  if (c3 <= c2 + 1) return false;
+
+  unsigned long startSec = strtoul(payload.substring(0, c1).c_str(), NULL, 10);
+  int tMin = payload.substring(c1 + 1, c2).toInt();
+  int wMin = payload.substring(c2 + 1, c3).toInt();
+  int bMin = payload.substring(c3 + 1).toInt();
+
+  if (startSec == 0 || tMin < 1 || tMin > 480 || wMin < 1 || wMin > 240 || bMin < 0 || bMin > 120) {
+    Serial.println("Co-Pomodoro payload invalid: " + payload);
+    return false;
+  }
+
+  startEpochMs = (uint64_t)startSec * 1000ULL;
+  totalMin = (uint16_t)tMin;
+  workMin = (uint16_t)wMin;
+  breakMin = (uint16_t)bMin;
+  return true;
+}
+
+void startPomodoro(uint64_t startEpochMs, uint16_t totalMin, uint16_t workMin, uint16_t breakMin, bool publishMqtt) {
+  // Prevent start if night mode is currently active
+  if (nightModeEnabled && isNighttime()) {
+    Serial.println("Co-Pomodoro Blocked: Lamp is currently in Night Mode.");
+    if (publishMqtt && mqttClient.connected()) {
+      mqttClient.publish(pomodoroTopicPub.c_str(), "OFF:NIGHT", true);
+      mqttClient.publish(pomodoroTopicSub.c_str(), "OFF:NIGHT", true);
+    }
+    return;
+  }
+
+  if (isBonfireActive) {
+    extinguishBonfire(false, "pomo_override");
+  }
+
+  uint64_t now = getEpochMs();
+  if (startEpochMs == 0) startEpochMs = now;
+
+  isPomodoroActive = true;
+  isLampOn = true;
+  isPulsing = false;
+  isTransitioning = false;
+  isColorCycling = false;
+  isSendFlashing = false;
+  isColorPickFlashing = false;
+
+  pomoStartEpoch = startEpochMs;
+  pomoTotalMin = totalMin;
+  pomoWorkMin = workMin;
+  pomoBreakMin = breakMin;
+  lastPomoFrameMs = 0;
+
+  rtcPomoActive = true;
+  rtcPomoStartEpoch = startEpochMs;
+  rtcPomoTotalMin = totalMin;
+  rtcPomoWorkMin = workMin;
+  rtcPomoBreakMin = breakMin;
+
+  Serial.printf("Co-Pomodoro Started! Total=%um, Work=%um, Break=%um\n", totalMin, workMin, breakMin);
+
+  if (publishMqtt && mqttClient.connected()) {
+    String payload = "ON:" + String((unsigned long)(startEpochMs / 1000ULL)) + ":" +
+                     String(totalMin) + ":" + String(workMin) + ":" + String(breakMin);
+    mqttClient.publish(pomodoroTopicPub.c_str(), payload.c_str(), true);
+    mqttClient.publish(pomodoroTopicSub.c_str(), payload.c_str(), true);
+  }
+}
+
+void stopPomodoro(bool publishMqtt, const char* reason) {
+  if (!isPomodoroActive && !rtcPomoActive) return;
+
+  Serial.printf("Stopping Co-Pomodoro (reason: %s)\n", reason ? reason : "manual");
+  isPomodoroActive = false;
+  rtcPomoActive = false;
+  rtcPomoStartEpoch = 0;
+  rtcPomoTotalMin = 0;
+  rtcPomoWorkMin = 0;
+  rtcPomoBreakMin = 0;
+
+  isLampOn = false;
+  setRGB(0, 0, 0); // Standby (handleLEDs will resume ambient mode if enabled)
+
+  if (publishMqtt && mqttClient.connected()) {
+    String payload = "OFF";
+    if (reason && (strcmp(reason, "night") == 0 || strstr(reason, "NIGHT") != NULL)) {
+      payload = "OFF:NIGHT";
+    }
+    mqttClient.publish(pomodoroTopicPub.c_str(), payload.c_str(), true);
+    mqttClient.publish(pomodoroTopicSub.c_str(), payload.c_str(), true);
+  }
+}
+
+void renderPomodoroFrame(uint64_t epochMs) {
+  unsigned long nowMs = millis();
+  if (lastPomoFrameMs != 0 && (nowMs - lastPomoFrameMs < POMO_FRAME_MS)) return;
+  lastPomoFrameMs = nowMs;
+
+  uint64_t elapsedMs = (pomoStartEpoch > 0 && epochMs > pomoStartEpoch) ? (epochMs - pomoStartEpoch) : 0ULL;
+  uint64_t totalMs = (uint64_t)pomoTotalMin * 60000ULL;
+  const uint64_t COMPLETE_CELEB_MS = 5000ULL;
+
+  // Auto-stop after session duration + brief completion glow
+  if (totalMs == 0 || elapsedMs >= totalMs + COMPLETE_CELEB_MS) {
+    Serial.println("Co-Pomodoro session complete.");
+    stopPomodoro(true, "completed");
+    return;
+  }
+
+  float dayScale = (float)max(25, dayMaxBrightness) / 255.0f;
+  float tSec = (float)(epochMs % 86400000ULL) / 1000.0f;
+
+  // Final 5-second warm golden-emerald completion celebration shimmer
+  if (elapsedMs >= totalMs) {
+    float doneProg = (float)(elapsedMs - totalMs) / (float)COMPLETE_CELEB_MS; // 0 -> 1
+    float fadeOut = (doneProg < 0.72f) ? 1.0f : (1.0f - (doneProg - 0.72f) / 0.28f);
+    float pulse = 0.65f + 0.35f * sinf(doneProg * 3.0f * 2.0f * PI);
+    float level = (0.85f * pulse * fadeOut) * dayScale;
+
+    float rCol = 1.00f * level;
+    float gCol = (0.78f + 0.14f * sinf(doneProg * 2.0f * PI)) * level;
+    float bCol = 0.22f * level;
+
+    for (int i = 0; i < NEOPIXEL_COUNT; i++) {
+      float wave = 0.90f + 0.10f * sinf(tSec * 4.5f + (float)i * (2.0f * PI / (float)NEOPIXEL_COUNT));
+      uint8_t dR = applyGammaNeo(min(1.0f, rCol * wave));
+      uint8_t dG = applyGammaNeo(min(1.0f, gCol * wave));
+      uint8_t dB = applyGammaNeo(min(1.0f, bCol * wave));
+      strip.setPixelColor(i, strip.Color(dR, dG, dB));
+    }
+    strip.show();
+    return;
+  }
+
+  uint64_t workMs  = (uint64_t)pomoWorkMin * 60000ULL;
+  uint64_t breakMs = (uint64_t)pomoBreakMin * 60000ULL;
+  uint64_t cycleMs = workMs + breakMs;
+
+  uint64_t posInCycleMs = (cycleMs > 0) ? (elapsedMs % cycleMs) : 0ULL;
+  bool isWorkPhase = (posInCycleMs < workMs) || (breakMs == 0);
+  uint64_t phaseElapsedMs = isWorkPhase ? posInCycleMs : (posInCycleMs - workMs);
+  uint64_t phaseDurationMs = isWorkPhase ? workMs : breakMs;
+  uint64_t totalRemainingMs = totalMs - elapsedMs;
+  uint64_t phaseRemainingMs = phaseDurationMs - phaseElapsedMs;
+  if (totalRemainingMs < phaseRemainingMs) phaseRemainingMs = totalRemainingMs;
+
+  // Base calm colors:
+  // Focus / Work: Serene Focus Sapphire-Cyan (non-distracting ~58% perceived brightness)
+  // Break:        Restful Warm Mint-Emerald (gentle slow breathing ~48% - 68% perceived brightness)
+  float baseR, baseG, baseB, baseLevel;
+
+  if (isWorkPhase) {
+    float drift = 0.5f + 0.5f * sinf(tSec * (2.0f * PI / 14.0f));
+    baseR = 0.12f + 0.06f * drift;
+    baseG = 0.50f + 0.14f * drift;
+    baseB = 1.00f;
+    baseLevel = 0.58f + 0.04f * sinf(tSec * (2.0f * PI / 10.0f));
+
+    // Gentle heads-up during final 60s of work (or final 25% for short work blocks)
+    uint64_t headsUpMs = (workMs >= 120000ULL) ? 60000ULL : (workMs / 4ULL);
+    if (phaseRemainingMs <= headsUpMs && headsUpMs > 0) {
+      float w = 1.0f - ((float)phaseRemainingMs / (float)headsUpMs); // 0 -> 1
+      float breathe = 0.5f + 0.5f * sinf(tSec * (2.0f * PI / 3.2f));
+      // Blend gently toward aqua-mint as break approaches
+      baseR = baseR * (1.0f - 0.35f * w) + 0.18f * (0.35f * w);
+      baseG = baseG + (0.88f - baseG) * (0.55f * w);
+      baseB = baseB - 0.22f * w;
+      baseLevel = 0.54f + (0.16f * w) * breathe;
+    }
+  } else {
+    // Restful Break phase: soft emerald-mint with a calm 6-second breathing cycle
+    float breath = 0.5f - 0.5f * cosf(tSec * (2.0f * PI / 6.0f));
+    baseR = 0.16f + 0.12f * breath;
+    baseG = 0.94f + 0.06f * breath;
+    baseB = 0.48f + 0.14f * breath;
+    baseLevel = 0.48f + 0.20f * breath;
+  }
+
+  // Welcoming 4-second phase-transition swell so both partners notice Focus <-> Break
+  if (phaseElapsedMs < 4000ULL) {
+    float tr = (float)phaseElapsedMs / 4000.0f; // 0 -> 1
+    float swell = sinf(tr * 2.0f * PI);
+    float boost = (swell > 0.0f ? swell : -swell * 0.5f) * (1.0f - tr) * 0.28f;
+    baseLevel = min(0.90f, baseLevel + boost);
+  }
+
+  float finalLevel = baseLevel * dayScale;
+  float outR = baseR * finalLevel;
+  float outG = baseG * finalLevel;
+  float outB = baseB * finalLevel;
+
+  // Render across NeoPixel ring with a very subtle synchronized ambient wave
+  // so overall color & room brightness closely match the PCB lamp
+  float waveSpeed = isWorkPhase ? 0.55f : 0.90f;
+  for (int i = 0; i < NEOPIXEL_COUNT; i++) {
+    float angle = (float)i * (2.0f * PI / (float)NEOPIXEL_COUNT);
+    float ringWave = 0.92f + 0.08f * sinf(tSec * waveSpeed - angle);
+    uint8_t dR = applyGammaNeo(min(1.0f, outR * ringWave));
+    uint8_t dG = applyGammaNeo(min(1.0f, outG * ringWave));
+    uint8_t dB = applyGammaNeo(min(1.0f, outB * ringWave));
     strip.setPixelColor(i, strip.Color(dR, dG, dB));
   }
   strip.show();

@@ -142,6 +142,23 @@ let bonfireState = {
 let bonfireCountdownInterval = null;
 let bonfireCanvasAnimId = null;
 
+// Co-Pomodoro state (Synchronized Focus/Break Timer)
+let pomodoroState = {
+    active: false,
+    startEpoch: 0,
+    totalMin: 60,
+    workMin: 25,
+    breakMin: 5
+};
+let pomodoroCountdownInterval = null;
+let pomodoroCanvasAnimId = null;
+
+function getPartnerPageTitle() {
+    if (bonfireState.active) return "Virtual Bonfire";
+    if (pomodoroState.active) return "Co-Pomodoro";
+    return "Linked Lamp";
+}
+
 // Timezone POSIX/Abbreviation to IANA mapping table for exact browser evaluation
 const tzToIanaMap = {
     "Pacific/Midway": "Pacific/Midway",
@@ -322,7 +339,7 @@ window.addEventListener("load", () => {
     }
 
     // Update page title
-    document.getElementById("pageTitle").innerText = bonfireState.active ? "Virtual Bonfire" : "Linked Lamp";
+    document.getElementById("pageTitle").innerText = getPartnerPageTitle();
     document.getElementById("signalSubtitle").innerText = signalLabel();
 });
 
@@ -650,6 +667,11 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         sentStatusTimeout: null,
         bonfireActive: false,
         lastBonfireLogEpoch: 0,
+        pomoActive: false,
+        pomoStartEpoch: 0,
+        pomoTotalMin: 60,
+        pomoWorkMin: 25,
+        pomoBreakMin: 5,
         isSelfPublishingUi: false,
         selfPublishResetTimer: null
     };
@@ -682,6 +704,9 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         // Bonfire State Topics
         client.subscribe(topicFor(devId, "bonfire"));
         client.subscribe(topicFor(pDevId, "bonfire"));
+        // Co-Pomodoro State Topics
+        client.subscribe(topicFor(devId, "pomodoro"));
+        client.subscribe(topicFor(pDevId, "pomodoro"));
 
         updateGroupTileStatusUI(uid);
 
@@ -826,6 +851,9 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
                         if (bonfireState.active) {
                             updateBonfireTimerUI();
                         }
+                        if (pomodoroState.active) {
+                            updatePomodoroTimerUI();
+                        }
                     }
                 }
             } catch (e) {
@@ -873,6 +901,11 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
             handleGroupIncomingBonfireMessage(uid, msg);
             if (isActive) {
                 handleIncomingBonfireMessage(msg);
+            }
+        } else if (topic === topicFor(devId, "pomodoro") || topic === topicFor(pDevId, "pomodoro")) {
+            handleGroupIncomingPomodoroMessage(uid, msg);
+            if (isActive) {
+                handleIncomingPomodoroMessage(msg);
             }
         }
     });
@@ -1146,6 +1179,12 @@ function closeStatusPopup(e) {
 // Publishing
 // ==========================================================================
 function sendSignal(hexColorOrPreset) {
+    // If Co-Pomodoro is active, block signals so focus isn't interrupted!
+    if (pomodoroState.active) {
+        showToast("Signals are paused while Co-Pomodoro is running.");
+        return;
+    }
+
     // If Bonfire is active, sending any signal counts as adding a log to the fire!
     if (bonfireState.active) {
         handleAddLogFromUI();
@@ -1607,7 +1646,7 @@ function switchTab(tabId) {
             if (button.classList.contains("active")) button.setAttribute("aria-current", "page");
             else button.removeAttribute("aria-current");
         });
-        document.getElementById("pageTitle").innerText = tabId === "partner" ? (bonfireState.active ? "Virtual Bonfire" : "Linked Lamp") : "Lamp Settings";
+        document.getElementById("pageTitle").innerText = tabId === "partner" ? getPartnerPageTitle() : "Lamp Settings";
         if (tabId === "partner") {
             setDashboardSignalsMode('signals');
         }
@@ -3795,6 +3834,13 @@ const HARDCODED_CONNECTIONS = [
         color: "#ff5722",
         icon: "local_fire_department",
         action: () => triggerBonfireConnection()
+    },
+    {
+        id: "pomodoro",
+        name: "Co-Pomodoro",
+        color: "#38bdf8",
+        icon: "timer",
+        action: () => triggerPomodoroConnection()
     }
 ];
 
@@ -4710,9 +4756,11 @@ function switchToAccount(index) {
     mySettings = loadAccountSettings(target.uid);
     presets = loadAccountPresets(target.uid);
 
-    // Cancel any in-progress bonfire overlays and reset active bonfire UI before attaching new account
+    // Cancel any in-progress bonfire overlays and reset active connection UIs before attaching new account
     cancelBonfireOverlays();
     deactivateBonfire(false);
+    closePomodoroSetupModal();
+    deactivatePomodoro(false);
 
     // Reset cached partner settings & read-receipt timestamp for the new account
     partnerLastTapTimestamp = 0;
@@ -4721,7 +4769,7 @@ function switchToAccount(index) {
     // Reuse existing pooled MQTT connection (or connect once if not yet pooled)
     connectMQTT();
 
-    // Restore active bonfire if the target account already has an active bonfire in the pool
+    // Restore active bonfire or Co-Pomodoro if the target account already has one running in the pool
     const activeState = backgroundMqttClients[target.uid];
     if (activeState && activeState.bonfireActive && activeState.lastBonfireLogEpoch > 0) {
         if (Date.now() - activeState.lastBonfireLogEpoch < 60 * 60 * 1000) {
@@ -4733,6 +4781,23 @@ function switchToAccount(index) {
                 activeState.client.publish(getTopic(myDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
             }
         }
+    } else if (activeState && activeState.pomoActive && activeState.pomoStartEpoch > 0) {
+        const totalMs = (activeState.pomoTotalMin || 60) * 60 * 1000;
+        if (Date.now() - activeState.pomoStartEpoch < totalMs + 5000) {
+            activatePomodoro(
+                activeState.pomoStartEpoch,
+                activeState.pomoTotalMin,
+                activeState.pomoWorkMin,
+                activeState.pomoBreakMin,
+                false
+            );
+        } else {
+            activeState.pomoActive = false;
+            activeState.pomoStartEpoch = 0;
+            if (activeState.client && activeState.client.connected) {
+                activeState.client.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+            }
+        }
     }
 
     applySettingsToUI();
@@ -4742,7 +4807,7 @@ function switchToAccount(index) {
 
     // Update page title
     const isSettingsActive = document.getElementById("view-settings")?.classList.contains("active");
-    document.getElementById("pageTitle").innerText = isSettingsActive ? "Lamp Settings" : (bonfireState.active ? "Virtual Bonfire" : "Linked Lamp");
+    document.getElementById("pageTitle").innerText = isSettingsActive ? "Lamp Settings" : getPartnerPageTitle();
     resetSignalSubtitle();
 
     closeAccountSwitcher();
@@ -5163,6 +5228,13 @@ function renderGroupsPage() {
         );
         const hasBonfire = (isCurrentActive && bonfireState.active) || bgHasBonfire;
 
+        const bgHasPomo = Boolean(
+            bgState && bgState.pomoActive &&
+            bgState.pomoStartEpoch > 0 &&
+            (Date.now() - bgState.pomoStartEpoch < ((bgState.pomoTotalMin || 60) * 60 * 1000 + 5000))
+        );
+        const hasPomo = !hasBonfire && ((isCurrentActive && pomodoroState.active) || bgHasPomo);
+
         let circleHtml = '';
         let presetsHtml = '';
 
@@ -5181,6 +5253,33 @@ function renderGroupsPage() {
                     <button class="group-preset-btn group-bonfire-extinguish-btn" onclick="handleGroupExtinguish('${acct.uid}', event)">
                         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-water_drop"/></svg>
                         <span>Put out fire</span>
+                    </button>
+                </div>
+            `;
+        } else if (hasPomo) {
+            const pSrc = (isCurrentActive && pomodoroState.active) ? pomodoroState : {
+                startEpoch: bgState.pomoStartEpoch,
+                totalMin: bgState.pomoTotalMin,
+                workMin: bgState.pomoWorkMin,
+                breakMin: bgState.pomoBreakMin
+            };
+            const pMetrics = computePomodoroMetrics(pSrc.startEpoch, pSrc.totalMin, pSrc.workMin, pSrc.breakMin);
+            const isBreak = !pMetrics.isWork && !pMetrics.isComplete;
+            const phaseLabel = pMetrics.isComplete ? "Done" : (isBreak ? "Break" : "Focus");
+            circleHtml = `
+                <button class="group-pomo-circle${isBreak ? ' break-phase' : ''}" onclick="if(!isGroupsEditMode) handleGroupPomodoroTap('${acct.uid}')" title="Co-Pomodoro Active">
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${isBreak ? 'coffee' : 'timer'}"/></svg>
+                </button>
+            `;
+            presetsHtml = `
+                <div class="group-presets-row">
+                    <button class="group-preset-btn group-pomo-view-btn${isBreak ? ' break-phase' : ''}" onclick="handleGroupPomodoroOpen('${acct.uid}', event)">
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${isBreak ? 'coffee' : 'timer'}"/></svg>
+                        <span>${phaseLabel} · ${formatMinSec(pMetrics.phaseRemainingMs)}</span>
+                    </button>
+                    <button class="group-preset-btn group-pomo-stop-btn" onclick="handleGroupStopPomodoro('${acct.uid}', event)">
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-stop_circle"/></svg>
+                        <span>End session</span>
                     </button>
                 </div>
             `;
@@ -5557,6 +5656,12 @@ function handleGroupTileTap(uid) {
         return;
     }
 
+    // Intercept if Co-Pomodoro is active for this group: signals are paused!
+    if (state.pomoActive) {
+        showToast("Signals are paused while Co-Pomodoro is running.");
+        return;
+    }
+
     // Intercept if bonfire is active for this group: tapping the tile adds a log!
     if (state.bonfireActive) {
         handleGroupAddLog(uid);
@@ -5794,6 +5899,12 @@ function handleGroupPresetTap(uid, preset, event) {
         return;
     }
 
+    // Intercept if Co-Pomodoro is active for this group: signals are paused!
+    if (state.pomoActive) {
+        showToast("Signals are paused while Co-Pomodoro is running.");
+        return;
+    }
+
     // Intercept if bonfire is active for this group: any preset tap adds a log!
     if (state.bonfireActive) {
         handleGroupAddLog(uid, event);
@@ -5837,7 +5948,7 @@ function presetSwatchBackground(p) {
 function updateGroupTilePresets(uid, presetsList) {
     const bgState = backgroundMqttClients[uid];
     const isCurrentActive = uid === localStorage.getItem("ll_uid");
-    if ((isCurrentActive && bonfireState.active) || (bgState && bgState.bonfireActive)) {
+    if ((isCurrentActive && (bonfireState.active || pomodoroState.active)) || (bgState && (bgState.bonfireActive || bgState.pomoActive))) {
         return;
     }
 
@@ -6065,6 +6176,13 @@ function startBonfireIgnition() {
         signalSent = true;
         const nowSec = Math.floor(Date.now() / 1000);
         const payload = `ON:${nowSec}`;
+
+        // If Co-Pomodoro was active, clear its retained topic cleanly first
+        if (pomodoroState.active) {
+            mqttClient.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+            mqttClient.publish(getTopic(partnerDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+            deactivatePomodoro(false);
+        }
 
         // Retained topic publish so lamps and reconnecting clients restore state
         mqttClient.publish(getTopic(myDeviceId, "bonfire"), payload, { retain: true, qos: 1 });
@@ -6502,6 +6620,9 @@ function playWaterBucketAnimation(onComplete) {
  * Activates Bonfire mode locally, transitioning the Send tab into the Bonfire tab.
  */
 function activateBonfire(logEpochMs, isFlare = true, refreshGroups = true) {
+    if (pomodoroState.active) {
+        deactivatePomodoro(false);
+    }
     bonfireState.active = true;
     bonfireState.lastLogEpoch = logEpochMs || Date.now();
     if (isFlare) {
@@ -6547,14 +6668,17 @@ function deactivateBonfire(refreshGroups = true) {
 function setBonfireModeUI(isActive, refreshGroups = true) {
     const sendContainer = document.getElementById("partnerSendContainer");
     const bonfireContainer = document.getElementById("partnerBonfireContainer");
+    const pomoContainer = document.getElementById("partnerPomodoroContainer");
     const navSend = document.getElementById("navSend");
     const pageTitle = document.getElementById("pageTitle");
 
     if (isActive) {
         if (sendContainer) sendContainer.style.display = "none";
+        if (pomoContainer) pomoContainer.style.display = "none";
         if (bonfireContainer) bonfireContainer.style.display = "flex";
 
         if (navSend) {
+            navSend.classList.remove("pomodoro-active", "break-phase");
             navSend.classList.add("bonfire-active");
             const icon = navSend.querySelector("use");
             const label = navSend.querySelector("span");
@@ -6566,17 +6690,19 @@ function setBonfireModeUI(isActive, refreshGroups = true) {
         }
     } else {
         if (bonfireContainer) bonfireContainer.style.display = "none";
-        if (sendContainer) sendContainer.style.display = "";
+        if (!pomodoroState.active) {
+            if (sendContainer) sendContainer.style.display = "";
 
-        if (navSend) {
-            navSend.classList.remove("bonfire-active");
-            const icon = navSend.querySelector("use");
-            const label = navSend.querySelector("span");
-            if (icon) icon.setAttribute("href", "#i-send");
-            if (label) label.innerText = "Send";
-        }
-        if (pageTitle && document.getElementById("view-partner").classList.contains("active")) {
-            pageTitle.innerText = "Linked Lamp";
+            if (navSend) {
+                navSend.classList.remove("bonfire-active");
+                const icon = navSend.querySelector("use");
+                const label = navSend.querySelector("span");
+                if (icon) icon.setAttribute("href", "#i-send");
+                if (label) label.innerText = "Send";
+            }
+            if (pageTitle && document.getElementById("view-partner").classList.contains("active")) {
+                pageTitle.innerText = "Linked Lamp";
+            }
         }
     }
 
@@ -7014,6 +7140,8 @@ function handleGroupIncomingBonfireMessage(uid, msg) {
             if (elapsed < 60 * 60 * 1000) {
                 state.bonfireActive = true;
                 state.lastBonfireLogEpoch = epochSec * 1000;
+                state.pomoActive = false;
+                state.pomoStartEpoch = 0;
             } else {
                 state.bonfireActive = false;
                 state.lastBonfireLogEpoch = 0;
@@ -7052,6 +7180,872 @@ function showToast(message, type = "info") {
         toast.style.opacity = "0";
         toast.style.transform = "translateX(-50%) translateY(20px)";
     }, 3200);
+}
+
+// ==========================================================================
+// Co-Pomodoro (Synchronized Focus/Break Timer) Implementation
+// ==========================================================================
+
+function formatMinSec(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (h > 0) {
+        return `${h}:${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+function parsePomodoroPayloadString(payload) {
+    // Format: <startEpochSec>:<totalMin>:<workMin>:<breakMin>
+    const parts = (payload || "").split(":");
+    if (parts.length < 4) return null;
+    const startSec = parseInt(parts[0], 10);
+    const totalMin = parseInt(parts[1], 10);
+    const workMin = parseInt(parts[2], 10);
+    const breakMin = parseInt(parts[3], 10);
+    if (isNaN(startSec) || startSec <= 0 || isNaN(totalMin) || totalMin < 1 || isNaN(workMin) || workMin < 1 || isNaN(breakMin) || breakMin < 0) {
+        return null;
+    }
+    return {
+        startEpoch: startSec * 1000,
+        totalMin,
+        workMin,
+        breakMin
+    };
+}
+
+function buildPomodoroSegments(totalMin, workMin, breakMin) {
+    const segments = [];
+    let cursor = 0;
+    let round = 1;
+    while (cursor < totalMin && segments.length < 40) {
+        const wDur = Math.min(workMin, totalMin - cursor);
+        if (wDur > 0) {
+            segments.push({ type: "work", startMin: cursor, durationMin: wDur, round });
+            cursor += wDur;
+        }
+        if (cursor < totalMin && breakMin > 0) {
+            const bDur = Math.min(breakMin, totalMin - cursor);
+            if (bDur > 0) {
+                segments.push({ type: "break", startMin: cursor, durationMin: bDur, round });
+                cursor += bDur;
+            }
+        }
+        round++;
+    }
+    return segments;
+}
+
+function computePomodoroMetrics(startEpoch, totalMin, workMin, breakMin, nowMs = Date.now()) {
+    const totalMs = totalMin * 60 * 1000;
+    const workMs = workMin * 60 * 1000;
+    const breakMs = breakMin * 60 * 1000;
+    const cycleMs = workMs + breakMs;
+    const elapsedMs = Math.max(0, nowMs - startEpoch);
+    const isComplete = elapsedMs >= totalMs;
+    const isFullyDone = elapsedMs >= totalMs + 5000;
+
+    const segments = buildPomodoroSegments(totalMin, workMin, breakMin);
+    const totalWorkRounds = segments.filter(s => s.type === "work").length || 1;
+
+    if (isComplete) {
+        return {
+            elapsedMs: totalMs,
+            totalMs,
+            totalRemainingMs: 0,
+            isWork: false,
+            isComplete: true,
+            isFullyDone,
+            completeProgress: Math.min(1, (elapsedMs - totalMs) / 5000),
+            phaseElapsedMs: 0,
+            phaseDurationMs: 1,
+            phaseRemainingMs: 0,
+            phaseProgress: 1,
+            currentRound: totalWorkRounds,
+            totalWorkRounds,
+            segments
+        };
+    }
+
+    const cycleIndex = cycleMs > 0 ? Math.floor(elapsedMs / cycleMs) : 0;
+    const posInCycleMs = cycleMs > 0 ? (elapsedMs % cycleMs) : 0;
+    const isWork = posInCycleMs < workMs || breakMs === 0;
+    const phaseElapsedMs = isWork ? posInCycleMs : (posInCycleMs - workMs);
+    const rawPhaseDurMs = isWork ? workMs : breakMs;
+    const totalRemainingMs = Math.max(0, totalMs - elapsedMs);
+    const phaseRemainingMs = Math.min(Math.max(0, rawPhaseDurMs - phaseElapsedMs), totalRemainingMs);
+    const effectivePhaseDurMs = Math.max(1000, phaseElapsedMs + phaseRemainingMs);
+    const phaseProgress = Math.min(1, Math.max(0, phaseElapsedMs / effectivePhaseDurMs));
+
+    return {
+        elapsedMs,
+        totalMs,
+        totalRemainingMs,
+        isWork,
+        isComplete: false,
+        isFullyDone: false,
+        completeProgress: 0,
+        phaseElapsedMs,
+        phaseDurationMs: effectivePhaseDurMs,
+        phaseRemainingMs,
+        phaseProgress,
+        currentRound: Math.min(totalWorkRounds, cycleIndex + 1),
+        totalWorkRounds,
+        segments
+    };
+}
+
+/**
+ * Triggers Co-Pomodoro from the Connections grid: opens the setup modal or switches to active view.
+ */
+function triggerPomodoroConnection() {
+    if (pomodoroState.active) {
+        setPomodoroModeUI(true);
+        return;
+    }
+    openPomodoroSetupModal();
+}
+
+function loadSavedPomodoroPrefs() {
+    try {
+        const raw = localStorage.getItem("ll_pomo_prefs");
+        if (raw) {
+            const p = JSON.parse(raw);
+            return {
+                totalMin: Math.min(240, Math.max(10, parseInt(p.totalMin, 10) || 60)),
+                workMin: Math.min(90, Math.max(5, parseInt(p.workMin, 10) || 25)),
+                breakMin: Math.min(30, Math.max(1, parseInt(p.breakMin, 10) || 5))
+            };
+        }
+    } catch (e) { }
+    return { totalMin: 60, workMin: 25, breakMin: 5 };
+}
+
+function openPomodoroSetupModal() {
+    const modal = document.getElementById("pomodoroSetupModal");
+    if (!modal) return;
+
+    const prefs = loadSavedPomodoroPrefs();
+    const totalSlider = document.getElementById("pomoTotalSlider");
+    const workSlider = document.getElementById("pomoWorkSlider");
+    const breakSlider = document.getElementById("pomoBreakSlider");
+
+    if (totalSlider) totalSlider.value = prefs.totalMin;
+    if (workSlider) workSlider.value = Math.min(prefs.workMin, prefs.totalMin);
+    if (breakSlider) breakSlider.value = prefs.breakMin;
+
+    updatePomodoroSetupUI();
+    modal.style.display = "flex";
+    modal.onclick = (e) => {
+        if (e.target === modal) closePomodoroSetupModal();
+    };
+}
+
+function closePomodoroSetupModal() {
+    const modal = document.getElementById("pomodoroSetupModal");
+    if (modal) {
+        modal.style.display = "none";
+        modal.onclick = null;
+    }
+}
+
+function applyPomodoroPreset(totalMin, workMin, breakMin) {
+    const totalSlider = document.getElementById("pomoTotalSlider");
+    const workSlider = document.getElementById("pomoWorkSlider");
+    const breakSlider = document.getElementById("pomoBreakSlider");
+    if (totalSlider) totalSlider.value = totalMin;
+    if (workSlider) workSlider.value = workMin;
+    if (breakSlider) breakSlider.value = breakMin;
+    updatePomodoroSetupUI();
+}
+
+function stepPomodoroValue(field, delta) {
+    const map = {
+        total: { id: "pomoTotalSlider", min: 10, max: 240 },
+        work: { id: "pomoWorkSlider", min: 5, max: 90 },
+        break: { id: "pomoBreakSlider", min: 1, max: 30 }
+    };
+    const cfg = map[field];
+    if (!cfg) return;
+    const slider = document.getElementById(cfg.id);
+    if (!slider) return;
+    const next = Math.min(cfg.max, Math.max(cfg.min, parseInt(slider.value, 10) + delta));
+    slider.value = next;
+    onPomodoroSliderInput();
+}
+
+function onPomodoroSliderInput() {
+    const totalSlider = document.getElementById("pomoTotalSlider");
+    const workSlider = document.getElementById("pomoWorkSlider");
+    if (!totalSlider || !workSlider) return;
+
+    let totalMin = parseInt(totalSlider.value, 10);
+    let workMin = parseInt(workSlider.value, 10);
+    if (workMin > totalMin) {
+        workMin = totalMin;
+        workSlider.value = workMin;
+    }
+    updatePomodoroSetupUI();
+}
+
+function updatePomodoroSetupUI() {
+    const totalMin = parseInt(document.getElementById("pomoTotalSlider")?.value || "60", 10);
+    const workMin = parseInt(document.getElementById("pomoWorkSlider")?.value || "25", 10);
+    const breakMin = parseInt(document.getElementById("pomoBreakSlider")?.value || "5", 10);
+
+    const totalValEl = document.getElementById("pomoTotalVal");
+    const workValEl = document.getElementById("pomoWorkVal");
+    const breakValEl = document.getElementById("pomoBreakVal");
+
+    if (totalValEl) totalValEl.innerText = totalMin >= 60 && totalMin % 60 === 0 ? `${totalMin / 60} hr${totalMin > 60 ? 's' : ''}` : `${totalMin} min`;
+    if (workValEl) workValEl.innerText = `${workMin} min`;
+    if (breakValEl) breakValEl.innerText = `${breakMin} min`;
+
+    // Highlight matching preset chip
+    document.querySelectorAll(".pomo-chip").forEach(chip => {
+        const match =
+            parseInt(chip.dataset.total, 10) === totalMin &&
+            parseInt(chip.dataset.work, 10) === workMin &&
+            parseInt(chip.dataset.break, 10) === breakMin;
+        chip.classList.toggle("active", match);
+    });
+
+    // Build preview timeline & summary text
+    const segments = buildPomodoroSegments(totalMin, workMin, breakMin);
+    const workCount = segments.filter(s => s.type === "work").length;
+    const breakCount = segments.filter(s => s.type === "break").length;
+
+    const endDate = new Date(Date.now() + totalMin * 60 * 1000);
+    const endTimeStr = endDate.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+    const summaryEl = document.getElementById("pomoSummaryText");
+    if (summaryEl) {
+        const breakPart = breakCount > 0 ? ` · ${breakCount} break${breakCount === 1 ? '' : 's'}` : "";
+        summaryEl.innerText = `${workCount} focus round${workCount === 1 ? '' : 's'}${breakPart} · Ends at ${endTimeStr}`;
+    }
+
+    const previewEl = document.getElementById("pomoPreviewTimeline");
+    if (previewEl) {
+        previewEl.innerHTML = segments
+            .map(s => `<div class="pomo-seg ${s.type}" style="flex:${s.durationMin};"></div>`)
+            .join("");
+    }
+}
+
+/**
+ * Validates pre-flight conditions (matching Bonfire) and starts Co-Pomodoro on both lamps.
+ */
+function confirmStartPomodoro() {
+    if (!mqttClient || !mqttClient.connected) {
+        showToast("Cannot start Co-Pomodoro: MQTT is not connected.", "error");
+        return;
+    }
+
+    // Pre-flight check 1: Both lamps must be online
+    if (myLampOnline !== true) {
+        showToast("Cannot start Co-Pomodoro: Your lamp is currently offline.", "error");
+        return;
+    }
+    if (partnerLampOnline !== true) {
+        const pName = partnerName || "Partner";
+        showToast(`Cannot start Co-Pomodoro: ${pName}'s lamp is currently offline.`, "error");
+        return;
+    }
+
+    // Pre-flight check 2: Neither lamp can be in night mode
+    if (isLampInNightMode(mySettings)) {
+        showToast("Cannot start Co-Pomodoro: Your lamp is currently in Night Mode.", "error");
+        return;
+    }
+    const partnerSet = getPartnerSettings();
+    if (partnerSet && isLampInNightMode(partnerSet)) {
+        const pName = partnerName || "Partner";
+        showToast(`Cannot start Co-Pomodoro: ${pName}'s lamp is currently in Night Mode.`, "error");
+        return;
+    }
+
+    const totalMin = Math.min(240, Math.max(10, parseInt(document.getElementById("pomoTotalSlider")?.value || "60", 10)));
+    const workMin = Math.min(totalMin, Math.max(5, parseInt(document.getElementById("pomoWorkSlider")?.value || "25", 10)));
+    const breakMin = Math.min(30, Math.max(1, parseInt(document.getElementById("pomoBreakSlider")?.value || "5", 10)));
+
+    try {
+        localStorage.setItem("ll_pomo_prefs", JSON.stringify({ totalMin, workMin, breakMin }));
+    } catch (e) { }
+
+    const nowSec = Math.floor(Date.now() / 1000);
+    const retainedPayload = `ON:${nowSec}:${totalMin}:${workMin}:${breakMin}`;
+    const triggerPayload = `POMO:START:${nowSec}:${totalMin}:${workMin}:${breakMin}`;
+
+    // If Bonfire was active, turn it off cleanly first
+    if (bonfireState.active) {
+        mqttClient.publish(getTopic(myDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
+        mqttClient.publish(getTopic(partnerDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
+        deactivateBonfire(false);
+    }
+
+    // Retained topic publish so lamps and reconnecting clients restore exact phase
+    mqttClient.publish(getTopic(myDeviceId, "pomodoro"), retainedPayload, { retain: true, qos: 1 });
+    mqttClient.publish(getTopic(partnerDeviceId, "pomodoro"), retainedPayload, { retain: true, qos: 1 });
+
+    // Direct trigger commands for zero-latency execution on both lamps
+    mqttClient.publish(getTopic(myDeviceId, "color_trigger"), triggerPayload);
+    mqttClient.publish(getTopic(partnerDeviceId, "color_trigger"), triggerPayload);
+
+    closePomodoroSetupModal();
+    activatePomodoro(nowSec * 1000, totalMin, workMin, breakMin, true);
+    switchTab("partner");
+    showToast(`Co-Pomodoro started (${workMin}m focus / ${breakMin}m break).`);
+}
+
+function activatePomodoro(startEpochMs, totalMin, workMin, breakMin, refreshGroups = true) {
+    if (bonfireState.active) {
+        deactivateBonfire(false);
+    }
+
+    pomodoroState.active = true;
+    pomodoroState.startEpoch = startEpochMs || Date.now();
+    pomodoroState.totalMin = totalMin || 60;
+    pomodoroState.workMin = workMin || 25;
+    pomodoroState.breakMin = breakMin != null ? breakMin : 5;
+
+    const activeUid = localStorage.getItem("ll_uid");
+    const activeState = activeUid ? backgroundMqttClients[activeUid] : null;
+    if (activeState) {
+        activeState.pomoActive = true;
+        activeState.pomoStartEpoch = pomodoroState.startEpoch;
+        activeState.pomoTotalMin = pomodoroState.totalMin;
+        activeState.pomoWorkMin = pomodoroState.workMin;
+        activeState.pomoBreakMin = pomodoroState.breakMin;
+    }
+
+    setPomodoroModeUI(true, refreshGroups);
+    startPomodoroCountdown();
+    startPomodoroCanvas();
+}
+
+function deactivatePomodoro(refreshGroups = true) {
+    pomodoroState.active = false;
+    pomodoroState.startEpoch = 0;
+
+    stopPomodoroCountdown();
+    stopPomodoroCanvas();
+    setPomodoroModeUI(false, refreshGroups);
+    if (!bonfireState.active) {
+        setDashboardSignalsMode('signals');
+    }
+}
+
+function setPomodoroModeUI(isActive, refreshGroups = true) {
+    const sendContainer = document.getElementById("partnerSendContainer");
+    const bonfireContainer = document.getElementById("partnerBonfireContainer");
+    const pomoContainer = document.getElementById("partnerPomodoroContainer");
+    const navSend = document.getElementById("navSend");
+    const pageTitle = document.getElementById("pageTitle");
+
+    if (isActive) {
+        if (sendContainer) sendContainer.style.display = "none";
+        if (bonfireContainer) bonfireContainer.style.display = "none";
+        if (pomoContainer) pomoContainer.style.display = "flex";
+
+        if (navSend) {
+            navSend.classList.remove("bonfire-active");
+            navSend.classList.add("pomodoro-active");
+            const icon = navSend.querySelector("use");
+            const label = navSend.querySelector("span");
+            if (icon) icon.setAttribute("href", "#i-timer");
+            if (label) label.innerText = "Pomodoro";
+        }
+        if (pageTitle && document.getElementById("view-partner")?.classList.contains("active")) {
+            pageTitle.innerText = "Co-Pomodoro";
+        }
+    } else {
+        if (pomoContainer) pomoContainer.style.display = "none";
+        if (!bonfireState.active) {
+            if (sendContainer) sendContainer.style.display = "";
+
+            if (navSend) {
+                navSend.classList.remove("pomodoro-active", "break-phase");
+                const icon = navSend.querySelector("use");
+                const label = navSend.querySelector("span");
+                if (icon) icon.setAttribute("href", "#i-send");
+                if (label) label.innerText = "Send";
+            }
+            if (pageTitle && document.getElementById("view-partner")?.classList.contains("active")) {
+                pageTitle.innerText = "Linked Lamp";
+            }
+        }
+    }
+
+    if (refreshGroups && document.getElementById("view-groups")?.classList.contains("active")) {
+        renderGroupsPage();
+    }
+}
+
+function startPomodoroCountdown() {
+    stopPomodoroCountdown();
+    updatePomodoroTimerUI();
+    pomodoroCountdownInterval = setInterval(updatePomodoroTimerUI, 1000);
+}
+
+function stopPomodoroCountdown() {
+    if (pomodoroCountdownInterval) {
+        clearInterval(pomodoroCountdownInterval);
+        pomodoroCountdownInterval = null;
+    }
+}
+
+function updatePomodoroTimerUI() {
+    if (!pomodoroState.active || pomodoroState.startEpoch === 0) return;
+
+    const m = computePomodoroMetrics(
+        pomodoroState.startEpoch,
+        pomodoroState.totalMin,
+        pomodoroState.workMin,
+        pomodoroState.breakMin
+    );
+
+    if (m.isFullyDone) {
+        const activeUid = localStorage.getItem("ll_uid");
+        const activeState = activeUid ? backgroundMqttClients[activeUid] : null;
+        if (activeState) {
+            activeState.pomoActive = false;
+            activeState.pomoStartEpoch = 0;
+        }
+        if (mqttClient && mqttClient.connected) {
+            mqttClient.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+            mqttClient.publish(getTopic(partnerDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+        }
+        deactivatePomodoro();
+        showToast("Co-Pomodoro session complete!");
+        return;
+    }
+
+    const headingEl = document.getElementById("pomodoroHeading");
+    const subheadingEl = document.getElementById("pomodoroSubheading");
+    const totalTextEl = document.getElementById("pomodoroTotalText");
+    const stageBadgeEl = document.getElementById("pomodoroStageBadge");
+    const navSend = document.getElementById("navSend");
+    const pName = partnerName || "your partner";
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+
+    if (m.isComplete) {
+        if (headingEl) headingEl.innerText = "Session Complete!";
+        if (subheadingEl) subheadingEl.innerText = `Great work focusing with ${pName}.`;
+        if (totalTextEl) totalTextEl.innerText = "0:00 left total";
+        if (stageBadgeEl) {
+            stageBadgeEl.innerText = "All rounds finished";
+            stageBadgeEl.style.color = isLight ? "#b45309" : "#fbbf24";
+        }
+    } else if (m.isWork) {
+        if (headingEl) headingEl.innerText = "Focus Time";
+        if (subheadingEl) subheadingEl.innerText = `Focusing together with ${pName}.`;
+        if (totalTextEl) totalTextEl.innerText = `${formatMinSec(m.totalRemainingMs)} left total`;
+        if (stageBadgeEl) {
+            stageBadgeEl.innerText = `Round ${m.currentRound} of ${m.totalWorkRounds}`;
+            stageBadgeEl.style.color = isLight ? "#0284c7" : "#38bdf8";
+        }
+        if (navSend) navSend.classList.remove("break-phase");
+    } else {
+        if (headingEl) headingEl.innerText = "Break Time";
+        if (subheadingEl) subheadingEl.innerText = `Taking a breather with ${pName}.`;
+        if (totalTextEl) totalTextEl.innerText = `${formatMinSec(m.totalRemainingMs)} left total`;
+        if (stageBadgeEl) {
+            stageBadgeEl.innerText = `Break · Round ${m.currentRound} of ${m.totalWorkRounds}`;
+            stageBadgeEl.style.color = isLight ? "#059669" : "#34d399";
+        }
+        if (navSend) navSend.classList.add("break-phase");
+    }
+
+    // Update segmented session progress bar
+    const timelineEl = document.getElementById("pomodoroTimeline");
+    if (timelineEl) {
+        const elapsedMin = m.elapsedMs / 60000;
+        const html = m.segments.map(seg => {
+            let fillPct = 0;
+            if (elapsedMin >= seg.startMin + seg.durationMin) fillPct = 100;
+            else if (elapsedMin > seg.startMin) fillPct = Math.min(100, ((elapsedMin - seg.startMin) / seg.durationMin) * 100);
+            return `<div class="pomo-seg ${seg.type}" style="flex:${seg.durationMin};"><div class="pomo-seg-fill" style="width:${fillPct.toFixed(1)}%;"></div></div>`;
+        }).join("");
+        timelineEl.innerHTML = html;
+    }
+
+    // Refresh groups view timer label if currently visible
+    if (document.getElementById("view-groups")?.classList.contains("active")) {
+        renderGroupsPage();
+    }
+}
+
+/**
+ * Procedural 60fps Canvas Ring & Ambient Particle Animation for Co-Pomodoro.
+ * Mirrors the exact Focus (sapphire-cyan), Break (mint-emerald), and Complete (gold) lamp states.
+ */
+let pomoMotes = [];
+
+function startPomodoroCanvas() {
+    stopPomodoroCanvas();
+    const canvas = document.getElementById("pomodoroCanvas");
+    if (!canvas) return;
+
+    // Seed gentle floating focus/break motes
+    pomoMotes = [];
+    for (let i = 0; i < 22; i++) {
+        pomoMotes.push({
+            angle: Math.random() * Math.PI * 2,
+            radiusOffset: (Math.random() - 0.5) * 34,
+            speed: (0.002 + Math.random() * 0.004) * (Math.random() < 0.5 ? 1 : -1),
+            size: 1.4 + Math.random() * 2.2,
+            phase: Math.random() * Math.PI * 2
+        });
+    }
+
+    // High-DPI crisp rendering
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = 360;
+    const cssH = 270;
+    if (canvas.width !== cssW * dpr || canvas.height !== cssH * dpr) {
+        canvas.width = cssW * dpr;
+        canvas.height = cssH * dpr;
+    }
+    const ctx = canvas.getContext("2d");
+
+    function renderLoop() {
+        renderPomodoroCanvasFrame(canvas, ctx, dpr, cssW, cssH);
+        pomodoroCanvasAnimId = requestAnimationFrame(renderLoop);
+    }
+    pomodoroCanvasAnimId = requestAnimationFrame(renderLoop);
+}
+
+function stopPomodoroCanvas() {
+    if (pomodoroCanvasAnimId) {
+        cancelAnimationFrame(pomodoroCanvasAnimId);
+        pomodoroCanvasAnimId = null;
+    }
+    pomoMotes = [];
+    const canvas = document.getElementById("pomodoroCanvas");
+    if (canvas) {
+        const ctx = canvas.getContext("2d");
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+}
+
+function renderPomodoroCanvasFrame(canvas, ctx, dpr, w, h) {
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    if (!pomodoroState.active || pomodoroState.startEpoch === 0) {
+        ctx.restore();
+        return;
+    }
+
+    const now = Date.now();
+    const tSec = (now % 86400000) / 1000;
+    const m = computePomodoroMetrics(
+        pomodoroState.startEpoch,
+        pomodoroState.totalMin,
+        pomodoroState.workMin,
+        pomodoroState.breakMin,
+        now
+    );
+
+    const isLight = document.documentElement.getAttribute("data-theme") === "light";
+    const cx = w / 2;
+    const cy = h / 2;
+    const radius = 96;
+
+    // Color palette matching the physical lamps
+    let primaryHex, secondaryHex, glowRgba, pillLabel;
+    if (m.isComplete) {
+        primaryHex = isLight ? "#d97706" : "#fbbf24";
+        secondaryHex = isLight ? "#059669" : "#34d399";
+        glowRgba = "251, 191, 36";
+        pillLabel = "COMPLETE";
+    } else if (m.isWork) {
+        const headsUpMs = m.phaseDurationMs >= 120000 ? 60000 : m.phaseDurationMs / 4;
+        const nearBreak = m.phaseRemainingMs <= headsUpMs && m.totalRemainingMs > m.phaseRemainingMs;
+        primaryHex = isLight ? "#0284c7" : "#38bdf8";
+        secondaryHex = nearBreak ? (isLight ? "#0d9488" : "#2dd4bf") : (isLight ? "#3b82f6" : "#60a5fa");
+        glowRgba = nearBreak ? "45, 212, 191" : "56, 189, 248";
+        pillLabel = "FOCUS";
+    } else {
+        primaryHex = isLight ? "#059669" : "#34d399";
+        secondaryHex = isLight ? "#10b981" : "#6ee7b7";
+        glowRgba = "52, 211, 153";
+        pillLabel = "BREAK";
+    }
+
+    // Breathing rhythm synchronized with the ESP32 lamps
+    const breath = m.isWork
+        ? 0.5 + 0.5 * Math.sin(tSec * (2 * Math.PI / 10.0))
+        : 0.5 - 0.5 * Math.cos(tSec * (2 * Math.PI / 6.0));
+
+    // Soft ambient radial glow behind the dial
+    const auraR = radius + 30 + breath * 14;
+    const auraGrad = ctx.createRadialGradient(cx, cy, radius * 0.35, cx, cy, auraR);
+    auraGrad.addColorStop(0, `rgba(${glowRgba}, ${(isLight ? 0.14 : 0.24) + breath * 0.08})`);
+    auraGrad.addColorStop(0.65, `rgba(${glowRgba}, ${(isLight ? 0.05 : 0.10)})`);
+    auraGrad.addColorStop(1, `rgba(${glowRgba}, 0)`);
+    ctx.fillStyle = auraGrad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expanding calm ripples during Break (or celebration shimmer on Complete)
+    if (!m.isWork || m.isComplete) {
+        const rippleCount = 2;
+        for (let i = 0; i < rippleCount; i++) {
+            const rp = ((tSec / 6.0) + i / rippleCount) % 1;
+            const rr = radius + rp * 32;
+            const rAlpha = (1 - rp) * (isLight ? 0.22 : 0.28);
+            ctx.strokeStyle = `rgba(${glowRgba}, ${rAlpha})`;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rr, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+    }
+
+    // Subtle floating orbital motes
+    pomoMotes.forEach(mote => {
+        mote.angle += mote.speed * (m.isWork ? 1.0 : 0.65);
+        const r = radius + mote.radiusOffset + Math.sin(tSec * 1.4 + mote.phase) * 5;
+        const mx = cx + Math.cos(mote.angle) * r;
+        const my = cy + Math.sin(mote.angle) * r;
+        const alpha = (0.22 + 0.45 * (0.5 + 0.5 * Math.sin(tSec * 2.0 + mote.phase))) * (isLight ? 0.75 : 1);
+        ctx.fillStyle = `rgba(${glowRgba}, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, mote.size, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    // Outer subtle tick ring (12 minimal hour/dial markers)
+    ctx.save();
+    ctx.strokeStyle = isLight ? "rgba(36, 37, 36, 0.10)" : "rgba(246, 243, 236, 0.10)";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2 - Math.PI / 2;
+        const inner = i % 6 === 0 ? radius - 14 : radius - 10;
+        const outer = radius - 6;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+        ctx.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+        ctx.stroke();
+    }
+    ctx.restore();
+
+    // Base track circle
+    ctx.strokeStyle = isLight ? "rgba(36, 37, 36, 0.09)" : "rgba(255, 255, 255, 0.09)";
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Active progress arc (fills smoothly over current work/break phase)
+    const startAngle = -Math.PI / 2;
+    const progressFrac = m.isComplete ? 1 : Math.max(0.008, m.phaseProgress);
+    const endAngle = startAngle + progressFrac * Math.PI * 2;
+
+    const arcGrad = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+    arcGrad.addColorStop(0, primaryHex);
+    arcGrad.addColorStop(1, secondaryHex);
+
+    ctx.save();
+    ctx.strokeStyle = arcGrad;
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.shadowColor = `rgba(${glowRgba}, ${isLight ? 0.35 : 0.65})`;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, startAngle, endAngle);
+    ctx.stroke();
+    ctx.restore();
+
+    // Luminous tip bead at the leading edge of the progress arc
+    if (!m.isComplete) {
+        const tipX = cx + Math.cos(endAngle) * radius;
+        const tipY = cy + Math.sin(endAngle) * radius;
+        ctx.save();
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = `rgba(${glowRgba}, 0.95)`;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    // Center Phase Pill + Large Countdown Text
+    const textColor = isLight ? "#242524" : "#f6f3ec";
+    const dimColor = isLight ? "#686862" : "#b5b3ad";
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    // Phase badge label
+    ctx.font = '700 11px "DM Sans", -apple-system, sans-serif';
+    ctx.fillStyle = primaryHex;
+    ctx.fillText(pillLabel, cx, cy - 30);
+
+    // Main countdown
+    const timerText = m.isComplete ? "Done!" : formatMinSec(m.phaseRemainingMs);
+    ctx.font = '700 38px "Outfit", "DM Sans", -apple-system, sans-serif';
+    ctx.fillStyle = textColor;
+    ctx.fillText(timerText, cx, cy + 4);
+
+    // Subtle sub-label inside ring
+    let subLabel = "";
+    if (m.isComplete) {
+        subLabel = "Well done";
+    } else if (m.isWork) {
+        const hasBreakAfter = m.totalRemainingMs > m.phaseRemainingMs && pomodoroState.breakMin > 0;
+        subLabel = hasBreakAfter ? `${pomodoroState.breakMin}m break next` : "Final stretch";
+    } else {
+        subLabel = m.totalRemainingMs > m.phaseRemainingMs ? `${pomodoroState.workMin}m focus next` : "Final break";
+    }
+    ctx.font = '500 12px "DM Sans", -apple-system, sans-serif';
+    ctx.fillStyle = dimColor;
+    ctx.fillText(subLabel, cx, cy + 36);
+
+    ctx.restore();
+}
+
+/**
+ * Action: User clicks "End session" in Co-Pomodoro view.
+ */
+function handleStopPomodoroFromUI() {
+    const stopUid = localStorage.getItem("ll_uid");
+    if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+        mqttClient.publish(getTopic(partnerDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+        mqttClient.publish(getTopic(myDeviceId, "color_trigger"), "POMO:STOP");
+        mqttClient.publish(getTopic(partnerDeviceId, "color_trigger"), "POMO:STOP");
+    }
+    const activeState = stopUid ? backgroundMqttClients[stopUid] : null;
+    if (activeState) {
+        activeState.pomoActive = false;
+        activeState.pomoStartEpoch = 0;
+    }
+    deactivatePomodoro();
+    showToast("Co-Pomodoro session ended.");
+}
+
+/**
+ * Remote or Retained Co-Pomodoro message handler on the primary active account.
+ */
+function handleIncomingPomodoroMessage(msg) {
+    if (msg.startsWith("ON:")) {
+        const parsed = parsePomodoroPayloadString(msg.substring(3));
+        if (!parsed) return;
+
+        const totalMs = parsed.totalMin * 60 * 1000;
+        const elapsedMs = Date.now() - parsed.startEpoch;
+
+        // Clean up stale retained sessions
+        if (elapsedMs >= totalMs + 5000) {
+            console.log("Incoming retained Co-Pomodoro has expired — cleaning up.");
+            if (mqttClient && mqttClient.connected) {
+                mqttClient.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+            }
+            if (pomodoroState.active) deactivatePomodoro();
+            return;
+        }
+
+        if (!pomodoroState.active ||
+            pomodoroState.startEpoch !== parsed.startEpoch ||
+            pomodoroState.totalMin !== parsed.totalMin ||
+            pomodoroState.workMin !== parsed.workMin ||
+            pomodoroState.breakMin !== parsed.breakMin) {
+            activatePomodoro(parsed.startEpoch, parsed.totalMin, parsed.workMin, parsed.breakMin, true);
+        }
+    } else if (msg === "OFF" || msg.startsWith("OFF:")) {
+        if (pomodoroState.active) {
+            deactivatePomodoro();
+            if (msg === "OFF:NIGHT") {
+                showToast("Co-Pomodoro ended for Night Mode.");
+            }
+        }
+    }
+}
+
+/**
+ * Groups Page Co-Pomodoro Actions & Synchronization
+ */
+function handleGroupPomodoroTap(uid) {
+    const accounts = loadAccounts() || [];
+    const idx = accounts.findIndex(a => a.uid === uid);
+    if (idx >= 0) {
+        if (uid !== localStorage.getItem("ll_uid")) {
+            switchToAccount(idx);
+        }
+        switchTab("partner");
+    }
+}
+
+function handleGroupPomodoroOpen(uid, event) {
+    if (event) event.stopPropagation();
+    handleGroupPomodoroTap(uid);
+}
+
+function handleGroupStopPomodoro(uid, event) {
+    if (event) event.stopPropagation();
+
+    const activeUid = localStorage.getItem("ll_uid");
+    if (uid === activeUid) {
+        handleStopPomodoroFromUI();
+        renderGroupsPage();
+        return;
+    }
+
+    const state = backgroundMqttClients[uid];
+    if (state && state.client && state.client.connected) {
+        const decoded = decodeUID(uid);
+        if (decoded) {
+            const myDevId = decoded.id.toUpperCase() === "B" ? "B" : "A";
+            const partnerDevId = myDevId === "A" ? "B" : "A";
+            const delim = decoded.d || "/";
+            state.client.publish(buildAccountTopic(delim, decoded.u, myDevId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+            state.client.publish(buildAccountTopic(delim, decoded.u, partnerDevId, "pomodoro"), "OFF", { retain: true, qos: 1 });
+            state.client.publish(buildAccountTopic(delim, decoded.u, myDevId, "color_trigger"), "POMO:STOP");
+            state.client.publish(buildAccountTopic(delim, decoded.u, partnerDevId, "color_trigger"), "POMO:STOP");
+        }
+        state.pomoActive = false;
+        state.pomoStartEpoch = 0;
+        showToast("Co-Pomodoro session ended.");
+    }
+    renderGroupsPage();
+}
+
+function handleGroupIncomingPomodoroMessage(uid, msg) {
+    const state = backgroundMqttClients[uid];
+    if (!state) return;
+
+    if (msg.startsWith("ON:")) {
+        const parsed = parsePomodoroPayloadString(msg.substring(3));
+        if (parsed) {
+            const elapsed = Date.now() - parsed.startEpoch;
+            if (elapsed < (parsed.totalMin * 60 * 1000) + 5000) {
+                state.pomoActive = true;
+                state.pomoStartEpoch = parsed.startEpoch;
+                state.pomoTotalMin = parsed.totalMin;
+                state.pomoWorkMin = parsed.workMin;
+                state.pomoBreakMin = parsed.breakMin;
+                state.bonfireActive = false;
+                state.lastBonfireLogEpoch = 0;
+            } else {
+                state.pomoActive = false;
+                state.pomoStartEpoch = 0;
+            }
+        }
+    } else if (msg === "OFF" || msg.startsWith("OFF:")) {
+        state.pomoActive = false;
+        state.pomoStartEpoch = 0;
+    }
+
+    if (document.getElementById("view-groups")?.classList.contains("active")) {
+        renderGroupsPage();
+    }
 }
 
 

@@ -24,7 +24,7 @@
     <link rel="apple-touch-icon" href="../images/pwa-icon-dark.png">
     <link rel="icon" type="image/png" href="../images/logo.png">
 
-    <link rel="stylesheet" href="style.css?v=13">
+    <link rel="stylesheet" href="style.css?v=14">
     <script src="theme.js?v=6"></script>
 
     <!-- Google Fonts -->
@@ -91,6 +91,10 @@
             <path id="i-wb_sunny" d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>
             <path id="i-nights_stay" d="M21 14a9.5 9.5 0 1 1-11-11 9 9 0 0 0 11 11Z"/>
             <path id="i-delete_outline" d="M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7"/>
+            <path id="i-timer" d="M9 2h6m-3 11 3-3m5 3a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z"/>
+            <path id="i-stop_circle" d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20ZM9 9h6v6H9Z"/>
+            <path id="i-play_arrow" d="M7 5l12 7-12 7V5Z"/>
+            <path id="i-coffee" d="M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8Zm12 1h2a2.5 2.5 0 1 1 0 5h-2M3 21h14"/>
 
             <linearGradient id="base-front" x2="0.15" y2="1">
                 <stop stop-color="#514d4a"/><stop offset=".16" stop-color="#393839"/>
@@ -215,6 +219,31 @@
                             <span>Put out fire</span>
                         </button>
                     </div>
+                </div>
+
+                <!-- Co-Pomodoro Mode View (shown during active Pomodoro session) -->
+                <div id="partnerPomodoroContainer" style="display: none;" class="pomodoro-view-container">
+                    <div class="pomodoro-scene">
+                        <canvas id="pomodoroCanvas" width="360" height="270" class="pomodoro-canvas"></canvas>
+                    </div>
+                    <div class="pomodoro-info-area">
+                        <h3 id="pomodoroHeading" class="pomodoro-heading">Focus Time</h3>
+                        <p id="pomodoroSubheading" class="desc">Focusing together with your partner.</p>
+                        <p id="pomodoroStatusLine" class="pomodoro-status-line">
+                            <span id="pomodoroTotalText">60:00 left total</span>
+                            <span class="status-sep">&bull;</span>
+                            <span id="pomodoroStageBadge">Round 1 of 2</span>
+                        </p>
+                        <div id="pomodoroTimeline" class="pomodoro-timeline" aria-label="Session progress"></div>
+                    </div>
+                    <div class="pomodoro-actions-row">
+                        <button id="btnStopPomodoroBtn" class="action-btn secondary-btn pomodoro-action-btn"
+                            onclick="handleStopPomodoroFromUI()">
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-stop_circle"/></svg>
+                            <span>End session</span>
+                        </button>
+                    </div>
+                    <p class="desc pomodoro-hint">Double-tap either lamp or tap End session to stop.</p>
                 </div>
             </div>
 
@@ -1028,8 +1057,78 @@
         </div>
     </div>
 
+    <!-- ============ Co-Pomodoro Setup Modal ============ -->
+    <div id="pomodoroSetupModal" class="modal">
+        <div class="modal-content timepicker-modal pomodoro-setup-modal">
+            <div class="pomo-modal-header">
+                <h2>Co-Pomodoro</h2>
+                <button class="icon-btn" type="button" aria-label="Close" onclick="closePomodoroSetupModal()">
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+                </button>
+            </div>
+            <p class="desc pomo-modal-desc">Focus and take breaks together in sync. Taps are paused until the session ends.</p>
+
+            <div class="pomo-preset-chips" role="group" aria-label="Quick presets">
+                <button type="button" class="pomo-chip" data-total="60" data-work="25" data-break="5" onclick="applyPomodoroPreset(60, 25, 5)">Classic · 25/5</button>
+                <button type="button" class="pomo-chip" data-total="120" data-work="50" data-break="10" onclick="applyPomodoroPreset(120, 50, 10)">Deep · 50/10</button>
+                <button type="button" class="pomo-chip" data-total="30" data-work="15" data-break="5" onclick="applyPomodoroPreset(30, 15, 5)">Sprint · 15/5</button>
+            </div>
+
+            <div class="pomo-controls">
+                <div class="pomo-control-group">
+                    <div class="pomo-control-header">
+                        <label for="pomoTotalSlider">Total duration</label>
+                        <div class="pomo-stepper">
+                            <button type="button" class="pomo-step-btn" onclick="stepPomodoroValue('total', -5)" aria-label="Decrease total duration">&minus;</button>
+                            <span id="pomoTotalVal" class="pomo-val">60 min</span>
+                            <button type="button" class="pomo-step-btn" onclick="stepPomodoroValue('total', 5)" aria-label="Increase total duration">+</button>
+                        </div>
+                    </div>
+                    <input type="range" id="pomoTotalSlider" class="custom-slider" min="10" max="240" step="5" value="60" oninput="onPomodoroSliderInput()">
+                </div>
+
+                <div class="pomo-control-group">
+                    <div class="pomo-control-header">
+                        <label for="pomoWorkSlider">Work duration</label>
+                        <div class="pomo-stepper">
+                            <button type="button" class="pomo-step-btn" onclick="stepPomodoroValue('work', -5)" aria-label="Decrease work duration">&minus;</button>
+                            <span id="pomoWorkVal" class="pomo-val">25 min</span>
+                            <button type="button" class="pomo-step-btn" onclick="stepPomodoroValue('work', 5)" aria-label="Increase work duration">+</button>
+                        </div>
+                    </div>
+                    <input type="range" id="pomoWorkSlider" class="custom-slider" min="5" max="90" step="5" value="25" oninput="onPomodoroSliderInput()">
+                </div>
+
+                <div class="pomo-control-group">
+                    <div class="pomo-control-header">
+                        <label for="pomoBreakSlider">Break duration</label>
+                        <div class="pomo-stepper">
+                            <button type="button" class="pomo-step-btn" onclick="stepPomodoroValue('break', -1)" aria-label="Decrease break duration">&minus;</button>
+                            <span id="pomoBreakVal" class="pomo-val">5 min</span>
+                            <button type="button" class="pomo-step-btn" onclick="stepPomodoroValue('break', 1)" aria-label="Increase break duration">+</button>
+                        </div>
+                    </div>
+                    <input type="range" id="pomoBreakSlider" class="custom-slider" min="1" max="30" step="1" value="5" oninput="onPomodoroSliderInput()">
+                </div>
+            </div>
+
+            <div class="pomo-summary-box">
+                <div id="pomoPreviewTimeline" class="pomodoro-timeline pomo-preview-timeline"></div>
+                <p id="pomoSummaryText" class="desc">2 focus rounds · 2 breaks</p>
+            </div>
+
+            <div class="preset-modal-actions pomo-modal-actions">
+                <button type="button" class="action-btn secondary-btn" onclick="closePomodoroSetupModal()">Cancel</button>
+                <button type="button" id="btnStartPomodoro" class="action-btn primary-btn" onclick="confirmStartPomodoro()">
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-play_arrow"/></svg>
+                    <span>Start</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script src="preset-sharing.js"></script>
-    <script src="script.js?v=11"></script>
+    <script src="script.js?v=12"></script>
 </body>
 
 </html>
