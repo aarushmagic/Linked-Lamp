@@ -41,6 +41,7 @@
             <a href="#first-setup">First-time setup</a>
             <a href="#gestures">Touch gestures</a>
             <a href="#dashboard">The web app</a>
+            <a href="#connections">Connections</a>
             <a href="#updates">Firmware updates</a>
             <a href="#indicators">LED indicators</a>
             <a href="#recovery">Connectivity & recovery</a>
@@ -48,11 +49,11 @@
         </nav>
         <article class="prose">
             <h1>Using your lamp</h1>
-            <p class="lead">Connect both lamps to Wi-Fi, send your first color, and set up the dashboard.</p>
+            <p class="lead">Connect your lamp to Wi-Fi, send colors, and use shared Connections from the web app.</p>
             <!-- First-Time Setup -->
             <div class="usage-section">
                 <h2 id="first-setup">First-time setup</h2>
-                <p>After flashing the firmware, follow these steps to get each lamp online:</p>
+                <p>Follow these steps to get your lamp online:</p>
                 <ol class="step-list">
                     <li>
                         <strong>Plug in the lamp</strong> using a USB-C cable connected to any USB power adapter (5V). The
@@ -65,23 +66,22 @@
                     <li>
                         <strong>Choose your network.</strong> A configuration page will open automatically. Select your home
                             Wi-Fi network, enter the password, and tap Save. The lamp will restart and connect to your network.
-                        A light will blink twice to indicate it is connected to Wi-Fi.<br>
+                        A green light will blink twice to indicate it is connected to Wi-Fi.<br>
                             If the configuration page doesn't open automatically, open your browser and go to
                         <code>http://192.168.4.1</code>
                         <div class="tip-box">
-                            <strong>Tip:</strong> The ESP32 only supports <strong>2.4 GHz</strong> Wi-Fi. Make sure you're
+                            <strong>Tip:</strong> The lamp only supports <strong>2.4 GHz</strong> Wi-Fi. Make sure you're
                                 selecting the 2.4 GHz band if your router has separate network names.
                         </div>
                     </li>
                     <li>
-                        <strong>Connect to the Web App.</strong> Open the <a href="my/">Dashboard</a> and paste in your <strong>Unique ID (UID)</strong>
-                            when prompted. You
-                            were given these UIDs at the end of the software setup. If you received this lamp from someone, ask
-                            them for your UID.
+                        <strong>Connect to the Web App.</strong> Open the <a href="my/">Dashboard</a> and either
+                            <strong>scan the QR code</strong> from your setup card or paste in your <strong>Unique ID (UID)</strong>
+                            or link. If someone gifted you the lamp, ask them for your QR code or UID.
                     </li>
                     <li>
-                        <strong>Tap the lamp!</strong> Once both lamps are connected and both web apps are open, try a tap —
-                            the other lamp should light up.
+                        <strong>Tap the lamp!</strong> Once both lamps are connected to Wi-Fi, try a single tap —
+                            the other lamp should light up in your color.
                     </li>
                 </ol>
             </div>
@@ -89,7 +89,7 @@
             <!-- Touch Gestures -->
             <div class="usage-section">
                 <h2 id="gestures">Touch gestures</h2>
-                <p>All gestures use the TTP223 touch sensor on the base of the lamp:</p>
+                <p>All gestures use the touch sensor on the base of the lamp:</p>
                 <table class="gesture-table">
                     <thead>
                         <tr>
@@ -101,11 +101,12 @@
                         <tr>
                             <td>Single Tap</td>
                             <td>Sends your default color to the other lamp. Your lamp briefly flashes the sent color for 1
-                            second as confirmation, then reverts to its previous state.</td>
+                            second as confirmation, then reverts to its previous state. <em>(Paused while a Bonfire or
+                            Co-Pomodoro session is active.)</em></td>
                         </tr>
                         <tr>
                             <td>Double Tap</td>
-                            <td>Turns off your lamp or ends a shared Bonfire or Co-Pomodoro session for both lamps.</td>
+                            <td>Turns off your lamp, or ends an active Virtual Bonfire or Co-Pomodoro session for both lamps.</td>
                         </tr>
                         <tr>
                             <td>Hold (1.5s+)</td>
@@ -125,49 +126,97 @@
             <div class="usage-section">
                 <h2 id="dashboard">The web app</h2>
                 <p>
-                    The Web App dashboard is your remote control.
-                    Open it in any browser or download the Progressive Web App (PWA) to your device. Once you enter your
-                    Unique ID (UID), your lamp is
-                    linked!
+                    The Web App dashboard is your remote control. Open it in any browser or add it to your phone's home
+                    screen as an app (PWA). Once you sign in with your QR code or Unique ID (UID), your lamp is linked.
                 </p>
                 <p>
                     From the web app you can:
                 </p>
                 <ul>
-                    <li><strong>Send a color</strong> — pick any color and tap send</li>
-                    <li><strong>Use presets</strong> — quick-send "I Love You", "I Miss You", or custom saved messages</li>
-                    <li><strong>Share a preset</strong> — turn on sharing when creating or editing a Quick Signal and save.
-                        You can each arrange it independently. Edits and deletions affect both lists.
-                        Turn sharing off and save to keep the signal only on your list. Both apps receive the preset
+                    <li><strong>Tap to send</strong> — tap the lamp on the Send screen to send your default color, and check
+                        when the last signal arrived</li>
+                    <li><strong>Quick signals &amp; color cycles</strong> — quick-send "I Love You", "I Miss You", or create
+                        your own single-color and multi-color animated sequences (up to 50 colors); drag to reorder your list</li>
+                    <li><strong>Share a signal</strong> — turn on <strong>Share with partner</strong> when creating or editing
+                        a Quick Signal and save. You can each arrange your list independently, while edits and deletions sync
+                        to both sides. Turn sharing off and save to keep the signal only on your list. Both apps receive preset
                         data through MQTT, so avoid sensitive information in signal names.</li>
-                    <li><strong>Virtual Bonfire Mode</strong> — share a synchronized, organic campfire glow with your partner, complete with flame flickering and logs you can add together</li>
-                    <li><strong>Co-Pomodoro</strong> — start a shared timer in Connections. Both lamps glow sapphire during focus time, breathe in warm peach during breaks, and shimmer gold when you finish. Reopening the app resumes the shared timer.</li>
-                    <li><strong>Change your default color</strong> — the color sent when you physically tap the lamp</li>
-                    <li><strong>Ambient Mode</strong> — optional low-power glow (10% brightness) in a chosen color or animated effect</li>
-                    <li><strong>Set the lamp-on duration</strong> — how long your lamp stays lit (1–30 minutes)</li>
-                    <li><strong>Adjust brightness</strong> — set maximum brightness level for your lamp</li>
-                    <li><strong>Schedule nighttime mode</strong> — reduce brightness or turn the lamp off during quiet hours
-                    </li>
-                    <li><strong>Check for firmware updates</strong> — download and apply updates wirelessly</li>
+                    <li><strong>Change your default color</strong> — set the color sent when you physically tap the lamp</li>
+                    <li><strong>Ambient mode</strong> — turn on a soft idle glow (10% of daytime brightness) in a solid color
+                        or one of five animated effects: <strong>Fireplace</strong>, <strong>Breathe</strong>,
+                        <strong>Lava lamp</strong>, <strong>Rain</strong>, or <strong>Aurora</strong> (automatically pauses
+                        during Nighttime mode)</li>
+                    <li><strong>Daytime duration &amp; brightness</strong> — set how long your lamp stays lit (1–30 minutes)
+                        and its maximum brightness</li>
+                    <li><strong>Schedule nighttime mode</strong> — pick quiet hours in your local time zone to dim the lamp, or
+                        set brightness to 0% to keep it off while you sleep</li>
+                    <li><strong>Multiple lamps &amp; themes</strong> — view online status from the top status indicator, switch
+                        between multiple lamp pairs in <strong>My Groups</strong> (and star a default group), and switch
+                        between <strong>Light</strong>, <strong>Dark</strong>, and <strong>System</strong> themes from the
+                        top-right icon</li>
+                    <li><strong>Check for firmware updates</strong> — download and apply updates wirelessly from Settings</li>
                 </ul>
                 <p>
-                    Your credentials are saved locally after the first visit, so you can bookmark the URL and open it
-                    directly next time without re-entering your UID.
+                    Your credentials are saved locally after the first visit, so you can bookmark the page or open the home
+                    screen app directly next time without re-entering your UID.
                 </p>
+            </div>
 
+            <!-- Connections -->
+            <div class="usage-section">
+                <h2 id="connections">Connections</h2>
+                <p>
+                    Connections are shared live modes that light up both lamps together. To start one, open the
+                    <strong>Send</strong> tab in the web app and tap <strong>Connections</strong> next to
+                    <strong>Quick signals</strong>.
+                </p>
+                <table class="gesture-table">
+                    <thead>
+                        <tr>
+                            <th>Mode</th>
+                            <th>How it works</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Virtual Bonfire</td>
+                            <td>Lights both lamps with a synchronized, warm flickering campfire glow that slowly dies down over
+                                an hour. Either person can tap <strong>Add log</strong> in the app to flare the flames back up
+                                and reset the 60-minute timer. Tap <strong>Put out fire</strong> or double-tap either lamp to
+                                extinguish it.</td>
+                        </tr>
+                        <tr>
+                            <td>Co-Pomodoro</td>
+                            <td>Starts a shared focus timer so you can work or study together in sync. Pick a preset
+                                (<strong>Classic 25/5</strong>, <strong>Deep 50/10</strong>, or <strong>Sprint 15/5</strong>)
+                                or adjust the total, work, and break durations with the sliders. Both lamps glow steady
+                                <strong>sapphire</strong> during focus time, gently pulse <strong>warm peach</strong> during
+                                breaks, and shimmer <strong>gold</strong> when you finish. Tap <strong>End session</strong> or
+                                double-tap either lamp to stop early.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="tip-box">
+                    <strong>Good to know:</strong> Both lamps need to be <strong>online</strong> and <strong>not in Nighttime
+                    mode</strong> to start a Connection (if either lamp enters quiet hours, an active session ends
+                    automatically). Single taps are paused while a session runs, and closing and reopening the web app
+                    automatically resumes right where you are.
+                </div>
             </div>
 
             <!-- OTA Updates -->
             <div class="usage-section">
                 <h2 id="updates">Firmware updates</h2>
                 <p>
-                    You can check for updates manually by opening the web app, going to <strong>Settings</strong>, and tapping
-                    <strong>"Check for Update"</strong>. The lamp does not perform any automatic updates or periodic update checks on its own.
+                    You can check for updates manually by opening the web app, going to <strong>Settings</strong> (which also
+                    displays your current firmware version), and tapping <strong>"Check for update"</strong>. The lamp does not
+                    perform any automatic updates or periodic update checks on its own.
                 </p>
                 <p>
-                    Updates are downloaded over Wi-Fi and applied automatically. The lamp reboots after installing. If a new
-                    firmware version crashes or can't connect to the MQTT broker, the lamp automatically rolls back to the
-                    previous working version.
+                    Updates are downloaded over Wi-Fi and applied automatically, and the lamp reboots once finished. If a new
+                    version crashes or can't reconnect, the lamp automatically rolls back to the previous working version.
+                    When an update is available, have both people update their lamps so shared features like Connections stay
+                    in sync.
                 </p>
             </div>
 
@@ -230,7 +279,7 @@
                 </div>
                 <div class="warning-box">
                     <strong>WiFi not working?</strong> If your lamp can't connect, you changed your password, or moved to a
-                    new location, there are several easy ways to fix it without re-flashing. <a
+                    new location, there are several easy ways to reconnect it. <a
                         href="faq.html#faq-wifi-not-connecting">See WiFi troubleshooting steps
                     →</a>
                 </div>
@@ -257,12 +306,24 @@
                         </tr>
                         <tr>
                             <td>Other lamp doesn't light up</td>
-                            <td>Make sure both lamps are on and connected to Wi-Fi. Open both web apps to verify
-                            connectivity.</td>
+                            <td>Make sure both lamps are online (check the status indicator at the top of the web app), not in
+                                Nighttime mode at 0% brightness, and not running an active Bonfire or Co-Pomodoro session
+                                (single taps are paused during Connections; double-tap to end a session).</td>
+                        </tr>
+                        <tr>
+                            <td>Can't start Virtual Bonfire or Co-Pomodoro</td>
+                            <td>Both lamps must be online and neither lamp can currently be in Nighttime mode. Also make sure
+                                both lamps are updated to the latest firmware in Settings.</td>
+                        </tr>
+                        <tr>
+                            <td>Touch sensor isn't responding</td>
+                            <td>If a Bonfire or Co-Pomodoro session is active, single taps are paused (double-tap to stop). If
+                                the touch sensor was disabled in software, connect via USB and send <code>ENABLE_TOUCH</code>
+                                in the <a href="serial.html">Serial Monitor</a>.</td>
                         </tr>
                         <tr>
                             <td>Web app isn't loading</td>
-                            <td>Check that you've entered the correct Unique ID (UID). Try opening in Chrome or Safari for
+                            <td>Try scanning your QR code or re-entering your Unique ID (UID). Open in Chrome or Safari for
                             best compatibility.</td>
                         </tr>
                         <tr>
