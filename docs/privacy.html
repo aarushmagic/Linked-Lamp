@@ -38,14 +38,14 @@
         <nav class="contents" aria-label="On this page">
             <strong>On this page</strong>
             <a href="#section-1">Data collection</a>
-            <a href="#section-2">Local storage & IDs</a>
+            <a href="#section-2">Local storage & permissions</a>
             <a href="#section-3">Third parties</a>
             <a href="#section-4">Security risks</a>
             <a href="#section-5">Open source</a>
         </nav>
         <article class="prose">
             <h1>Privacy Policy</h1>
-            <p><strong>Last Updated:</strong> May 2026</p>
+            <p><strong>Last Updated:</strong> December 2026</p>
 
             <h2 id="section-1">1. No Centralized Data Collection</h2>
             <p>The Linked Lamp is a decentralized, open-source Do-It-Yourself (DIY) hardware and software project. The
@@ -53,26 +53,56 @@
                 any backend servers that collect, store, process, or transmit your personal data</strong>. We do not
             collect telemetry, IP addresses, usage statistics, or device identifiers.</p>
 
-            <h2 id="section-2">2. Local Execution, Plaintext Storage, and Unique IDs</h2>
-            <p>All setup and configuration tools provided on this website execute 100% locally within your web browser. When
-            you use the Setup Guide or the Web Serial API (WiFi Configuration & Serial Tool) to configure your lamp:</p>
+            <h2 id="section-2">2. Local Execution, Browser Storage, Permissions, and Unique IDs</h2>
+            <p>All setup, flashing, design, and configuration tools provided on this website execute 100% locally within
+                your web browser. When you use the Setup Guide, Web Serial tools, Lamp Designs gallery, Lithophane
+                Designer, or Web App dashboard:</p>
             <ul>
-                <li>The lithophane designer processes your photos in your browser. It does not upload or save them
-                    to browser storage. Your downloaded STL contains the shapes of the images you used, so anyone
-                    you share the print file with can see them.</li>
-                <li>Your Wi-Fi SSID, Wi-Fi password, MQTT broker credentials, and personal identifiers are written directly
-                from your browser to your physical ESP32 device via USB.</li>
-                <li>No configuration data is transmitted over the internet to our servers.</li>
-                <li>The Web App dashboard uses your browser's LocalStorage and IndexedDB to cache user interface settings,
-                    presets, and your raw MQTT connection credentials (broker URL, username, and password). This data
-                remains on your local device and is never uploaded to the project maintainers.</li>
-                <li><strong>The "Unique ID" (UID) Sharing Risk:</strong> The Web App encodes your MQTT broker host,
-                    username, password, and device ID into a single string called the "Unique ID" (UID). This is designed as
-                    a convenience feature to easily link your partner's device. <strong>You must acknowledge that this UID
-                    is formatted using standard Base64url encoding, which is NOT a secure form of encryption.</strong>
-                        Anyone with access to your UID can instantly decode it to reveal your raw, plaintext MQTT broker
-                        credentials. Treat your Unique ID as highly sensitive, secret information. Never share it over public,
-                unencrypted, or untrusted communication channels.</li>
+                <li><strong>USB Configuration &amp; Web Serial API:</strong> Your Wi-Fi SSID, Wi-Fi password, MQTT broker
+                    credentials, and owner identifiers are written directly from your browser to your physical ESP32 device
+                    via USB (Web Serial API). No configuration data is transmitted over the internet to our servers.</li>
+                <li><strong>Printable PDF Manuals:</strong> The Setup Wizard generates personalized printable setup manuals
+                    locally in your browser (using <code>pdf-lib</code> and <code>qrcode-generator</code>). Because the
+                    generated PDF embeds your owner name, Unique ID, and dashboard QR code, treat saved or printed copies as
+                    sensitive credentials.</li>
+                <li><strong>Browser Local Storage:</strong> The Web App dashboard uses your browser's
+                    <code>localStorage</code> to save your raw MQTT connection credentials (broker host, WebSocket
+                    settings, username, password, topic delimiter, device ID, and Unique ID), multiple saved lamp
+                    accounts/groups ("My Groups") and default landing group, cached lamp and partner settings, cached Quick
+                    Signal presets, Co-Pomodoro duration preferences, UI theme preference (Light, Dark, or System), and beta
+                    program toggle state. This data remains on your local device and is never uploaded to the project
+                    maintainers.</li>
+                <li><strong>The "Unique ID" (UID) &amp; QR Code Sharing Risk:</strong> The Setup Wizard and Web App encode
+                    your MQTT broker host, WebSocket settings, username, password, delimiter, and device ID into a single
+                    string called the "Unique ID" (UID), which can also be embedded in links and QR codes to easily pair
+                    devices. <strong>You must acknowledge that this UID uses standard Base64url encoding, which is NOT a
+                    secure form of encryption.</strong> Anyone with access to your UID string, link, QR code, or generated
+                    manual can instantly decode it to reveal your raw, plaintext MQTT broker credentials. Treat your Unique
+                    ID as highly sensitive, secret information, and never share it over public, unencrypted, or untrusted
+                    channels.</li>
+                <li><strong>Camera Access (QR Code Scanner &amp; Tabletop AR):</strong>
+                    <ul>
+                        <li><em>QR Code Scanner:</em> When you choose to scan a QR code in the Web App,
+                            <code>html5-qrcode</code> requests camera access to read a Unique ID locally in your browser.
+                            Video frames are decoded on-device and are never recorded, saved, or transmitted.</li>
+                        <li><em>Tabletop AR Previews:</em> On supported Android browsers (such as Chrome), tapping the AR
+                            icon on the Lamp Designs page uses the WebXR Device API (<code>immersive-ar</code>), which
+                            requests camera and spatial surface-tracking access so your browser can render a 1:1 scale 3D
+                            lamp on a tabletop. Camera feeds are processed locally by your browser's WebXR compositor and
+                            are never captured, stored, or transmitted. On iPhone and iPad, the browser builds a local
+                            <code>.usdz</code> 3D file in memory and hands it off to Apple's native AR Quick Look viewer. On
+                            desktop computers, a locally generated QR code (using a self-hosted script) passes only the
+                            selected design, hardware variant, base color, light setting, and base-only toggle in URL
+                            parameters—no personal data.</li>
+                    </ul>
+                </li>
+                <li><strong>Lithophane Designer:</strong> The lithophane designer runs completely locally in your browser
+                    tab under a strict Content Security Policy (<code>connect-src 'none'</code>) that blocks outbound
+                    network requests. Photos stay in tab memory only (reloading clears your work) and are never uploaded or
+                    saved to browser storage. The downloaded ZIP includes only the standard base STEP file, print notes, and
+                    the custom diffuser STL—never original image files, filenames, or EXIF metadata—though the 3D relief
+                    reproduces the visible shapes of the photos you used, so anyone you share the STL or ZIP with can see
+                    them.</li>
             </ul>
 
             <h2 id="section-3">3. Third-Party Service Providers</h2>
@@ -81,27 +111,49 @@
                     acknowledge that your data is subject to the privacy practices of these third parties, for which we have no
             control or liability:</p>
             <ul>
-                <li><strong>MQTT Brokers (e.g., EMQX, HiveMQ, AWS IoT):</strong> Your lamp communicates over the
-                    internet by routing messages through your chosen MQTT broker. Payloads (color hex codes, tap durations),
-                    connection metadata, and your home network's IP address are visible to and processed by your broker.
-                </li>
-                <li><strong>Public Content Delivery Networks (CDNs - unpkg.com & jsDelivr):</strong> This static website and
-                    the Web App dashboard dynamically load open-source scripts and UI components (including
-                    <code>mqtt.js</code>, <code>iro.js</code>, and <code>esptool-js</code>) from public CDN networks at
-                        runtime. When your browser requests these libraries, your IP address, user-agent string, and referrer
-                    headers are transmitted to and processed by <code>unpkg.com</code> and <code>jsdelivr.net</code> in
-                accordance with their respective Privacy Policies.</li>
-                <li><strong>Web Hosting & Domain Routing (GitHub Pages & Cloudflare):</strong> This static website and the
-                    Web App are hosted via GitHub Pages, with domain routing provided by Cloudflare. Both GitHub and
-                    Cloudflare may collect standard server access logs, including your IP address and user-agent string, in
-                accordance with their respective Privacy Policies.</li>
-                <li><strong>Over-The-Air (OTA) Updates (GitHub):</strong> The firmware does not periodically or automatically check
-                    for updates. Instead, updates are strictly triggered on-demand when an update command is sent via the Web App. When
-                applying an update, the lamp downloads the binary from GitHub's servers, which exposes your IP address to GitHub.</li>
-                <li><strong>Public DNS (Google & Cloudflare):</strong> To ensure reliable connectivity, the Linked Lamp
+                <li><strong>MQTT Brokers (e.g., EMQX Serverless, HiveMQ Cloud, self-hosted Eclipse Mosquitto):</strong> Your
+                    lamp and Web App communicate over the internet by routing messages through your chosen MQTT broker.
+                    Payloads—including color signals and cycle sequences, retained lamp settings (owner display name,
+                    default color, brightness, durations, ambient mode, nighttime schedule, and timezone), hardware/firmware
+                    version and online status, retained personal and shared Quick Signal presets, shared Virtual Bonfire and
+                    Co-Pomodoro session timestamps, and OTA trigger/status messages—along with connection metadata and your
+                    home network's IP address, are visible to and processed by your broker. Because both apps subscribe to
+                    both pairs' retained preset topics to sync shared signals, anyone with read access to your broker can
+                    inspect those payloads (including personal preset names); avoid entering sensitive personal information
+                    in signal names.</li>
+                <li><strong>Public Content Delivery Networks (CDNs — unpkg.com, jsDelivr, &amp; cdnjs):</strong> The Setup
+                    Wizard and Web App dashboard dynamically load open-source JavaScript libraries from public CDNs at
+                    runtime, including <code>mqtt.js</code>, <code>esptool-js</code>, <code>html5-qrcode</code>, and
+                    <code>pdf-lib</code> from <code>unpkg.com</code>; <code>@jaames/iro</code> (<code>iro.js</code>) from
+                    <code>cdn.jsdelivr.net</code>; and <code>qrcode-generator</code> from
+                    <code>cdnjs.cloudflare.com</code> (Cloudflare). (The Lamp Designs gallery, AR previews, and Lithophane
+                    Designer do not load third-party CDN scripts.) When your browser requests these libraries, your IP
+                    address, user-agent string, and referrer headers are transmitted to and processed by those CDN providers
+                    in accordance with their respective Privacy Policies.</li>
+                <li><strong>Google Fonts (Web App Dashboard):</strong> While the main public documentation pages self-host
+                    their fonts, the Web App dashboard (<code>/my/</code>) loads the DM Sans and Outfit typefaces from
+                    Google Fonts (<code>fonts.googleapis.com</code> and <code>fonts.gstatic.com</code>). When you open the
+                    dashboard, your browser transmits your IP address and standard request headers to Google in accordance
+                    with Google's Privacy Policy.</li>
+                <li><strong>Web Hosting, File Downloads &amp; Domain Routing (GitHub, GitHub Pages &amp; Cloudflare):</strong>
+                    This static website and Web App are hosted via GitHub Pages with domain routing provided by Cloudflare,
+                    and certain 3D STEP files, PCB Gerber ZIPs, and schematics are downloaded from
+                    <code>raw.githubusercontent.com</code>. Both GitHub and Cloudflare may collect standard server access
+                    logs, including your IP address and user-agent string, in accordance with their respective Privacy
+                    Policies.</li>
+                <li><strong>Over-The-Air (OTA) Updates:</strong> The firmware does not periodically or automatically check
+                    for updates. Instead, updates are strictly triggered on-demand when an update command is sent via the
+                    Web App. When applying an update, the lamp downloads the binary over HTTPS from
+                    <code>https://www.linkedlamp.com</code> (hosted via GitHub Pages and Cloudflare) or your custom
+                    configured <code>ota_url</code>, which exposes your IP address to those servers.</li>
+                <li><strong>Public DNS (Google &amp; Cloudflare):</strong> To ensure reliable connectivity, the Linked Lamp
                     firmware explicitly configures your ESP32 to use public DNS servers (<code>8.8.8.8</code> provided by
                     Google and <code>1.1.1.1</code> provided by Cloudflare). This means your lamp's DNS queries are routed
-                through and processed by these entities.</li>
+                    through and processed by these entities.</li>
+                <li><strong>Network Time Protocol (NTP) Servers:</strong> To support timezone-aware Nighttime Mode and
+                    synchronized Virtual Bonfire and Co-Pomodoro sessions, the firmware queries public NTP servers
+                    (<code>pool.ntp.org</code>, <code>time.nist.gov</code>, and <code>time.google.com</code>). This exposes
+                    your home network's IP address to those time servers during clock synchronization.</li>
             </ul>
 
             <h2 id="section-4">4. Data Security Risks and Firmware Limitations</h2>
@@ -111,16 +163,28 @@
                 <li><strong>Plaintext MQTT vs. TLS:</strong> If you configure your lamp to use unencrypted MQTT (port 1883)
                     rather than MQTT over TLS (port 8883), your network traffic will be transmitted in plaintext and may be
                 intercepted by network operators or malicious actors.</li>
-                <li><strong>Bypassed Server Certificate Validation (setInsecure):</strong> To enable a flexible,
-                    broker-agnostic design, prevent connectivity failures when root CAs expire, and bypass dependencies on
-                    local clock synchronization (NTP), the firmware is explicitly programmed to disable SSL/TLS Certificate
-                    Authority (CA) validation (by calling <code>espClientSecure.setInsecure()</code>). <strong>While the
-                    connection is encrypted, the lamp does not verify the identity of the remote server.</strong>
-                        Consequently, the firmware is vulnerable to Man-in-the-Middle (MitM) certificate spoofing, interception,
-                        and credential hijacking if connected to compromised, public, or untrusted network environments. By
-                        compiling and flashing this open-source software, you assume all risks associated with this security
-                compromise. We are not responsible for any unauthorized access to your devices, network, or data.</li>
-                <li><strong>Unauthenticated & Unsigned Remote OTA Updates:</strong> The firmware is programmed to process Over-The-Air (OTA) update commands pushed over your MQTT trigger feed. Because this update channel is entirely unauthenticated, lacks cryptographic binary signature verification, and bypasses TLS certificate validation, anyone with write access to your MQTT topic can force your lamp to flash arbitrary, unverified third-party binaries. This creates a risk of remote code execution, which could be used to compromise your local home network. By deploying this software, you acknowledge and assume this risk.</li>
+                <li><strong>Bypassed Server Certificate Validation (<code>setInsecure</code>):</strong> To enable a flexible,
+                    broker-agnostic design, allow self-signed broker certificates, and prevent connectivity failures when
+                    bundled root CAs expire, the firmware is explicitly programmed to disable SSL/TLS Certificate Authority
+                    (CA) validation (by calling <code>setInsecure()</code>) for both MQTT over TLS and HTTPS OTA downloads.
+                    <strong>While the connection is encrypted, the lamp does not verify the identity of the remote
+                    server.</strong> Consequently, the firmware is vulnerable to Man-in-the-Middle (MitM) certificate
+                    spoofing, DNS spoofing, traffic interception, and credential hijacking if connected to compromised,
+                    public, or untrusted network environments. By compiling and flashing this open-source software, you
+                    assume all risks associated with this security tradeoff. We are not responsible for any unauthorized
+                    access to your devices, network, or data.</li>
+                <li><strong>OTA Update Controls &amp; Remaining Risks:</strong> The firmware processes Over-The-Air (OTA)
+                    update commands received on your MQTT trigger topic. To mitigate arbitrary Remote Code Execution, the
+                    firmware enforces an HTTPS-only host allowlist (permitting port 443 only on <code>linkedlamp.com</code>
+                    or the <code>ota_url</code> host configured in <code>config.json</code>), rejects embedded credentials
+                    (<code>@</code>) and path traversal sequences, validates redirect destinations against the same
+                    allowlist, enforces a 100 KB minimum binary size, and checks the ESP32 image header magic byte
+                    (<code>0xE9</code>). <strong>However, the MQTT trigger command itself is unauthenticated, firmware
+                    binaries are not cryptographically signed, and HTTPS downloads bypass TLS certificate authority
+                    validation (<code>setInsecure()</code>).</strong> Anyone with publish access to your MQTT topic can
+                    trigger an update from an allowed host, and a MitM/DNS-spoofing attacker on an untrusted network—or a
+                    compromise of an authorized OTA host—could still serve an unverified binary and achieve remote code
+                    execution on your local network. By deploying this software, you acknowledge and assume this risk.</li>
             </ul>
 
             <h2 id="section-5">5. Open Source Transparency</h2>

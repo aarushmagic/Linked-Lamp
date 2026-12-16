@@ -52,7 +52,8 @@
                     <summary>What do I need to build a Linked Lamp?</summary>
                     <div class="answer">
                         Each lamp needs an <strong>ESP32 dev board</strong>, a <strong>TTP223 touch sensor</strong>,
-                        a <strong>3D-printed enclosure</strong> (files provided), and a USB-C cable for power.
+                        a <strong>3D-printed enclosure</strong> (choose from 13 designs or create a custom photo lithophane in
+                        the <a href="designs.html">Lamp designs</a> gallery), and a USB-C cable for power.
                         <br><br>
                         For the lights, you choose one of two options:<br>
                         <strong>PCB:</strong> A custom 100mm PCB with through-hole RGB LEDs, transistors, and resistors.<br>
@@ -77,6 +78,38 @@
                             from your browser — no coding or command line needed. Each lamp takes less than 30 minutes to build.
                         <br><br>
                             For other browsers, you'll need VS Code with PlatformIO, but the guide walks you through every step.
+                    </div>
+                </details>
+                <details id="faq-designs-ar">
+                    <summary>What enclosure designs are available, and can I preview them in AR?</summary>
+                    <div class="answer">
+                        The <a href="designs.html">Lamp designs</a> gallery includes <strong>13 printable STEP designs</strong>
+                        (such as Standard, Crystal, Twist, Fanfold, Stack, Heart, and Better Together) packaged as ready-to-print
+                        ZIP files for both PCB and NeoPixel hardware.
+                        <br><br>
+                        Every design has an interactive 3D preview and a <strong>1:1 scale tabletop AR preview</strong> — tap the
+                        AR cube icon below the reset arrow (or scan the QR code from a computer with your phone):<br>
+                        &bull; <strong>Android (Chrome):</strong> Uses WebXR to scan a well-lit tabletop, place the lamp at actual
+                        size, drag to reposition, and twist with two fingers to rotate.<br>
+                        &bull; <strong>iPhone / iPad:</strong> Opens in Apple's AR Quick Look with built-in color and light options.
+                        <br><br>
+                        <em>Note:</em> AR tracking can drift slightly on glass or plain surfaces, so always check tight clearances
+                        against the listed dimensions. The 3D viewer works without camera access.
+                    </div>
+                </details>
+                <details id="faq-lithophane">
+                    <summary>How does the Lithophane designer work?</summary>
+                    <div class="answer">
+                        The experimental <a href="lithophane.html">Lithophane designer</a> lets you turn up to
+                        <strong>7 photos</strong> (JPG, PNG, or WebP) into a custom hexagonal white diffuser — six upright walls
+                        plus an optional flat top — that fits either the standard 100mm PCB base or 67mm NeoPixel base.
+                        <br><br>
+                        Everything runs <strong>100% locally in your browser tab</strong> (with outbound network requests blocked
+                        by a strict Content Security Policy). Your photos are never uploaded or saved to browser storage, and
+                        reloading clears your work. When you click <strong>Download ZIP</strong>, you get the standard base STEP
+                        file, your custom diffuser STL, and a <code>Printing.txt</code> slicer guide (recommended starting point:
+                        translucent white PLA, 0.12 mm layer height, Arachne walls, 100% infill, flat top on the bed, supports off).
+                        Use white light on your lamp to view the photos clearly.
                     </div>
                 </details>
             </section>
@@ -138,7 +171,10 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         While the physical lamps can connect using self-signed certificates, <strong>web browsers strictly enforce TLS certificate validation</strong> for WebSocket connections. If your broker uses a self-signed or invalid SSL certificate, the Web Dashboard will fail to connect silently. You must use a free certificate from a trusted Certificate Authority, such as <strong>Let's Encrypt</strong>.
                         <br><br>
                         <strong>3. Entering Details in the Setup Wizard:</strong><br>
-                        During setup, expand the <strong>Advanced Settings</strong> dropdown. There you can configure your custom <strong>MQTT Port</strong> (for the physical lamps) and <strong>Websockets URL / Websockets Port</strong> (for the Web Dashboard and Setup Wizard). The setup page will automatically use these ports for flashing your device and generating the pairing tokens without requiring you to append port numbers to your URLs.
+                        During setup, expand the <strong>Advanced Settings</strong> dropdown. There you can configure your custom <strong>MQTT Port</strong> (for the physical lamps), <strong>Websockets URL / Websockets Port</strong> (for the Web Dashboard and Setup Wizard), and <strong>Topic Delimiter</strong> (<code>/</code> for standard brokers like EMQX/HiveMQ/Mosquitto, or <code>_</code> for brokers that do not allow multi-level topic paths).
+                        <br><br>
+                        <strong>4. Retained Messages &amp; Topic Permissions:</strong><br>
+                        If you configure ACLs on your broker, allow both lamps and web apps read/write access (including retained messages) to the <code>linkedlamp/#</code> namespace — including <code>linkedlamp/connections</code> (for Bonfire and Co-Pomodoro) and <code>linkedlamp/A/presets</code> &amp; <code>linkedlamp/B/presets</code> (for preset sync) — or the equivalent <code>&lt;username&gt;/f/ll_...</code> topics when using the underscore delimiter.
                     </div>
                 </details>
                 <details id="faq-wifi-not-connecting">
@@ -218,29 +254,93 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         <br><br>
                             For example, you could create a preset that slowly fades between red, orange, and yellow to represent a
                             sunset, or cycle through someone's favorite colors.
-                            Color Cycle presets can be created and sent from the web app.
+                            Color Cycle presets can be created, optionally shared with your partner, and sent from the web app.
+                    </div>
+                </details>
+                <details id="faq-shared-presets">
+                    <summary>How does preset sharing work?</summary>
+                    <div class="answer">
+                        When creating or editing any Quick Signal (single color or Color Cycle) in the web app, toggle
+                        <strong>"Share with partner"</strong> and save. The signal will appear in both of your lists.
+                        <br><br>
+                        &bull; You and your partner can each <strong>reorder</strong> your own list independently.<br>
+                        &bull; <strong>Edits and deletions</strong> to a shared preset sync to both lists.<br>
+                        &bull; Turning sharing off and saving keeps the preset only on your list and removes it from theirs.
+                        <br><br>
+                        Presets sync over two retained MQTT topics (<code>linkedlamp/A/presets</code> and
+                        <code>linkedlamp/B/presets</code>, or underscore equivalents) — no firmware update is required. Because both
+                        apps read both topics on the broker, avoid putting sensitive information in preset names.
                     </div>
                 </details>
                 <details>
                     <summary>What is Virtual Bonfire mode?</summary>
                     <div class="answer">
-                        Virtual Bonfire is a cozy shared mode you can activate with your partner right from the web app.
-                        When lit, both lamps synchronize into a warm, organic campfire glow with dynamic flickering and subtle flame surges.
+                        Virtual Bonfire is a cozy shared mode you can start from the <strong>Connections</strong> section of the
+                        web app. When lit, both lamps synchronize into a warm, organic campfire glow with dynamic flickering and
+                        subtle flame surges.
                         <br><br>
-                        The fire burns for up to an hour. Either person can tap <strong>"Add Log"</strong> in the web app to flare the flames back up to full brightness and reset the timer.
-                        Either person can put the fire out at any time from the app or simply by <strong>double-tapping</strong> their physical lamp.
+                        The fire burns for up to an hour. Either person can tap <strong>"Add log"</strong> in the web app to flare
+                        the flames back up to full brightness and reset the timer. Regular single taps are paused while the fire
+                        is active; either person can put it out at any time from the app or by <strong>double-tapping</strong>
+                        their physical lamp.
+                    </div>
+                </details>
+                <details id="faq-pomodoro">
+                    <summary>What is Co-Pomodoro mode?</summary>
+                    <div class="answer">
+                        Co-Pomodoro is a synchronized focus timer in the <strong>Connections</strong> section of the web app. Pick a
+                        quick preset (such as Classic 25/5, Deep 50/10, or Sprint 15/5) or customize total, work, and break durations
+                        and tap <strong>Start</strong>.
+                        <br><br>
+                        Both lamps stay in sync throughout the session: steady <strong>sapphire</strong> during focus rounds, gently
+                        pulsing <strong>warm peach</strong> during breaks, and a <strong>golden shimmer</strong> when the session
+                        completes. Reopening the app or reconnecting a lamp automatically resumes the current phase from the shared
+                        timestamp. Single taps are paused during a session; either person can end it from the app or by
+                        <strong>double-tapping</strong> their lamp.
+                    </div>
+                </details>
+                <details id="faq-multi-lamp">
+                    <summary>Can I manage multiple lamp pairs or add a second lamp for myself?</summary>
+                    <div class="answer">
+                        Yes — both are supported:
+                        <br><br>
+                        <strong>Multiple lamp pairs (My Groups):</strong> In the web app (and especially when installed as a PWA on
+                        your phone), you can add multiple Unique IDs by pasting them or scanning their QR codes with the built-in
+                        camera scanner. View and switch between all your lamp pairs in <strong>My Groups</strong>, reorder them,
+                        set a default landing group, and pick a <strong>Light, Dark, or System</strong> app theme.
+                        <br><br>
+                        <strong>Second (supplementary) lamp for yourself:</strong> If you want a second lamp (for example, at your
+                        desk and bedside) synced to the same pair, flash it with the same <code>device_id</code> (<code>A</code> or
+                        <code>B</code>) and broker credentials. On first boot it detects your existing primary lamp and joins as a
+                        <strong>secondary lamp</strong> (reporting on <code>A2</code>/<code>B2</code> status topics). You can view
+                        or remove secondary lamps from the status menu in the web app, or manually adjust roles via the
+                        <a href="serial.html">Serial Monitor</a> (<code>MAKE_PRIMARY</code>, <code>MAKE_SECONDARY</code>, or
+                        <code>RESET_ROLE</code>).
+                    </div>
+                </details>
+                <details id="faq-disable-touch">
+                    <summary>Can I disable the physical touch sensor?</summary>
+                    <div class="answer">
+                        Yes. If pets, kids, or accidental bumps are triggering your lamp, plug it into your computer via USB, open
+                        the <a href="serial.html">Serial Monitor</a> (115200 baud), and send <code>DISABLE_TOUCH</code> (or
+                        <code>TOGGLE_TOUCH</code>). Send <code>ENABLE_TOUCH</code> to re-enable it, or <code>GET_TOUCH</code> to
+                        check its current status.
+                        <br><br>
+                        The setting is saved across reboots, and you can continue controlling your lamp normally from the web app.
                     </div>
                 </details>
                 <details>
                     <summary>How does the lamp handle different time zones?</summary>
                     <div class="answer">
-                        Each lamp syncs its clock via <strong>NTP</strong> (Network Time Protocol) using internet time servers.
+                        Each lamp syncs its clock via <strong>NTP</strong> (Network Time Protocol) using internet time servers
+                        (<code>pool.ntp.org</code>, <code>time.nist.gov</code>, and <code>time.google.com</code>).
                         You can set a <strong>POSIX timezone string</strong> (e.g., <code>EST5EDT</code>, <code>PST8PDT</code>)
                             for each lamp through the web app.
                         <br><br>
                         This means <strong>Nighttime Mode is timezone-aware</strong> — if you set night mode from 10 PM to 8 AM,
                             the lamp uses your local time, not UTC. Two lamps in different time zones will each respect their own
-                            local schedule.
+                            local schedule, while synchronized Virtual Bonfire and Co-Pomodoro sessions use UTC Unix timestamps so
+                            both lamps stay aligned regardless of time zone.
                     </div>
                 </details>
             </section>
@@ -279,22 +379,47 @@ keyfile /etc/mosquitto/certs/privkey.pem
                 <details>
                     <summary>My lamp isn't responding to taps or showing up in the web app</summary>
                     <div class="answer">
-                        This usually means the ESP32 doesn't have your <code>config.json</code> settings yet.
+                        Check these three common causes:
                         <br><br>
-                        <strong>Browser flash (Chrome/Edge):</strong> The config is sent automatically — check the
-                            log output for a "✓ Done" confirmation. If it shows a warning, try re-flashing.
+                        <strong>1. Missing <code>config.json</code> (new build):</strong><br>
+                        <em>Browser flash (Chrome/Edge):</em> The config is sent automatically — check the log output for a
+                        "✓ Done" confirmation. If it shows a warning, try re-flashing.<br>
+                        <em>PlatformIO:</em> Make sure you ran <strong>"Upload Filesystem Image"</strong> in addition to the
+                        regular Upload to push <code>data/config.json</code> into the ESP32's storage, then restart the lamp.
                         <br><br>
-                        <strong>PlatformIO:</strong> Make sure you ran <strong>"Upload Filesystem Image"</strong>
-                        in addition to the regular Upload. This pushes your <code>data/config.json</code> into the ESP32's
-                            storage. Restart the lamp after uploading.
+                        <strong>2. Shared session active:</strong><br>
+                        While a <strong>Virtual Bonfire</strong> or <strong>Co-Pomodoro</strong> session is running, single taps
+                        are paused. Double-tap the lamp (or end the session in the web app) to return to normal mode.
+                        <br><br>
+                        <strong>3. Touch sensor disabled in software:</strong><br>
+                        If touch was disabled over USB, open the <a href="serial.html">Serial Monitor</a> and send
+                        <code>ENABLE_TOUCH</code> (or <code>GET_TOUCH</code> to check).
                     </div>
                 </details>
                 <details>
                     <summary>How do software updates work?</summary>
                     <div class="answer">
-                        Updates are delivered over-the-air (OTA). Open your personalized Web App, go to Settings, and
-                        tap "Check for Update". The lamp downloads the correct firmware from the public repository and
+                        Updates are delivered strictly on-demand over-the-air (OTA) — lamps never auto-update in the background.
+                        Open your personalized Web App, go to <strong>Settings</strong> (which also shows your current firmware
+                        version), and tap <strong>"Check for update"</strong>. The lamp verifies the HTTPS update host
+                        (<code>linkedlamp.com</code> or your configured <code>ota_url</code>), downloads the firmware binary, and
                         reboots itself — no computer needed.
+                        <br><br>
+                        When updating across protocol changes (such as v1.0.5), update both lamps and any supplementary lamps
+                        together. You can also opt into the <strong>Beta tester program</strong> toggle in the web app if you want
+                        to test pre-release firmware builds when available.
+                    </div>
+                </details>
+                <details id="faq-connections-105">
+                    <summary>What changed with shared connections in firmware 1.0.5?</summary>
+                    <div class="answer">
+                        Firmware <strong>1.0.5</strong> consolidated Virtual Bonfire and Co-Pomodoro onto a single retained MQTT
+                        topic (<code>linkedlamp/connections</code>, or <code>&lt;username&gt;/f/ll_connections</code> for the
+                        underscore format) using synchronized Unix timestamps.
+                        <br><br>
+                        Update both lamps, any supplementary lamps, and all copies of the web app together, and end any active
+                        session before upgrading. Earlier firmware uses separate topics and cannot join a 1.0.5 session. Recovery
+                        after power loss requires your broker to support retained messages and your lamp's NTP clock to be synced.
                     </div>
                 </details>
                 <details>

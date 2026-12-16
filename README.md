@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://linkedlamp.com">Website</a> · <a href="https://linkedlamp.com/setup.html">Setup Guide</a> · <a href="https://linkedlamp.com/faq.html">FAQ</a>
+  <a href="https://linkedlamp.com">Website</a> · <a href="https://linkedlamp.com/setup.html">Setup Guide</a> · <a href="https://linkedlamp.com/designs.html">Designs</a> · <a href="https://linkedlamp.com/faq.html">FAQ</a>
 </p>
 
 ---
@@ -27,10 +27,12 @@
 - **Co-Pomodoro** — Share a focus timer with sapphire lighting for work, gently pulsing peach for breaks, and a golden completion glow
 - **Customizable** — Set your default color, lamp-on duration (1–30 min), and max brightness
 - **Nighttime Mode** — Schedule quiet hours with timezone-aware NTP-based timing; reduce brightness or keep the lamp fully off
-- **Web App** — Send signals, manage presets, adjust settings, and check for updates from your phone
-- **Preset Signals** — Quick-send "I Love You", "I Miss You", or custom messages
+- **Web App** — Installable PWA with Light/Dark/System themes, QR code login, multi-group & supplementary lamp support, settings, and OTA update checks
+- **Preset Signals** — Quick-send "I Love You", "I Miss You", or custom messages, optionally shared and synced with your partner
+- **3D Enclosures & Tabletop AR** — 13 printable STEP designs with interactive 3D and 1:1 scale AR previews
+- **Lithophane Designer** — Browser-based photo diffuser generator (up to 7 photos, 100% local, exports base STEP + custom STL ZIP)
 - **Ambient Mode** — Optional low-power glow (10% of daytime brightness) in your chosen color or animated effect when the lamp is inactive
-- **OTA Updates** — Firmware updates pushed wirelessly with automatic rollback protection (firmware is only marked valid after MQTT connects)
+- **OTA Updates** — On-demand wireless firmware updates with HTTPS host validation and automatic rollback protection (firmware is only marked valid after MQTT connects)
 - **Multi-Broker Support** — Works with EMQX, HiveMQ, Eclipse Mosquitto, and any TLS-capable MQTT broker
 - **Resilient Connectivity** — Auto-reconnects WiFi and MQTT; reboots after 5 minutes of WiFi failure; retries MQTT every 5 seconds with escalating recovery strategies
 
@@ -160,4 +162,4 @@ GNU General Public License v3.0 — see [LICENSE](https://www.gnu.org/licenses/g
 
 ## 🙏 Credits
 
-[WiFiManager](https://github.com/tzapu/WiFiManager) · [PubSubClient](https://github.com/knolleary/pubsubclient) · [ArduinoJson](https://github.com/bblanchon/ArduinoJson) · [iro.js](https://iro.js.org/) · [MQTT.js](https://github.com/mqttjs/MQTT.js) · [esptool-js](https://github.com/espressif/esptool-js)
+[WiFiManager](https://github.com/tzapu/WiFiManager) · [PubSubClient](https://github.com/knolleary/pubsubclient) · [ArduinoJson](https://github.com/bblanchon/ArduinoJson) · [NTPClient](https://github.com/arduino-libraries/NTPClient) · [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel) · [iro.js](https://iro.js.org/) · [MQTT.js](https://github.com/mqttjs/MQTT.js) · [esptool-js](https://github.com/espressif/esptool-js) · [html5-qrcode](https://github.com/mebjas/html5-qrcode) · [pdf-lib](https://pdf-lib.js.org/) · [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)

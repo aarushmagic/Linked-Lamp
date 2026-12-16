@@ -47,45 +47,90 @@
         </nav>
         <article class="prose">
             <h1>Terms of Service and Liability Waiver</h1>
-            <p><strong>Last Updated:</strong> May 2026</p>
+            <p><strong>Last Updated:</strong> December 2026</p>
 
             <h2 id="section-1">1. Acceptance of Terms</h2>
-            <p>By accessing the Linked Lamp website, using its firmware, or building the hardware (collectively, the
-                "Project"), you agree to be bound by these Terms of Service. The Linked Lamp is an open-source,
-                Do-It-Yourself (DIY) project provided strictly for personal, non-commercial, and educational use. If you do
-            not agree with any part of these terms, you must not use or assemble the Project.</p>
+            <p>By accessing the Linked Lamp website, using its Web App, 3D design and lithophane tools, or firmware, or
+                building the hardware (collectively, the "Project"), you agree to be bound by these Terms of Service. The
+                Linked Lamp is an open-source, Do-It-Yourself (DIY) project provided strictly for personal, non-commercial,
+                and educational use. If you do not agree with any part of these terms, you must not use or assemble the
+                Project.</p>
 
-            <h2 id="section-2">2. Hardware & Electrical Safety Waiver</h2>
+            <h2 id="section-2">2. Hardware, 3D Printing &amp; Electrical Safety Waiver</h2>
             <p><strong>WARNING: </strong> Building the Linked Lamp requires the handling of electronic components, soldering
-            irons, microcontrollers, and external power supplies.</p>
+            irons, 3D printers, microcontrollers, and external power supplies.</p>
             <p>By undertaking the assembly of the Linked Lamp, you acknowledge and accept all inherent risks, including but
-                not limited to electrical shock, fire, burns, toxic fumes from soldering, and property damage. You agree
-                that you are solely responsible for ensuring proper wiring, adequate insulation, and the use of certified,
-                safe power supplies. <strong>Under no circumstances shall the creators, maintainers, or contributors of this
-                    Project be held liable for any personal injury, death, property damage, or catastrophic failure
-                resulting from your assembly, modification, or use of the physical hardware.</strong></p>
+                not limited to electrical shock, fire, burns, toxic fumes from soldering or 3D printing, and property
+                damage. You agree that you are solely responsible for ensuring proper wiring, adequate insulation, suitable
+                3D-printed enclosure materials, and the use of certified, safe 5V power supplies. <strong>Under no
+                circumstances shall the creators, maintainers, or contributors of this Project be held liable for any
+                personal injury, death, property damage, or catastrophic failure resulting from your assembly,
+                modification, or use of the physical hardware.</strong></p>
 
-            <h2 id="section-3">3. Software "AS IS" & Security Disclaimer of Warranties</h2>
-            <p>THE FIRMWARE, WEB INTERFACES, 3D MODELS, AND DOCUMENTATION (COLLECTIVELY, "SOFTWARE") ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-                IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE,
-                AND NON-INFRINGEMENT. WE DO NOT GUARANTEE THAT THE SOFTWARE WILL BE UNINTERRUPTED, ERROR-FREE, SECURE, OR
-            FREE FROM VULNERABILITIES.</p>
-            <p><strong>CRITICAL SECURITY ARCHITECTURE WAIVER:</strong> YOU ACKNOWLEDGE AND AGREE THAT the Software utilizes a simplified security architecture to support DIY flexibility and ease of setup. Specifically:
-                <ul>
-                    <li><strong>TLS Certificate Bypass:</strong> The ESP32 firmware deliberately disables SSL/TLS Certificate Authority (CA) validation (by calling <code>espClientSecure.setInsecure()</code>) to eliminate configuration blocks, certificate expiration issues, and NTP server dependencies on the physical device. While network traffic is encrypted, the identity of the remote broker server is <strong>not authenticated</strong>. This design decision exposes the device to Man-in-the-Middle (MitM) certificate spoofing, packet injection, and credential interception when connected to public or untrusted network environments.</li>
-                    <li><strong>Plaintext Local Storage & Base64 Unique ID:</strong> The web-based dashboard caches your raw MQTT broker username and password credentials in plaintext within your browser's local storage (LocalStorage). Additionally, the dashboard generates a "Unique ID" (UID) containing these raw credentials encoded in standard Base64url format for convenient pairing. <strong>You acknowledge that Base64 is a plaintext encoding format and provides zero cryptographic protection.</strong> Anyone who intercepts or obtains access to the UID can immediately decode it to steal your raw broker credentials.</li>
-                    <li><strong>Unauthenticated & Unsigned Remote OTA Updates:</strong> The ESP32 firmware features a remote Over-The-Air (OTA) update command system triggered by publishing an update URL to the device's subscription topic. Because this system is completely unauthenticated, does not verify cryptographic signatures on the binary, and disables SSL certificate validation, any third party with publishing capabilities on your MQTT feed can force your lamp to flash arbitrary, unverified software. This allows remote code execution which could be used as a vector to compromise your entire local home network. You assume all responsibility and risks of device hijacking and network intrusion by deploying this firmware.</li>
-                </ul>
-            BY USING THIS PROJECT, YOU FULLY UNDERSTAND, ACCEPT, AND ASSUME ALL RISKS ASSOCIATED WITH THESE SECURITY CONSTRAINTS. UNDER NO CIRCUMSTANCES SHALL THE CREATORS, MAINTAINERS, OR CONTRIBUTORS OF THIS PROJECT BE HELD LIABLE FOR ANY SECURITY BREACHES, DATA THEFT, CREDENTIAL COMPROMISE, UNAPPROVED NETWORK ACCESS, BROKER HIJACKINGS, OR LOSS OF PRIVACY RESULTING FROM YOUR ASSEMBLY OR DEPLOYMENT OF THIS PROJECT.</p>
+            <h2 id="section-3">3. Software "AS IS" &amp; Security Disclaimer of Warranties</h2>
+            <p>THE FIRMWARE, WEB INTERFACES, DESIGN &amp; LITHOPHANE GENERATORS, AR PREVIEWS, 3D MODELS, AND DOCUMENTATION
+                (COLLECTIVELY, "SOFTWARE") ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+                BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
+                NON-INFRINGEMENT. WE DO NOT GUARANTEE THAT THE SOFTWARE WILL BE UNINTERRUPTED, ERROR-FREE, SECURE, OR FREE
+                FROM VULNERABILITIES.</p>
+            <p><strong>CRITICAL SECURITY ARCHITECTURE WAIVER:</strong> YOU ACKNOWLEDGE AND AGREE THAT the Software utilizes
+                a simplified security architecture to support DIY flexibility and ease of setup. Specifically:</p>
+            <ul>
+                <li><strong>TLS Certificate Bypass:</strong> The ESP32 firmware deliberately disables SSL/TLS Certificate
+                    Authority (CA) validation (by calling <code>setInsecure()</code>) for both MQTT over TLS and HTTPS OTA
+                    downloads to avoid bundled root CA expiration issues and permit self-signed broker certificates. While
+                    network traffic is encrypted, the identity of the remote server is <strong>not authenticated</strong>.
+                    This design decision exposes the device to Man-in-the-Middle (MitM) certificate spoofing, DNS spoofing,
+                    packet injection, and credential interception when connected to public or untrusted network
+                    environments.</li>
+                <li><strong>Plaintext Local Storage, Base64url Unique ID &amp; Retained MQTT Payloads:</strong> The
+                    web-based dashboard caches your raw MQTT broker credentials in plaintext within your browser's
+                    <code>localStorage</code>. Additionally, the Setup Wizard and dashboard generate a "Unique ID" (UID)—as
+                    well as QR codes and locally generated printable PDF manuals—containing these raw credentials encoded in
+                    standard Base64url format for convenient pairing. <strong>You acknowledge that Base64url is a plaintext
+                    encoding format and provides zero cryptographic protection.</strong> Anyone who intercepts or obtains
+                    access to your UID, QR code, or manual can immediately decode it to steal your raw broker credentials.
+                    Furthermore, lamp settings, personal and shared presets, and shared connection sessions (Virtual Bonfire
+                    and Co-Pomodoro) are stored as retained MQTT messages visible to anyone with read access to your
+                    broker.</li>
+                <li><strong>OTA Update Mitigations &amp; Remaining Risks:</strong> The ESP32 firmware accepts remote
+                    Over-The-Air (OTA) update triggers via your MQTT subscription topic. Although the firmware enforces an
+                    HTTPS-only host allowlist (port 443 on <code>linkedlamp.com</code> or your configured
+                    <code>ota_url</code> host), rejects embedded credentials and path traversal, validates redirect
+                    destinations, enforces a 100 KB minimum size, and checks the ESP32 header magic byte, <strong>the MQTT
+                    trigger command is unauthenticated, binaries are not cryptographically signed, and TLS CA validation is
+                    disabled (<code>setInsecure()</code>)</strong>. Any party with MQTT publish permissions can trigger an
+                    update from an allowed host, and a MitM/DNS-spoofing attacker on an untrusted network—or a compromise of
+                    an authorized OTA host—could still serve an unverified binary resulting in remote code execution. You
+                    assume all responsibility and risks of device hijacking and network intrusion by deploying this
+                    firmware.</li>
+            </ul>
+            <p><strong>3D PREVIEWS, AR &amp; EXPERIMENTAL LITHOPHANE DESIGNER:</strong> Tabletop Augmented Reality (AR)
+                previews (via WebXR or Apple AR Quick Look) are visual approximations whose tracking and scale may drift,
+                especially on reflective or featureless surfaces; always verify physical fit and clearances using the
+                published measurements. The browser-based Lithophane Designer is experimental and relies entirely on photos
+                you supply locally; you are solely responsible for ensuring you have the legal right to use any images you
+                process and for any resulting 3D print files (STL/ZIP) you choose to distribute.</p>
+            <p>BY USING THIS PROJECT, YOU FULLY UNDERSTAND, ACCEPT, AND ASSUME ALL RISKS ASSOCIATED WITH THESE SECURITY
+                CONSTRAINTS AND TOOL LIMITATIONS. UNDER NO CIRCUMSTANCES SHALL THE CREATORS, MAINTAINERS, OR CONTRIBUTORS OF
+                THIS PROJECT BE HELD LIABLE FOR ANY SECURITY BREACHES, DATA THEFT, CREDENTIAL COMPROMISE, UNAPPROVED NETWORK
+                ACCESS, BROKER HIJACKINGS, OR LOSS OF PRIVACY RESULTING FROM YOUR ASSEMBLY OR DEPLOYMENT OF THIS
+                PROJECT.</p>
 
             <h2 id="section-4">4. Third-Party Service Dependence and Non-Affiliation</h2>
-            <p>The Project relies entirely on third-party infrastructure (including but not limited to GitHub for hosting
-                and OTA updates, Cloudflare for domain routing, Google and Cloudflare for Public DNS, public Content Delivery Networks (CDNs) like unpkg.com and jsDelivr for delivering runtime script libraries, and external MQTT
-                brokers like EMQX or HiveMQ for connectivity). <strong>None of these third-party services are
-                affiliated with, endorsed by, or operated by the Linked Lamp project or its creators.</strong> We have
-                    no control over these entities. You acknowledge that if a third-party provider experiences an outage,
-                    changes their pricing, or deprecates their API, your Linked Lamp may cease to function entirely. We bear no
-            responsibility for loss of functionality, and you agree not to hold us liable for any disruptions, data breaches, or server logs collected by these third-party services.</p>
+            <p>The Project relies entirely on third-party infrastructure (including but not limited to GitHub, GitHub Pages,
+                and <code>raw.githubusercontent.com</code> for hosting, file downloads, and OTA updates; Cloudflare for
+                domain routing and CDN delivery; Google Fonts for Web App typography; Google and Cloudflare for Public DNS;
+                public NTP servers such as <code>pool.ntp.org</code>, <code>time.nist.gov</code>, and
+                <code>time.google.com</code> for clock synchronization; public Content Delivery Networks including
+                <code>unpkg.com</code>, <code>jsDelivr</code>, and <code>cdnjs</code> for runtime script libraries;
+                platform AR runtimes such as WebXR and Apple AR Quick Look; and external MQTT brokers such as EMQX or
+                HiveMQ for connectivity). <strong>None of these third-party services are affiliated with, endorsed by, or
+                operated by the Linked Lamp project or its creators.</strong> We have no control over these entities. You
+                acknowledge that if a third-party provider experiences an outage, changes their pricing, or deprecates their
+                API, your Linked Lamp or its web tools may cease to function entirely. We bear no responsibility for loss of
+                functionality, and you agree not to hold us liable for any disruptions, data breaches, or server logs
+                collected by these third-party services.</p>
 
             <h2 id="section-5">5. Unintended and High-Risk Use Prohibited</h2>
             <p>The Linked Lamp is a novelty item for entertainment purposes. It is <strong>NOT</strong> designed, intended,
