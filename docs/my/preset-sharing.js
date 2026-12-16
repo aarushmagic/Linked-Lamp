@@ -1,6 +1,5 @@
-// Each side owns a retained shared_presets topic. A change only replaces that
-// side's snapshot, so simultaneous saves of different signals cannot erase one
-// another. The separate personal presets list determines the display order.
+// Each side writes only its own retained presets document. Both clients merge
+// shared revisions, but only the owner uses the personal entries and order.
 const PresetSharing = (() => {
     const hexColor = /^#[0-9a-f]{6}$/i;
 
@@ -51,12 +50,51 @@ const PresetSharing = (() => {
         return changed;
     }
 
+    // Store shared cycles once, even if they are also in the owner's order.
+    // Include the winning revisions from both sides so a migrated document
+    // can stand alone after the two legacy topics are retired.
+    function pack(list, latest, edit) {
+        const shared = new Map(latest);
+        if (edit) shared.set(edit.id, edit);
+        return {
+            version: 2,
+            list: list.map(item => item.shared
+                ? { id: item.id, shared: true, sharedSince: item.sharedSince }
+                : item),
+            shared: [...shared.values()]
+        };
+    }
+
+    function unpack(data) {
+        const legacy = Array.isArray(data);
+        if (!legacy && (data?.version !== 2 || !Array.isArray(data.shared))) return null;
+        const list = legacy ? data : data.list;
+        if (!Array.isArray(list) || !list.every(item => item && typeof item.id === "string")) return null;
+        return { legacy, list, shared: legacy ? [] : data.shared };
+    }
+
+    // Older personal lists contain full shared signals but no edit revision.
+    // Use these only if neither a saved revision nor a deletion was recovered.
+    function recoverLegacy(latest, lists) {
+        const fallback = [];
+        for (const [by, list] of lists) {
+            for (const signal of list) {
+                if (!signal.shared || latest.has(signal.id)) continue;
+                const revision = Number.isSafeInteger(signal.sharedSince) && signal.sharedSince > 0
+                    ? signal.sharedSince : 1;
+                fallback.push({ id: signal.id, by, revision, signal });
+            }
+        }
+        return merge(latest, fallback);
+    }
+
     function apply(list, latest, deviceId) {
         const result = [];
         const seen = new Set();
         for (const item of list) {
             const record = latest.get(item.id);
-            if (item.shared && record) {
+            if (item.shared) {
+                if (!record) continue;
                 // Re-sharing starts a new placement, even if this device was
                 // offline throughout the unshare and still has the old order.
                 if (record.signal && item.sharedSince !== record.signal.sharedSince) continue;
@@ -77,7 +115,7 @@ const PresetSharing = (() => {
         return result;
     }
 
-    return { newId, change, merge, apply };
+    return { newId, change, merge, apply, pack, unpack, recoverLegacy };
 })();
 
 if (typeof module !== "undefined") module.exports = PresetSharing;

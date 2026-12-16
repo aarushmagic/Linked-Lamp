@@ -106,6 +106,14 @@ Timestamps are Unix milliseconds. Each new session replaces the previous one. Re
 
 Run `node --test tests/connections.test.cjs` to exercise both topic formats with simulated clients.
 
+### Preset sync
+
+The web app uses two retained preset topics per pair, `linkedlamp/A/presets` and `linkedlamp/B/presets` (or `<username>/f/ll_A_presets` and `<username>/f/ll_B_presets`). Each side writes its own topic and reads both. Each document contains that side's personal signals, display order, and shared revisions, including removals. Personal signals appear only in the owner's list, but anyone with read access to the topic can inspect the payload.
+
+Refresh all copies of the web app before editing presets. During migration the app temporarily reads the old `shared_presets` topics one at a time to recover prior edits and deletions. Keep those topics available until both sides have verified their lists. The app never publishes to the old topics or deletes broker data. No lamp firmware change is needed for preset sync.
+
+Run `node --test tests/presets.test.cjs` to check migration, sharing, ordering and concurrent edits.
+
 ### First Boot
 
 On first power-up, the lamp creates a Wi-Fi network called **"Linked Lamp Setup"**. Connect from your phone, select your home network, and enter the password. The lamp will remember it across restarts.

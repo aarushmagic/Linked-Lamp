@@ -574,6 +574,7 @@ function cleanupAccountMqttClient(uid) {
     if (!state) return;
 
     clearTimeout(state.connectionTimer);
+    clearTimeout(state.presetSync?.timer);
     if (state.readReceiptTimeout) {
         clearTimeout(state.readReceiptTimeout);
         state.readReceiptTimeout = null;
@@ -659,7 +660,7 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         presets: initialPresets,
         personalPresets: initialPresets,
         sharedPresets: loadSharedPresets(uid),
-        sharedReady: false,
+        presetSync: null,
         partnerSettings: initialPartnerSettings,
         partnerLastTapTimestamp: initialPartnerSettings ? (initialPartnerSettings.lastTapTimestamp || 0) : 0,
         pendingReadReceipt: false,
@@ -694,12 +695,18 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         client.subscribe(supTopicFor(pDevId));
         // Settings & presets
         client.subscribe(topicFor(devId, "settings"));
-        client.subscribe(topicFor(devId, "presets"));
-        state.sharedReady = false;
-        const sharedTopics = [devId, pDevId].map(id => topicFor(id, "shared_presets"));
-        client.subscribe(sharedTopics, { qos: 1 }, (err, granted) => {
-            state.sharedReady = !err && granted?.length === 2 && granted.every(g => g.qos < 128);
-            if (!state.sharedReady) console.warn("Shared preset subscriptions unavailable", err);
+        const sync = {
+            ready: false,
+            combined: localStorage.getItem("ll_preset_format_" + uid) === "2",
+            legacy: new Map()
+        };
+        state.presetSync = sync;
+        const topics = [devId, pDevId].map(id => topicFor(id, "presets"));
+        client.subscribe(topics, { qos: 1 }, (err, granted) => {
+            if (state.presetSync !== sync) return;
+            sync.ready = !err && granted?.length === 2 && granted.every(g => g.qos < 128);
+            if (!sync.ready) console.warn("Preset subscriptions unavailable", err);
+            else schedulePresetMigration(state);
         });
         client.subscribe(topicFor(pDevId, "settings"));
 
@@ -792,21 +799,15 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
                 console.error("Failed to parse incoming settings payload:", e);
             }
 
-        } else if (topic === topicFor(devId, "presets") ||
-                   topic === topicFor(devId, "shared_presets") ||
-                   topic === topicFor(pDevId, "shared_presets")) {
+        } else if (topic === topicFor(devId, "presets") || topic === topicFor(pDevId, "presets")) {
             try {
-                const items = JSON.parse(msg);
-                if (!Array.isArray(items)) return;
-                if (topic === topicFor(devId, "presets")) {
-                    applyAccountPresets(state, items);
-                } else {
-                    const author = topic === topicFor(devId, "shared_presets") ? devId : pDevId;
-                    receiveSharedPresets(state, items.filter(item => item?.by === author));
-                }
+                const owner = topic === topicFor(devId, "presets") ? devId : pDevId;
+                receivePresets(state, owner, JSON.parse(msg));
             } catch (e) {
                 console.error("Failed to apply presets:", e);
             }
+        } else if (topic === state.presetSync?.reading) {
+            state.presetSync.receiveLegacy(msg);
 
         } else if (topic === topicFor(pDevId, "settings")) {
             // Read receipt: watch partner lamp's lastTapTimestamp for changes
@@ -917,6 +918,8 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
     });
     client.on("close", () => {
         if (backgroundMqttClients[uid] !== state) return;
+        clearTimeout(state.presetSync?.timer);
+        state.presetSync = null;
         updateGroupTileStatusUI(uid);
         if (isActiveAccountUid(uid)) {
             isMqttConnected = Boolean(state.client && state.client.connected);
@@ -1345,8 +1348,7 @@ function loadSharedPresets(uid) {
 }
 
 function applyAccountPresets(state, list) {
-    // Reconcile each retained update against the original order. MQTT can
-    // deliver the personal list and either shared snapshot in any order.
+    // Always reconcile against our own order, regardless of arrival order.
     state.personalPresets = list;
     const next = PresetSharing.apply(list, state.sharedPresets, state.myDeviceId);
     const payload = JSON.stringify(next);
@@ -1362,19 +1364,122 @@ function applyAccountPresets(state, list) {
     }
 }
 
-function receiveSharedPresets(state, records) {
-    if (!PresetSharing.merge(state.sharedPresets, records)) return;
+function cacheSharedPresets(state) {
     localStorage.setItem("ll_shared_presets_" + state.uid, JSON.stringify([...state.sharedPresets.values()]));
-    applyAccountPresets(state, state.personalPresets);
 }
 
-// Only publish our own ordering. Never write the partner's personal list.
-function publishPresets(state, list) {
-    applyAccountPresets(state, list);
+function markPresetsMigrated(state) {
+    const sync = state.presetSync;
+    if (!sync || sync.combined) return;
+    sync.combined = true;
+    clearTimeout(sync.timer);
+    if (sync.reading) state.client.unsubscribe(sync.reading);
+    sync.reading = null;
+    sync.receiveLegacy = null;
+    localStorage.setItem("ll_preset_format_" + state.uid, "2");
+}
+
+function receivePresets(state, owner, data) {
+    const snapshot = PresetSharing.unpack(data);
+    const sync = state.presetSync;
+    if (!snapshot || !sync) return;
+    if (snapshot.legacy) {
+        sync.legacy.set(owner, snapshot.list.filter(item => item.shared));
+        schedulePresetMigration(state);
+    } else {
+        if (PresetSharing.merge(state.sharedPresets, snapshot.shared)) cacheSharedPresets(state);
+        markPresetsMigrated(state);
+    }
+    // An old personal list can arrive after the other side has upgraded.
+    // Recover missing entries without overriding any recorded deletions.
+    if (sync.combined && PresetSharing.recoverLegacy(state.sharedPresets, sync.legacy)) cacheSharedPresets(state);
+    applyAccountPresets(state, owner === state.myDeviceId ? snapshot.list : state.personalPresets);
+}
+
+function presetMigrationPending(state) {
+    const sync = state.presetSync;
+    return sync && !sync.combined && (sync.reading || sync.timer);
+}
+
+// The first upgraded client imports both authors' revisions, including deletes.
+// A combined document already carries that history. Never write the old feeds.
+function schedulePresetMigration(state) {
+    const sync = state.presetSync;
+    if (!sync.ready || sync.combined || sync.reading || sync.timer) return;
+    if (!state.sharedPresets.size && ![...sync.legacy.values()].some(list => list.length)) return;
+
+    const authors = ["A", "B"];
+    const client = state.client;
+    function readNext() {
+        if (state.presetSync !== sync || !client.connected) return;
+        clearTimeout(sync.timer);
+        sync.timer = null;
+        if (sync.reading) {
+            client.unsubscribe(sync.reading);
+            sync.reading = null;
+            sync.receiveLegacy = null;
+        }
+        if (sync.combined) return;
+        const author = authors.shift();
+        if (!author) {
+            PresetSharing.recoverLegacy(state.sharedPresets, sync.legacy);
+            cacheSharedPresets(state);
+            applyAccountPresets(state, state.personalPresets);
+            publishPresets(state, state.presets);
+            return;
+        }
+        // Read one temporary topic at a time for brokers with tight limits.
+        const topic = buildAccountTopic(state.delim, state.mqttUser, author, "shared_presets");
+        sync.reading = topic;
+        sync.receiveLegacy = msg => {
+            try {
+                const records = JSON.parse(msg);
+                if (Array.isArray(records)) {
+                    PresetSharing.merge(state.sharedPresets, records.filter(r => r?.by === author));
+                }
+            } catch (e) {
+                console.warn("Invalid legacy preset data", e);
+            }
+            readNext();
+        };
+        client.subscribe(topic, { qos: 1 }, (err, granted) => {
+            if (state.presetSync !== sync || sync.reading !== topic) return;
+            if (err || granted?.[0]?.qos === 128) readNext();
+            // MQTT has no notification for an empty retained topic.
+            else sync.timer = setTimeout(readNext, 1500);
+        });
+    }
+    // Let both regular retained snapshots arrive before trying legacy feeds.
+    sync.timer = setTimeout(readNext, 500);
+}
+
+// An edit and its new position are committed in the same retained publish.
+function publishPresets(state, list, change = null) {
+    if (!change) applyAccountPresets(state, list);
     if (!state.client.connected) return;
+    const snapshot = PresetSharing.pack(list, state.sharedPresets, change);
     const topic = buildAccountTopic(state.delim, state.mqttUser, state.myDeviceId, "presets");
-    state.client.publish(topic, JSON.stringify(state.presets), { retain: true, qos: 1 }, err => {
-        if (err) showToast("Could not sync your signal list.", "error");
+    state.client.publish(topic, JSON.stringify(snapshot), { retain: true, qos: 1 }, err => {
+        if (backgroundMqttClients[state.uid] !== state) return;
+        const active = isActiveAccountUid(state.uid);
+        if (change) {
+            state.pendingPreset = false;
+            if (active) setPresetSaving(false);
+        }
+        if (err) {
+            if (active) showToast("Could not sync your signal list.", "error");
+            return;
+        }
+        markPresetsMigrated(state);
+        if (!change) return;
+        if (PresetSharing.merge(state.sharedPresets, [change])) cacheSharedPresets(state);
+        const latest = state.sharedPresets.get(change.id);
+        if (latest?.revision !== change.revision || latest.by !== change.by) {
+            if (active) showToast("This signal changed on another device. Please reopen it.", "error");
+            return;
+        }
+        applyAccountPresets(state, list);
+        if (active) closePresetModal();
     });
 }
 
@@ -2659,7 +2764,7 @@ function commitPreset(item) {
     const state = backgroundMqttClients[getActiveAccountUid()];
     const index = presets.findIndex(p => p.id === editingPresetId);
     const original = presets[index];
-    if (!state || state.pendingPreset) {
+    if (!state || state.pendingPreset || presetMigrationPending(state)) {
         showToast("Please wait for the signal list to sync.", "error");
         return;
     }
@@ -2681,7 +2786,7 @@ function commitPreset(item) {
         return;
     }
 
-    if (!state.client.connected || !state.sharedReady) {
+    if (!state.client.connected || !state.presetSync?.ready) {
         showToast("Shared signals need a connection to both MQTT preset topics. Try again when connected.", "error");
         return;
     }
@@ -2689,30 +2794,9 @@ function commitPreset(item) {
     const id = item?.id || original.id;
     const change = PresetSharing.change(state.sharedPresets, state.myDeviceId, id, item?.shared ? item : null);
     if (item?.shared) item.sharedSince = original?.sharedSince ?? change.revision;
-    const snapshot = new Map(state.sharedPresets);
-    snapshot.set(id, change);
-    const outgoing = [...snapshot.values()].filter(r => r.by === state.myDeviceId);
-    const topic = buildAccountTopic(state.delim, state.mqttUser, state.myDeviceId, "shared_presets");
     state.pendingPreset = true;
     setPresetSaving(true);
-    state.client.publish(topic, JSON.stringify(outgoing), { retain: true, qos: 1 }, err => {
-        state.pendingPreset = false;
-        if (backgroundMqttClients[state.uid] !== state) return;
-        const active = isActiveAccountUid(state.uid);
-        if (active) setPresetSaving(false);
-        if (err) {
-            if (active) showToast("Could not sync this shared signal. Please try again.", "error");
-            return;
-        }
-        receiveSharedPresets(state, [change]);
-        const latest = state.sharedPresets.get(id);
-        if (latest?.revision !== change.revision || latest.by !== change.by) {
-            if (active) showToast("This signal changed on another device. Please reopen it.", "error");
-            return;
-        }
-        publishPresets(state, next);
-        if (active) closePresetModal();
-    });
+    publishPresets(state, next, change);
 }
 
 // ==========================================================================
@@ -4490,7 +4574,11 @@ function saveNewPresetsOrder() {
     }).filter(Boolean);
 
     const state = backgroundMqttClients[getActiveAccountUid()];
-    if (state && newOrder.length === presets.length) publishPresets(state, newOrder);
+    if (!state || state.pendingPreset || presetMigrationPending(state)) {
+        renderPresets();
+        return;
+    }
+    if (newOrder.length === presets.length) publishPresets(state, newOrder);
 }
 
 function updateGroupTileName(uid, name) {
