@@ -1,6 +1,6 @@
 .symbols { position: absolute; width: 0; height: 0; }
 .catalog { padding-block: 28px var(--space); }
-.catalog svg, #viewer svg {
+.catalog svg, #viewer svg, #phone svg, #ar-overlay svg {
     width: 20px;
     height: 20px;
     fill: none;
@@ -62,7 +62,7 @@ article:target .poster { outline: 2px solid var(--accent); outline-offset: 3px; 
 
 /* The same canvas and controls are reused for every model. */
 html:has(dialog[open]) { overflow: hidden; }
-#viewer {
+#viewer, #phone {
     padding: 0;
     width: min(660px, 95vw);
     max-height: 96dvh;
@@ -80,15 +80,18 @@ html:has(dialog[open]) { overflow: hidden; }
     justify-content: space-between;
     flex-wrap: wrap;
 }
-.viewer-head { padding: 12px 14px 12px 22px; }
+.viewer-head { padding: 9px 14px 9px 22px; justify-content: flex-start; flex-wrap: nowrap; }
 #lamp-name { font-size: 1.45rem; }
-#viewer button { display: grid; place-items: center; border-radius: 9px; min-width: 42px; height: 42px; }
-#viewer button:hover { background: var(--tint); color: var(--accent); }
-.stage { display: grid; place-items: center; position: relative; background: var(--subtle); }
+#lamp-height { font-size: .86rem; color: var(--text-dim); }
+#close { margin-left: auto; }
+#close:focus-visible { outline-offset: -3px; }
+#close, #phone button, .zoom button, #viewer [data-hardware] { display: grid; place-items: center; border-radius: 9px; min-width: 42px; height: 42px; }
+#close:hover, #phone button:hover, .zoom button:hover, #viewer [data-hardware]:hover { background: var(--tint); color: var(--accent); }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; position: relative; background: var(--subtle); }
 .stage [role="status"] { position: absolute; text-align: center; padding-inline: 60px; pointer-events: none; }
-canvas {
+.stage canvas {
     display: block;
-    width: min(100%, 57dvh, 535px);
+    width: min(100%, clamp(195px, 100dvh - 344px, 496px));
     height: auto;
     touch-action: none;
     cursor: grab;
@@ -96,13 +99,68 @@ canvas {
 }
 canvas:active { cursor: grabbing; }
 .zoom { position: absolute; top: 12px; right: 12px; background: var(--panel); border-radius: 10px; }
-#controls-help { text-align: center; padding: 13px; font-size: .875rem; }
-.viewer-controls { padding: 0 20px 18px; font-size: .95rem; }
+#controls-help { text-align: center; padding: 9px 14px; font-size: .84rem; line-height: 1.4; }
+.viewer-controls { padding: 14px 20px 18px; font-size: .95rem; }
 .viewer-controls [role="group"] { display: flex; padding: 3px; border-radius: 11px; background: var(--subtle); }
 #viewer [data-hardware] { padding-inline: 16px; height: 38px; font-weight: 600; }
-#viewer [aria-pressed="true"] { background: var(--text); color: var(--bg); }
+#viewer [data-hardware][aria-pressed="true"] { background: var(--text); color: var(--bg); }
 .viewer-controls label { cursor: pointer; min-height: 42px; }
 #base-only { width: 18px; height: 18px; }
+#appearance { padding: 6px 20px 10px; border-block: 1px solid var(--line); background: var(--panel); }
+.finish, #light, #palette, .ar-actions { display: flex; align-items: center; justify-content: space-between; }
+.finish { font-size: .92rem; font-weight: 650; }
+#color-name { color: var(--text-dim); font-weight: 450; margin-left: .4em; }
+#light { gap: 6px; font-size: .875rem; border-radius: 9px; min-height: 36px; padding-inline: 10px; background: var(--subtle); }
+#light[aria-pressed="true"] { color: #743200; background: #ffe6b1; }
+#palette { gap: 4px; margin-top: 4px; }
+#palette button, .custom-color {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    position: relative;
+}
+#palette button::before, .custom-color::before {
+    content: "";
+    position: absolute;
+    inset: 5px;
+    border: 1px solid #0002;
+    border-radius: 6px;
+    background: var(--swatch);
+}
+#palette button:hover, .custom-color:hover { background: var(--subtle); }
+#palette [aria-pressed="true"], .custom-color.selected { box-shadow: inset 0 0 0 2px var(--text); }
+.custom-color { --swatch: linear-gradient(110deg, #ffbbaa, #ffe18f, #98e5c6, #9ad6ff, #d7b5fa); }
+#custom-color { cursor: pointer; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.custom-color:focus-within { outline: 3px solid var(--accent); outline-offset: 3px; }
+.custom-color svg { position: relative; color: #232321; }
+#phone { width: min(356px, 95vw); padding: 26px 24px 24px; text-align: center; font-size: .95rem; line-height: 1.45; }
+#phone::backdrop { background: #11121399; }
+#phone button { position: absolute; top: 8px; right: 8px; }
+#phone h3 { margin: 0 22px 16px; }
+#phone img { border-radius: 10px; margin: 0 auto 14px; image-rendering: pixelated; }
+#phone a { display: inline-block; margin-top: 10px; font-weight: 600; }
+#ar-message { padding: 0 18px 14px; font-size: .88rem; line-height: 1.4; }
+@media (pointer: coarse), (max-width: 530px) {
+    #controls-help span { display: none; }
+}
+
+/* The WebXR compositor supplies the camera and the rendered lamp. */
+#ar-overlay {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+    background: transparent;
+    touch-action: none;
+}
+#ar-overlay #appearance { align-self: center; width: min(100%, 460px); padding: 10px; border: 0; border-radius: var(--radius); }
+#ar-surface { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 12px; padding-block: 14px; }
+#ar-guide { padding: 8px 14px; background: #161615da; border-radius: 12px; color: white; font-size: .92rem; text-align: center; pointer-events: none; }
+#ar-place { margin-top: auto; }
 @media (max-width: 1060px) {
     .design-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -116,4 +174,19 @@ canvas:active { cursor: grabbing; }
     .zoom { top: 6px; right: 6px; }
     .viewer-controls { padding-inline: 12px; gap: 4px; font-size: .875rem; }
     #viewer [data-hardware] { padding-inline: 10px; }
+    #appearance { padding-inline: 12px; }
+    #palette { gap: 0; }
+    #palette button::before, .custom-color::before { inset: 5px 4px; }
+    .viewer-head { padding: 6px 8px 6px 14px; }
+    #lamp-name { font-size: 1.24rem; }
+    #lamp-height { font-size: .8rem; }
+}
+@media (max-width: 530px) {
+    .stage canvas { width: min(100%, clamp(184px, 100dvh - 328px, 440px)); }
+}
+@media (orientation: landscape) and (max-height: 485px) {
+    #ar-overlay #appearance { display: flex; align-items: center; gap: 12px; width: min(100%, 620px); }
+    #ar-overlay .finish > span { display: none; }
+    #ar-overlay #palette { flex: 1; margin-top: 0; }
+    #ar-surface { padding-block: 5px; }
 }

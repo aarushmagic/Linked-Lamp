@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta name="description" content="Explore Linked Lamp designs in 3D and download printable STEP files for a 100 mm PCB or a 67 mm NeoPixel ring.">
+    <meta name="description" content="Explore Linked Lamp designs in 3D, preview them on your table in AR and download printable STEP files for a 100 mm PCB or a 67 mm NeoPixel ring.">
     <title>Lamp designs | Linked Lamp</title>
     <link rel="icon" type="image/png" href="images/logo.png">
     <link rel="preload" href="fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -13,6 +13,7 @@
     <script src="site.js" defer></script>
     <script src="designs.js" defer></script>
     <script src="lamp-viewer.js" defer></script>
+    <script src="lamp-ar.js" defer></script>
 </head>
 <body class="designs">
     <a href="#main" class="skip">Skip to content</a>
@@ -51,7 +52,7 @@
         <header class="introduction">
             <div>
                 <h1>Lamp designs <span id="count"></span></h1>
-                <p class="lead">Select a lamp to rotate it in 3D. Download the STEP files for a 100 mm PCB or a 67 mm NeoPixel ring.</p>
+                <p class="lead">Select a lamp to rotate it in 3D and try different base colors. Download the STEP files for a 100 mm PCB or a 67 mm NeoPixel ring.</p>
             </div>
             <label class="jump">
                 <select aria-label="Jump to design">
@@ -88,6 +89,7 @@
     <dialog id="viewer" aria-labelledby="lamp-name" aria-describedby="controls-help">
         <div class="viewer-head">
             <h2 id="lamp-name"></h2>
+            <span id="lamp-height"></span>
             <button type="button" id="close" aria-label="Close 3D view" autofocus>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
             </button>
@@ -105,9 +107,27 @@
                 <button id="reset" aria-label="Reset view" title="Reset view">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8m0-6v6h6"/></svg>
                 </button>
+                <button id="ar-button" type="button" aria-label="View in AR" title="View in AR" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4M12 6l5.5 3v6L12 18l-5.5-3V9L12 6Zm0 12v-6L6.5 9M12 12l5.5-3"/></svg>
+                </button>
             </div>
         </div>
-        <p id="controls-help">Drag or use the arrow keys to rotate. Scroll or use + and − to zoom.</p>
+        <p id="controls-help">Drag<span> or use the arrow keys</span> to rotate. Use + and −<span> or scroll</span> to zoom.</p>
+        <div id="appearance">
+            <div class="finish">
+                <span>Base color <span id="color-name"></span></span>
+                <button type="button" id="light" aria-pressed="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 4-4 7z"/></svg>
+                    <span>Light off</span>
+                </button>
+            </div>
+            <div id="palette" role="group" aria-label="Base color">
+                <label class="custom-color" title="Custom color">
+                    <input type="color" id="custom-color" aria-label="Custom base color">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8l7 7m-6-6 6-6a3 3 0 0 1 5 5l-6 6m-4-4-8 8-1 4 4-1 8-8"/></svg>
+                </label>
+            </div>
+        </div>
         <div class="viewer-controls">
             <div role="group" aria-label="Preview hardware">
                 <button data-hardware="pcb">PCB</button>
@@ -115,7 +135,31 @@
             </div>
             <label><input id="base-only" type="checkbox"> Base only</label>
         </div>
+        <p id="ar-message" role="status" hidden></p>
     </dialog>
+
+    <dialog id="phone" aria-labelledby="phone-title" aria-describedby="phone-help">
+        <form method="dialog">
+            <button aria-label="Close QR code" autofocus>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+        </form>
+        <h3 id="phone-title">View on your phone</h3>
+        <img alt="QR code for this lamp in AR" hidden>
+        <p id="phone-help">Scan with your phone’s camera, then tap the AR icon below the reset arrow.</p>
+        <a id="phone-link" hidden>Open preview link</a>
+    </dialog>
+
+    <div id="ar-overlay" hidden>
+        <div class="ar-actions">
+            <button type="button" id="ar-exit" class="btn outline-btn">Exit AR</button>
+            <button type="button" id="ar-reset" class="btn outline-btn" disabled>Reset placement</button>
+        </div>
+        <div id="ar-surface">
+            <p id="ar-guide" role="status"></p>
+            <button type="button" id="ar-place" class="btn primary-btn" hidden>Place lamp</button>
+        </div>
+    </div>
 
     <footer class="site-footer">
         <div class="wrap">

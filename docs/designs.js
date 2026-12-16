@@ -1,30 +1,30 @@
 // Height in mm, preview color and viewing angle match the assembled STEP models.
 const designs = [
-    { name: 'Standard', height: 108.4, color: '#29628c', easy: true,
+    { name: 'Standard', height: 108.44, color: '#29628c', easy: true,
         description: 'The original straight-sided hexagon with a recessed logo.' },
     { name: 'Crystal', height: 129.24, color: '#514f93',
         description: 'A compact shade with sharply cut diamond facets.' },
-    { name: 'Crystal II', height: 141.2, color: '#5848a3', easy: true,
+    { name: 'Crystal II', height: 141.24, color: '#5848a3', easy: true,
         description: 'Broad crystal facets taper to a flat crown.' },
-    { name: 'Twist', height: 125.2, color: '#b55c16', easy: true,
+    { name: 'Twist', height: 125.24, color: '#b55c16', easy: true,
         description: 'Six smooth faces turn 34° from base to top.' },
-    { name: 'Infinity', height: 180.2, color: '#2c5e9e', easy: true,
+    { name: 'Infinity', height: 180.24, color: '#2c5e9e', easy: true,
         description: 'A tall, twisting shade with a narrow waist.' },
     { name: 'Fanfold', height: 107.24, color: '#a45522', easy: true,
         description: 'Thirty pleats fan out from a hexagonal base.' },
-    { name: 'Stack', height: 81.2, color: '#007776', easy: true,
+    { name: 'Stack', height: 81.24, color: '#007776', easy: true,
         description: 'The included hex collar keeps stacked lamps aligned.' },
     { name: 'Relay', height: 78.04, color: '#19705e',
         description: 'Raised hex rings slot into the base of the next lamp.' },
-    { name: 'Hug', height: 103.2, color: '#c85434', angle: 210, easy: true,
+    { name: 'Hug', height: 103.24, color: '#c85434', angle: 210, easy: true,
         description: 'Two curved arms wrap around a rounded shade.' },
-    { name: 'Heartbeat', height: 107.2, color: '#aa193f', angle: 230, easy: true,
+    { name: 'Heartbeat', height: 107.24, color: '#aa193f', angle: 230, easy: true,
         description: 'A pulse line runs around the base below a beveled shade.' },
-    { name: 'Heart', height: 134.2, color: '#ad355c', angle: 196, easy: true,
+    { name: 'Heart', height: 134.24, color: '#ad355c', angle: 196, easy: true,
         description: 'A hexagonal shade opens into a heart at the top.' },
     { name: 'Sweetheart', height: 112.24, color: '#b03352', angle: 196,
         description: 'A recessed heart outlines the top of the shade.' },
-    { name: 'Better Together', height: 131.4, color: '#983758', angle: 344, easy: true,
+    { name: 'Better Together', height: 131.44, color: '#983758', angle: 344, easy: true,
         description: 'Print two sets with the included canopy to form a heart.' }
 ];
 
@@ -42,8 +42,12 @@ function downloadLink(design, slug, hardware) {
         </a>`;
 }
 
+function designSlug(design) {
+    return design.name.toLowerCase().replaceAll(' ', '-');
+}
+
 for (const design of designs) {
-    const slug = design.name.toLowerCase().replaceAll(' ', '-');
+    const slug = designSlug(design);
     const row = document.createElement('article');
     row.id = slug;
     const fileCount = slug === 'stack' || slug === 'better-together' ? 3 : 2;

@@ -46,6 +46,15 @@ You'll need an **ESP32-WROOM** dev board, a **TTP223** touch sensor, and a 3D-pr
 
 Both options produce nearly identical lamps. Any Linked Lamp can connect to any other Linked Lamp regardless of which method was used.
 
+### Preview a lamp on your table
+
+Open [Lamp designs](https://www.linkedlamp.com/designs.html), select a design and tap the **AR cube icon** below the reset arrow. On a computer, scan the QR code in the popup with your phone, then tap the same icon. The link carries the design, hardware, base color, light setting and base-only selection.
+
+- **Android** — In Chrome on a compatible phone, slowly scan a well-lit table. Tap **Place lamp**, drag to move it and twist with two fingers to rotate it. Use **Reset placement** to scan again.
+- **iPhone** — Safari opens Quick Look. Use its configuration menu to switch colors and light settings when available. For a custom color or a new placement, return to the preview, adjust the controls and tap the AR icon again.
+
+The AR model uses the dimensions of the assembled STEP mesh at 1:1 scale. Tracking can drift, especially on glass or featureless surfaces. Use the listed measurements to check tight clearances. The 3D preview also works without camera access.
+
 ### Wiring
 
 | Signal | GPIO |

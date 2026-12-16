@@ -5,6 +5,15 @@ const context = canvas.getContext('2d');
 const statusText = viewer.querySelector('[role=status]');
 const baseOnly = viewer.querySelector('#base-only');
 const hardwareButtons = viewer.querySelectorAll('[data-hardware]');
+const appearance = viewer.querySelector('#appearance');
+const light = viewer.querySelector('#light');
+const palette = viewer.querySelector('#palette');
+const customColor = viewer.querySelector('#custom-color');
+const filamentColors = {
+    Graphite: '#353538', Porcelain: '#f5f2e9', Sand: '#d5b591',
+    Terracotta: '#c95734', Rose: '#bb395d', Spruce: '#237864', Cobalt: '#3659af'
+};
+let currentSlug, illuminated, swatches;
 const size = canvas.width;
 const frame = context.createImageData(size, size);
 const depth = new Float32Array(size * size);
@@ -41,6 +50,17 @@ function fitModel() {
         }
     }
     const center = low.map((v, i) => (v + high[i]) / 2);
+    const height = (high[2] - low[2]) / 100;
+    viewer.querySelector('#lamp-height').textContent = height + ' mm tall';
+    const footprint = [];
+    const base = model[hardware];
+    for (let i = 0; i < base.length; i += 3) {
+        const a = 3 * base[i], b = 3 * base[i + 1], c = 3 * base[i + 2];
+        if (model.points[a+2] === low[2] && model.points[b+2] === low[2] && model.points[c+2] === low[2]) {
+            footprint.push(a, b, c);
+        }
+    }
+    model.footprint = footprint;
     let radius = 0;
     for (const indices of parts) {
         for (const index of indices) {
@@ -80,6 +100,25 @@ function draw() {
         drawPart(model.diffuser, null);
     }
     context.putImageData(frame, 0, 0);
+
+    // Project the contact shadow onto the same plane as the bottom of the base.
+    if (pitch > 0) {
+        context.save();
+        context.globalCompositeOperation = 'destination-over';
+        context.fillStyle = '#1d161033';
+        context.shadowBlur = 38 * zoom;
+        context.shadowColor = '#1d16108a';
+        context.beginPath();
+        for (let i = 0; i < model.footprint.length; i += 3) {
+            const a = model.footprint[i], b = model.footprint[i+1], c = model.footprint[i+2];
+            context.moveTo(projected[a], projected[a+1]);
+            context.lineTo(projected[b], projected[b+1]);
+            context.lineTo(projected[c], projected[c+1]);
+            context.closePath();
+        }
+        context.fill();
+        context.restore();
+    }
 }
 
 function drawPart(indices, color) {
@@ -98,9 +137,9 @@ function drawPart(indices, color) {
         const light = (-.64 * nx - .69 * ny + .33 * area) / Math.sqrt(nx * nx + ny * ny + area * area);
         const white = 255 * (.91 + .15 * light);
         const tint = .86 + .42 * light;
-        const red = color ? 12 + color[0] * tint : white;
-        const green = color ? 12 + color[1] * tint : white;
-        const blue = color ? 12 + color[2] * tint : white;
+        const red = color ? 12 + color[0] * tint : illuminated ? 255 : white;
+        const green = color ? 12 + color[1] * tint : illuminated ? 226 + 26 * light : white;
+        const blue = color ? 12 + color[2] * tint : illuminated ? 157 + 58 * light : white;
 
         // Interpolate depth inside each triangle using barycentric coordinates.
         const left = Math.max(0, Math.ceil(Math.min(x, p[b], p[c])));
@@ -145,16 +184,55 @@ function chooseHardware(id) {
     fitModel();
 }
 
-function openLamp(design, slug, preferred) {
+function setColor(hex) {
+    customColor.value = hex;
+    designColor = hex.slice(1).match(/../g).map(value => parseInt(value, 16));
+    let selected;
+    for (const button of palette.querySelectorAll('button')) {
+        const match = button.dataset.color === hex;
+        button.setAttribute('aria-pressed', match);
+        if (match) selected = button.title;
+    }
+    customColor.parentElement.classList.toggle('selected', !selected);
+    appearance.querySelector('#color-name').textContent = selected || hex.toUpperCase();
+    redraw();
+}
+
+function setLight(on) {
+    illuminated = on;
+    light.disabled = baseOnly.checked;
+    light.setAttribute('aria-pressed', on && !light.disabled);
+    light.querySelector('span').textContent = on && !light.disabled ? 'Light on' : 'Light off';
+    redraw();
+}
+
+function openLamp(design, slug, preferred, options = {}) {
+    currentSlug = slug;
+    model = null;
+    prepareAR();
     viewer.querySelector('#lamp-name').textContent = design.name;
     statusText.textContent = 'Loading 3D view…';
     context.clearRect(0, 0, size, size);
-    designColor = design.color.slice(1).match(/../g).map(hex => parseInt(hex, 16));
+    swatches = { Original: design.color, ...filamentColors };
+    palette.querySelectorAll('button').forEach(button => button.remove());
+    for (const [name, color] of Object.entries(swatches)) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.title = name;
+        button.setAttribute('aria-label', name);
+        button.dataset.color = color;
+        button.style.setProperty('--swatch', color);
+        button.onclick = () => setColor(color);
+        palette.insertBefore(button, customColor.parentElement);
+    }
     defaultAngle = design.angle ?? 215;
-    baseOnly.checked = false;
+    baseOnly.checked = !!options.baseOnly;
+    setColor(options.color || design.color);
+    setLight(!!options.light);
     chooseHardware(preferred);
     resetView();
     viewer.showModal();
+    viewer.scrollTop = 0;
 
     // Browsers block fetch() between local files. Each generated classic
     // script attaches its data only to its own script element, with no globals.
@@ -171,6 +249,7 @@ function openLamp(design, slug, preferred) {
             model = readMesh(bytes.buffer);
             fitModel();
             statusText.textContent = '';
+            lampReady();
         } catch (error) {
             console.error('Failed to load', script.src, error);
             statusText.textContent = 'The 3D preview is unavailable. You can still download the STEP files.';
@@ -184,21 +263,24 @@ viewer.querySelector('#close').onclick = () => viewer.close();
 // Handle a tap that starts and ends on the same control exactly once.
 viewer.addEventListener('touchend', event => {
     const control = event.target.closest('button, label');
-    if (!control || event.touches.length) return;
+    if (!control || control.contains(customColor) || event.touches.length) return;
     const { clientX, clientY } = event.changedTouches[0];
     if (!control.contains(document.elementFromPoint(clientX, clientY))) return;
     event.preventDefault();
     control.click();
 }, { passive: false });
 
-viewer.addEventListener('click', event => {
-    if (event.target !== viewer) return;
-    const bounds = viewer.getBoundingClientRect();
-    if (event.clientX < bounds.left || event.clientX > bounds.right ||
-        event.clientY < bounds.top || event.clientY > bounds.bottom) viewer.close();
-});
+for (const dialog of document.querySelectorAll('#viewer, #phone')) {
+    dialog.addEventListener('click', event => {
+        if (event.target !== dialog) return;
+        const bounds = dialog.getBoundingClientRect();
+        if (event.clientX < bounds.left || event.clientX > bounds.right ||
+            event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
+    });
+}
 viewer.addEventListener('close', () => {
-    if (viewer.open) return;
+    if (viewer.open || !arOverlay.hidden) return;
+    closeARPreview();
     request?.remove();
     request = null;
     drag = null;
@@ -206,7 +288,10 @@ viewer.addEventListener('close', () => {
 });
 
 hardwareButtons.forEach(button => button.onclick = () => chooseHardware(button.dataset.hardware));
+customColor.oninput = () => setColor(customColor.value);
+light.onclick = () => setLight(!illuminated);
 baseOnly.onchange = () => {
+    setLight(illuminated);
     fitModel();
     resetView();
 };
