@@ -21,6 +21,7 @@ import re
 import datetime
 import argparse
 import subprocess
+import tempfile
 
 # Ensure UTF-8 output on Windows consoles
 if hasattr(sys.stdout, "reconfigure"):
@@ -326,12 +327,15 @@ def compile_firmware(is_beta=False):
         # Filesystem image is only needed for stable browser flasher packages
         if not is_beta:
             print(f"  Building filesystem image ({hw})...")
-            result = subprocess.run(
-                [pio_cmd, "run", "-t", "buildfs"],
-                cwd=fw_dir,
-                capture_output=False,
-                shell=True
-            )
+            # Browser setup supplies config over serial. Never package a
+            # developer's data/config.json or reuse a private LittleFS image.
+            with tempfile.TemporaryDirectory() as empty_data:
+                result = subprocess.run(
+                    [pio_cmd, "run", "-t", "buildfs"],
+                    cwd=fw_dir,
+                    env={**os.environ, "PLATFORMIO_DATA_DIR": empty_data},
+                    shell=True
+                )
             if result.returncode != 0:
                 print(f"  ✗ ERROR: Filesystem build failed for {hw}")
                 sys.exit(1)
@@ -394,6 +398,9 @@ def copy_artifacts(is_beta=False, beta_version=None):
             littlefs_src = os.path.join(BUILD_DIR, "littlefs.bin")
             littlefs_dest = os.path.join(FLASH_DIR, "littlefs_template.bin")
             if not littlefs_found and os.path.isfile(littlefs_src):
+                with open(littlefs_src, "rb") as image:
+                    if b"config.json" in image.read():
+                        sys.exit("Refusing to package a LittleFS image containing device config.")
                 shutil.copy2(littlefs_src, littlefs_dest)
                 size_kb = os.path.getsize(littlefs_dest) / 1024
                 print(f"  ✓ littlefs_template.bin ({size_kb:.1f} KB) ← pulled from {hw}")

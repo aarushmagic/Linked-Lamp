@@ -24,6 +24,7 @@
 - **Color Pick Confirmation** — After hold-release color selection, lamp flashes the picked color for 3 seconds
 - **Color Cycle Presets** — Send multi-color animated sequences from the web app with configurable hold and transition times
 - **Virtual Bonfire Mode** — Share a synchronized, organic flickering campfire with your partner from the web app, stoked by adding logs
+- **Co-Pomodoro** — Share a focus timer with sapphire lighting for work, gently pulsing peach for breaks, and a golden completion glow
 - **Customizable** — Set your default color, lamp-on duration (1–30 min), and max brightness
 - **Nighttime Mode** — Schedule quiet hours with timezone-aware NTP-based timing; reduce brightness or keep the lamp fully off
 - **Web App** — Send signals, manage presets, adjust settings, and check for updates from your phone
@@ -89,6 +90,22 @@ For developers who want to modify the firmware or use a custom MQTT broker:
 5. **Upload** (→ arrow in the bottom bar) to flash firmware
 6. Repeat for the second lamp with `device_id` set to `"B"`
 
+### Shared connections in 1.0.5
+
+Update both lamps, any supplementary lamps, and all copies of the web app together. End any active session before upgrading. Earlier firmware uses separate topics and cannot join a 1.0.5 session.
+
+Both sides of a pair need read and write access to one retained MQTT topic, `linkedlamp/connections` or `<username>/f/ll_connections` for the underscore format. Once all devices are updated, the A and B bonfire and pomodoro feeds can be retired. Ordinary signals, settings and OTA updates keep their existing topics.
+
+| Retained payload | Effect |
+| --- | --- |
+| `BONFIRE:<lastLogMs>` | Start the fire or add a log. The fire expires after an hour. |
+| `POMO:<startMs>:<totalMin>:<workMin>:<breakMin>` | Start or resume the same timer on both lamps and every connected app. |
+| `OFF` or `OFF:NIGHT` | End the active session manually or for night mode. |
+
+Timestamps are Unix milliseconds. Each new session replaces the previous one. Reconnecting clients calculate the current phase from the retained timestamp and ignore expired sessions. Recovery after power loss requires broker retention and a synchronized lamp clock.
+
+Run `node --test tests/connections.test.cjs` to exercise both topic formats with simulated clients.
+
 ### First Boot
 
 On first power-up, the lamp creates a Wi-Fi network called **"Linked Lamp Setup"**. Connect from your phone, select your home network, and enter the password. The lamp will remember it across restarts.
@@ -107,7 +124,7 @@ After the first visit, credentials are saved — you can just open the page norm
 | Action | What Happens |
 |---|---|
 | **Single Tap** | Sends your default color to the other lamp. Flashes the sent color for 1 second as confirmation. |
-| **Double Tap** | Turns off your lamp (if it's on). If Virtual Bonfire mode is active, extinguishes the fire for both lamps. |
+| **Double Tap** | Turns off your lamp or ends the shared Bonfire or Co-Pomodoro session for both lamps. |
 | **5+ Taps** | Resets WiFi settings (only works when lamp is off). Flashes red before restarting. |
 | **Hold 1.5s+** | Cycles through all colors (~6 seconds per full rotation). Lift your finger to pick — the lamp flashes your selection for 3 seconds, then saves it as your new default. |
 

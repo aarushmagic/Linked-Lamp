@@ -573,6 +573,7 @@ function cleanupAccountMqttClient(uid) {
     const state = backgroundMqttClients[uid];
     if (!state) return;
 
+    clearTimeout(state.connectionTimer);
     if (state.readReceiptTimeout) {
         clearTimeout(state.readReceiptTimeout);
         state.readReceiptTimeout = null;
@@ -683,6 +684,7 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
     client.on("connect", () => {
         if (backgroundMqttClients[uid] !== state) return;
         console.log("MQTT Connected!", uid);
+        client.subscribe(connectionsTopic(delim, decoded.u), { qos: 1 });
 
         // Primary status topics
         client.subscribe(topicFor(devId, "status"));
@@ -700,12 +702,6 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
             if (!state.sharedReady) console.warn("Shared preset subscriptions unavailable", err);
         });
         client.subscribe(topicFor(pDevId, "settings"));
-        // Bonfire State Topics
-        client.subscribe(topicFor(devId, "bonfire"));
-        client.subscribe(topicFor(pDevId, "bonfire"));
-        // Co-Pomodoro State Topics
-        client.subscribe(topicFor(devId, "pomodoro"));
-        client.subscribe(topicFor(pDevId, "pomodoro"));
 
         updateGroupTileStatusUI(uid);
 
@@ -896,16 +892,8 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
                 updateStatusUI();
             }
 
-        } else if (topic === topicFor(devId, "bonfire") || topic === topicFor(pDevId, "bonfire")) {
-            handleGroupIncomingBonfireMessage(uid, msg);
-            if (isActive) {
-                handleIncomingBonfireMessage(msg);
-            }
-        } else if (topic === topicFor(devId, "pomodoro") || topic === topicFor(pDevId, "pomodoro")) {
-            handleGroupIncomingPomodoroMessage(uid, msg);
-            if (isActive) {
-                handleIncomingPomodoroMessage(msg);
-            }
+        } else if (topic === connectionsTopic(delim, decoded.u)) {
+            applyConnection(state, msg);
         }
     });
 
@@ -2365,7 +2353,7 @@ const HARDCODED_CONNECTIONS = [
     {
         id: "pomodoro",
         name: "Co-Pomodoro",
-        color: "#38bdf8",
+        color: "var(--focus)",
         icon: "timer",
         action: () => triggerPomodoroConnection()
     }
@@ -3300,13 +3288,10 @@ function switchToAccount(index) {
     const activeState = backgroundMqttClients[target.uid];
     if (activeState && activeState.bonfireActive && activeState.lastBonfireLogEpoch > 0) {
         if (Date.now() - activeState.lastBonfireLogEpoch < 60 * 60 * 1000) {
-            activateBonfire(activeState.lastBonfireLogEpoch, false, false);
+            activateBonfire(activeState.lastBonfireLogEpoch, Date.now() - activeState.lastBonfireLogEpoch < 15000, false);
         } else {
             activeState.bonfireActive = false;
             activeState.lastBonfireLogEpoch = 0;
-            if (activeState.client && activeState.client.connected) {
-                activeState.client.publish(getTopic(myDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
-            }
         }
     } else if (activeState && activeState.pomoActive && activeState.pomoStartEpoch > 0) {
         const totalMs = (activeState.pomoTotalMin || 60) * 60 * 1000;
@@ -3321,9 +3306,6 @@ function switchToAccount(index) {
         } else {
             activeState.pomoActive = false;
             activeState.pomoStartEpoch = 0;
-            if (activeState.client && activeState.client.connected) {
-                activeState.client.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-            }
         }
     }
 
@@ -4557,6 +4539,108 @@ window.toggleDefaultGroup = function (uid, event) {
     renderGroupsPage();
 };
 
+// Each pair owns one retained snapshot. Millisecond timestamps distinguish
+// rapid log additions and keep all displays on the same Pomodoro phase.
+function connectionsTopic(delim, user) {
+    return delim === "_" ? user + "/f/ll_connections" : "linkedlamp/connections";
+}
+
+function parseConnection(message, now = Date.now()) {
+    if (message === "OFF" || message === "OFF:NIGHT") return { mode: "idle" };
+    const fire = /^BONFIRE:([1-9]\d{12})$/.exec(message);
+    if (fire) {
+        const epoch = Number(fire[1]);
+        return now - epoch < 3600000 ? { mode: "fire", epoch } : { mode: "idle" };
+    }
+    const pomo = /^POMO:([1-9]\d{12}):(\d{1,3}):(\d{1,3}):(\d{1,3})$/.exec(message);
+    if (!pomo) return null;
+    const [epoch, total, work, rest] = pomo.slice(1).map(Number);
+    if (!total || total > 480 || !work || work > 240 || rest > 120) return null;
+    if (now - epoch >= total * 60000 + 5000) return { mode: "idle" };
+    return { mode: "pomo", epoch, total, work, rest };
+}
+
+function publishConnection(uid, payload) {
+    const state = backgroundMqttClients[uid];
+    if (!state?.client?.connected) {
+        showToast("Not connected to the lamp network.", "error");
+        return false;
+    }
+    state.client.publish(connectionsTopic(state.delim, state.mqttUser), payload, { retain: true, qos: 1 });
+    applyConnection(state, payload);
+    return true;
+}
+
+function applyConnection(state, payload) {
+    const session = parseConnection(payload);
+    if (!session) return;
+    const { mode, epoch, total, work, rest } = session;
+    state.bonfireActive = mode === "fire";
+    state.lastBonfireLogEpoch = state.bonfireActive ? epoch : 0;
+    state.pomoActive = mode === "pomo";
+    state.pomoStartEpoch = state.pomoActive ? epoch : 0;
+    if (state.pomoActive) {
+        state.pomoTotalMin = total;
+        state.pomoWorkMin = work;
+        state.pomoBreakMin = rest;
+    }
+
+    // Apply local actions and broker deliveries through the same path. Echoes
+    // and repeated retained packets must not restart the animation or timer.
+    if (isActiveAccountUid(state.uid)) {
+        if (isIgnitingBonfire && mode !== "idle") cancelBonfireOverlays();
+        if (state.bonfireActive) {
+            if (!bonfireState.active) {
+                activateBonfire(epoch, Date.now() - epoch < 15000, false);
+            } else if (bonfireState.lastLogEpoch !== epoch) {
+                bonfireState.lastLogEpoch = epoch;
+                bonfireState.flareStartTime = epoch;
+                bonfireState.isFlaring = Date.now() - epoch < 15000;
+                updateBonfireTimerUI();
+            }
+        } else if (state.pomoActive) {
+            if (!pomodoroState.active || pomodoroState.startEpoch !== epoch ||
+                pomodoroState.totalMin !== total || pomodoroState.workMin !== work || pomodoroState.breakMin !== rest) {
+                closePomodoroSetupModal();
+                activatePomodoro(epoch, total, work, rest, false);
+            }
+        } else {
+            if (bonfireState.active) deactivateBonfire(false);
+            if (pomodoroState.active) {
+                deactivatePomodoro(false);
+                if (payload === "OFF:NIGHT") showToast("Co-Pomodoro ended for Night Mode.");
+            }
+        }
+    }
+    if (document.getElementById("view-groups")?.classList.contains("active")) renderGroupsPage();
+    scheduleGroupTimer(state);
+}
+
+// Background accounts have no foreground countdown. Expire them locally
+// without overwriting a newer retained session on the broker.
+function scheduleGroupTimer(state) {
+    clearTimeout(state.connectionTimer);
+    if (!state.pomoActive && !state.bonfireActive) return;
+    const end = state.pomoActive
+        ? state.pomoStartEpoch + state.pomoTotalMin * 60000 + 5000
+        : state.lastBonfireLogEpoch + 3600000;
+    const remaining = end - Date.now();
+    if (remaining <= 0) {
+        if (!isActiveAccountUid(state.uid)) applyConnection(state, "OFF");
+        return;
+    }
+    if (state.pomoActive && document.getElementById("view-groups")?.classList.contains("active")) {
+        const button = document.querySelector(`.group-card[data-uid="${state.uid}"] .group-pomo-view-btn`);
+        if (button) {
+            const m = computePomodoroMetrics(state.pomoStartEpoch, state.pomoTotalMin, state.pomoWorkMin, state.pomoBreakMin);
+            const phase = m.isComplete ? "Done" : m.isWork ? "Focus" : "Break";
+            if (button.classList.contains("break-phase") !== (phase === "Break")) renderGroupsPage();
+            else button.querySelector("span").textContent = phase + " · " + formatMinSec(m.phaseRemainingMs);
+        }
+    }
+    state.connectionTimer = setTimeout(() => scheduleGroupTimer(state), state.pomoActive ? Math.min(remaining, 1000) : remaining);
+}
+
 // =============================================================================
 // Virtual Bonfire (Co-Presence Glow) Implementation
 // =============================================================================
@@ -4675,29 +4759,7 @@ function startBonfireIgnition() {
     LampScenes.transition("ignite", () => {
         isIgnitingBonfire = false;
         if (localStorage.getItem("ll_uid") !== ignitionUid) return;
-        if (!mqttClient || !mqttClient.connected) {
-            showToast("Cannot light bonfire: MQTT is not connected.", "error");
-            return;
-        }
-        const nowSec = Math.floor(Date.now() / 1000);
-        const payload = `ON:${nowSec}`;
-
-        // If Co-Pomodoro was active, clear its retained topic cleanly first
-        if (pomodoroState.active) {
-            mqttClient.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-            mqttClient.publish(getTopic(partnerDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-            deactivatePomodoro(false);
-        }
-
-        // Retained topic publish so lamps and reconnecting clients restore state
-        mqttClient.publish(getTopic(myDeviceId, "bonfire"), payload, { retain: true, qos: 1 });
-        mqttClient.publish(getTopic(partnerDeviceId, "bonfire"), payload, { retain: true, qos: 1 });
-
-        // Direct triggers for zero-latency execution
-        mqttClient.publish(getTopic(myDeviceId, "color_trigger"), "BONFIRE:START");
-        mqttClient.publish(getTopic(partnerDeviceId, "color_trigger"), "BONFIRE:START");
-
-        activateBonfire(nowSec * 1000, true);
+        if (!publishConnection(ignitionUid, "BONFIRE:" + Date.now())) return;
         switchTab("partner");
     });
 }
@@ -4729,17 +4791,8 @@ function activateBonfire(logEpochMs, isFlare = true, refreshGroups = true) {
     }
     bonfireState.active = true;
     bonfireState.lastLogEpoch = logEpochMs || Date.now();
-    if (isFlare) {
-        bonfireState.isFlaring = true;
-        bonfireState.flareStartTime = Date.now();
-    }
-
-    const activeUid = localStorage.getItem("ll_uid");
-    const activeState = activeUid ? backgroundMqttClients[activeUid] : null;
-    if (activeState) {
-        activeState.bonfireActive = true;
-        activeState.lastBonfireLogEpoch = bonfireState.lastLogEpoch;
-    }
+    bonfireState.isFlaring = isFlare;
+    bonfireState.flareStartTime = isFlare ? bonfireState.lastLogEpoch : 0;
 
     const toggle = document.getElementById("bonfireToggle");
     if (toggle) toggle.checked = true;
@@ -4891,7 +4944,7 @@ function updateBonfireTimerUI() {
 function bonfireStrength() {
     const now = Date.now();
     if (bonfireState.isFlaring) {
-        const progress = Math.min(1, (now - bonfireState.flareStartTime) / 15000);
+        const progress = Math.max(0, Math.min(1, (now - bonfireState.flareStartTime) / 15000));
         return 1 - progress * 0.25;
     }
     const minutes = (now - bonfireState.lastLogEpoch) / 60000;
@@ -4903,211 +4956,33 @@ function bonfireStrength() {
  * Does NOT update lastTapTimestamp. Spikes fire to 100% flare.
  */
 function handleAddLogFromUI() {
-    if (!mqttClient || !mqttClient.connected) {
-        showToast("Cannot add log: Not connected to lamp network.", "error");
-        return;
-    }
-
-    const nowSec = Math.floor(Date.now() / 1000);
-    const payload = `ON:${nowSec}`;
-
-    // Retained state topic
-    mqttClient.publish(getTopic(myDeviceId, "bonfire"), payload, { retain: true, qos: 1 });
-    mqttClient.publish(getTopic(partnerDeviceId, "bonfire"), payload, { retain: true, qos: 1 });
-
-    // Direct log trigger command
-    mqttClient.publish(getTopic(myDeviceId, "color_trigger"), "BONFIRE:LOG");
-    mqttClient.publish(getTopic(partnerDeviceId, "color_trigger"), "BONFIRE:LOG");
-
-    // Local flare spike
-    bonfireState.active = true;
-    bonfireState.lastLogEpoch = nowSec * 1000;
-    bonfireState.isFlaring = true;
-    bonfireState.flareStartTime = Date.now();
-
-    const activeUid = localStorage.getItem("ll_uid");
-    const activeState = activeUid ? backgroundMqttClients[activeUid] : null;
-    if (activeState) {
-        activeState.bonfireActive = true;
-        activeState.lastBonfireLogEpoch = bonfireState.lastLogEpoch;
-    }
-
-    updateBonfireTimerUI();
-    showToast("Added a log to the fire. Flames roaring strong.");
+    handleGroupAddLog(localStorage.getItem("ll_uid"));
 }
 
-/**
- * Action: User clicks "Put Out Fire" in Bonfire tab.
- * Plays the full-screen Water Bucket animation and extinguishes fire.
- */
 function handleExtinguishFromUI() {
-    const extinguishUid = localStorage.getItem("ll_uid");
-    LampScenes.transition("quench", () => {
-        if (localStorage.getItem("ll_uid") !== extinguishUid) return;
-        if (mqttClient && mqttClient.connected) {
-            mqttClient.publish(getTopic(myDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
-            mqttClient.publish(getTopic(partnerDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
-            mqttClient.publish(getTopic(myDeviceId, "color_trigger"), "BONFIRE:STOP");
-            mqttClient.publish(getTopic(partnerDeviceId, "color_trigger"), "BONFIRE:STOP");
-        }
-        const activeState = extinguishUid ? backgroundMqttClients[extinguishUid] : null;
-        if (activeState) {
-            activeState.bonfireActive = false;
-            activeState.lastBonfireLogEpoch = 0;
-        }
-        deactivateBonfire();
-    }, bonfireStrength());
+    handleGroupExtinguish(localStorage.getItem("ll_uid"));
 }
 
-/**
- * Remote or Retained Bonfire message handler on the primary MQTT connection.
- */
-function handleIncomingBonfireMessage(msg) {
-    if (msg.startsWith("ON:")) {
-        const epochSec = parseInt(msg.substring(3), 10);
-        if (isNaN(epochSec) || epochSec <= 0) return;
-
-        const epochMs = epochSec * 1000;
-        const elapsedMs = Date.now() - epochMs;
-
-        // If retained message is older than 60 minutes, clean it up
-        if (elapsedMs >= 60 * 60 * 1000) {
-            console.log("Incoming retained bonfire is older than 60m — extinguishing.");
-            if (mqttClient && mqttClient.connected) {
-                mqttClient.publish(getTopic(myDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
-            }
-            if (bonfireState.active) deactivateBonfire();
-            return;
-        }
-
-        // Active bonfire!
-        if (!bonfireState.active) {
-            activateBonfire(epochMs, false);
-        } else {
-            // Log was added remotely
-            bonfireState.lastLogEpoch = epochMs;
-            bonfireState.isFlaring = true;
-            bonfireState.flareStartTime = Date.now();
-            updateBonfireTimerUI();
-        }
-    } else if (msg === "OFF" || msg.startsWith("OFF:")) {
-        if (bonfireState.active) {
-            deactivateBonfire();
-        }
-    }
-}
-
-/**
- * Groups Page Actions & Synchronization
- */
 function handleGroupBonfireTap(uid) {
     handleGroupAddLog(uid);
 }
 
 function handleGroupAddLog(uid, event) {
-    if (event) event.stopPropagation();
-
-    // If this is currently the active account, route through primary handler
-    const activeUid = localStorage.getItem("ll_uid");
-    if (uid === activeUid) {
-        handleAddLogFromUI();
-        return;
+    event?.stopPropagation();
+    if (!backgroundMqttClients[uid]?.bonfireActive) return;
+    if (publishConnection(uid, "BONFIRE:" + Date.now())) {
+        showToast("Added a log to the fire.");
     }
-
-    const state = backgroundMqttClients[uid];
-    if (!state || !state.client || !state.client.connected) {
-        showToast("Not connected to this group's lamp network.", "error");
-        return;
-    }
-
-    const decoded = decodeUID(uid);
-    if (!decoded) return;
-
-    const myDevId = decoded.id.toUpperCase() === "B" ? "B" : "A";
-    const partnerDevId = myDevId === "A" ? "B" : "A";
-    const delim = decoded.d || "/";
-
-    const nowSec = Math.floor(Date.now() / 1000);
-    const payload = `ON:${nowSec}`;
-
-    state.client.publish(buildAccountTopic(delim, decoded.u, myDevId, "bonfire"), payload, { retain: true, qos: 1 });
-    state.client.publish(buildAccountTopic(delim, decoded.u, partnerDevId, "bonfire"), payload, { retain: true, qos: 1 });
-    state.client.publish(buildAccountTopic(delim, decoded.u, myDevId, "color_trigger"), "BONFIRE:LOG");
-    state.client.publish(buildAccountTopic(delim, decoded.u, partnerDevId, "color_trigger"), "BONFIRE:LOG");
-
-    state.bonfireActive = true;
-    state.lastBonfireLogEpoch = nowSec * 1000;
-
-    showToast("Added a log to the fire.");
 }
 
 function handleGroupExtinguish(uid, event) {
-    if (event) event.stopPropagation();
-
-    // Trigger full-screen water bucket animation
-    LampScenes.transition("quench", () => {
-        const activeUid = localStorage.getItem("ll_uid");
-        if (uid === activeUid) {
-            if (mqttClient && mqttClient.connected) {
-                mqttClient.publish(getTopic(myDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
-                mqttClient.publish(getTopic(partnerDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
-                mqttClient.publish(getTopic(myDeviceId, "color_trigger"), "BONFIRE:STOP");
-                mqttClient.publish(getTopic(partnerDeviceId, "color_trigger"), "BONFIRE:STOP");
-            }
-            const activeState = backgroundMqttClients[uid];
-            if (activeState) {
-                activeState.bonfireActive = false;
-                activeState.lastBonfireLogEpoch = 0;
-            }
-            deactivateBonfire();
-        } else {
-            const state = backgroundMqttClients[uid];
-            if (state && state.client && state.client.connected) {
-                const decoded = decodeUID(uid);
-                if (decoded) {
-                    const myDevId = decoded.id.toUpperCase() === "B" ? "B" : "A";
-                    const partnerDevId = myDevId === "A" ? "B" : "A";
-                    const delim = decoded.d || "/";
-                    state.client.publish(buildAccountTopic(delim, decoded.u, myDevId, "bonfire"), "OFF", { retain: true, qos: 1 });
-                    state.client.publish(buildAccountTopic(delim, decoded.u, partnerDevId, "bonfire"), "OFF", { retain: true, qos: 1 });
-                    state.client.publish(buildAccountTopic(delim, decoded.u, myDevId, "color_trigger"), "BONFIRE:STOP");
-                    state.client.publish(buildAccountTopic(delim, decoded.u, partnerDevId, "color_trigger"), "BONFIRE:STOP");
-                }
-                state.bonfireActive = false;
-                state.lastBonfireLogEpoch = 0;
-            }
-        }
-        renderGroupsPage();
-    }, uid === localStorage.getItem("ll_uid") ? bonfireStrength() : 0.75);
-}
-
-function handleGroupIncomingBonfireMessage(uid, msg) {
+    event?.stopPropagation();
     const state = backgroundMqttClients[uid];
-    if (!state) return;
-
-    if (msg.startsWith("ON:")) {
-        const epochSec = parseInt(msg.substring(3), 10);
-        if (!isNaN(epochSec) && epochSec > 0) {
-            const elapsed = Date.now() - (epochSec * 1000);
-            if (elapsed < 60 * 60 * 1000) {
-                state.bonfireActive = true;
-                state.lastBonfireLogEpoch = epochSec * 1000;
-                state.pomoActive = false;
-                state.pomoStartEpoch = 0;
-            } else {
-                state.bonfireActive = false;
-                state.lastBonfireLogEpoch = 0;
-            }
-        }
-    } else if (msg === "OFF" || msg.startsWith("OFF:")) {
-        state.bonfireActive = false;
-        state.lastBonfireLogEpoch = 0;
-    }
-
-    // If groups view is currently active, re-render
-    if (document.getElementById("view-groups") && document.getElementById("view-groups").classList.contains("active")) {
-        renderGroupsPage();
-    }
+    if (!state?.bonfireActive) return;
+    LampScenes.transition("quench", () => {
+        // A partner may have switched to Pomodoro during the pour.
+        if (state.bonfireActive) publishConnection(uid, "OFF");
+    }, isActiveAccountUid(uid) ? bonfireStrength() : 0.75);
 }
 
 /**
@@ -5149,30 +5024,11 @@ function formatMinSec(ms) {
     return `${m}:${s < 10 ? '0' : ''}${s}`;
 }
 
-function parsePomodoroPayloadString(payload) {
-    // Format: <startEpochSec>:<totalMin>:<workMin>:<breakMin>
-    const parts = (payload || "").split(":");
-    if (parts.length < 4) return null;
-    const startSec = parseInt(parts[0], 10);
-    const totalMin = parseInt(parts[1], 10);
-    const workMin = parseInt(parts[2], 10);
-    const breakMin = parseInt(parts[3], 10);
-    if (isNaN(startSec) || startSec <= 0 || isNaN(totalMin) || totalMin < 1 || isNaN(workMin) || workMin < 1 || isNaN(breakMin) || breakMin < 0) {
-        return null;
-    }
-    return {
-        startEpoch: startSec * 1000,
-        totalMin,
-        workMin,
-        breakMin
-    };
-}
-
 function buildPomodoroSegments(totalMin, workMin, breakMin) {
     const segments = [];
     let cursor = 0;
     let round = 1;
-    while (cursor < totalMin && segments.length < 40) {
+    while (cursor < totalMin && workMin > 0) {
         const wDur = Math.min(workMin, totalMin - cursor);
         if (wDur > 0) {
             segments.push({ type: "work", startMin: cursor, durationMin: wDur, round });
@@ -5380,6 +5236,7 @@ function updatePomodoroSetupUI() {
 
     const previewEl = document.getElementById("pomoPreviewTimeline");
     if (previewEl) {
+        previewEl.style.setProperty("--segments", segments.length);
         previewEl.innerHTML = segments
             .map(s => `<div class="pomo-seg ${s.type}" style="flex:${s.durationMin};"></div>`)
             .join("");
@@ -5426,27 +5283,8 @@ function confirmStartPomodoro() {
         localStorage.setItem("ll_pomo_prefs", JSON.stringify({ totalMin, workMin, breakMin }));
     } catch (e) { }
 
-    const nowSec = Math.floor(Date.now() / 1000);
-    const retainedPayload = `ON:${nowSec}:${totalMin}:${workMin}:${breakMin}`;
-    const triggerPayload = `POMO:START:${nowSec}:${totalMin}:${workMin}:${breakMin}`;
-
-    // If Bonfire was active, turn it off cleanly first
-    if (bonfireState.active) {
-        mqttClient.publish(getTopic(myDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
-        mqttClient.publish(getTopic(partnerDeviceId, "bonfire"), "OFF", { retain: true, qos: 1 });
-        deactivateBonfire(false);
-    }
-
-    // Retained topic publish so lamps and reconnecting clients restore exact phase
-    mqttClient.publish(getTopic(myDeviceId, "pomodoro"), retainedPayload, { retain: true, qos: 1 });
-    mqttClient.publish(getTopic(partnerDeviceId, "pomodoro"), retainedPayload, { retain: true, qos: 1 });
-
-    // Direct trigger commands for zero-latency execution on both lamps
-    mqttClient.publish(getTopic(myDeviceId, "color_trigger"), triggerPayload);
-    mqttClient.publish(getTopic(partnerDeviceId, "color_trigger"), triggerPayload);
-
-    closePomodoroSetupModal();
-    activatePomodoro(nowSec * 1000, totalMin, workMin, breakMin, true);
+    const payload = `POMO:${Date.now()}:${totalMin}:${workMin}:${breakMin}`;
+    if (!publishConnection(localStorage.getItem("ll_uid"), payload)) return;
     switchTab("partner");
     showToast(`Co-Pomodoro started (${workMin}m focus / ${breakMin}m break).`);
 }
@@ -5461,16 +5299,6 @@ function activatePomodoro(startEpochMs, totalMin, workMin, breakMin, refreshGrou
     pomodoroState.totalMin = totalMin || 60;
     pomodoroState.workMin = workMin || 25;
     pomodoroState.breakMin = breakMin != null ? breakMin : 5;
-
-    const activeUid = localStorage.getItem("ll_uid");
-    const activeState = activeUid ? backgroundMqttClients[activeUid] : null;
-    if (activeState) {
-        activeState.pomoActive = true;
-        activeState.pomoStartEpoch = pomodoroState.startEpoch;
-        activeState.pomoTotalMin = pomodoroState.totalMin;
-        activeState.pomoWorkMin = pomodoroState.workMin;
-        activeState.pomoBreakMin = pomodoroState.breakMin;
-    }
 
     setPomodoroModeUI(true, refreshGroups);
     startPomodoroCountdown();
@@ -5565,10 +5393,6 @@ function updatePomodoroTimerUI() {
             activeState.pomoActive = false;
             activeState.pomoStartEpoch = 0;
         }
-        if (mqttClient && mqttClient.connected) {
-            mqttClient.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-            mqttClient.publish(getTopic(partnerDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-        }
         deactivatePomodoro();
         showToast("Co-Pomodoro session complete!");
         return;
@@ -5596,7 +5420,7 @@ function updatePomodoroTimerUI() {
         if (totalTextEl) totalTextEl.innerText = `${formatMinSec(m.totalRemainingMs)} left total`;
         if (stageBadgeEl) {
             stageBadgeEl.innerText = `Round ${m.currentRound} of ${m.totalWorkRounds}`;
-            stageBadgeEl.style.color = isLight ? "#0284c7" : "#38bdf8";
+            stageBadgeEl.style.color = "var(--focus)";
         }
         if (navSend) navSend.classList.remove("break-phase");
     } else {
@@ -5605,7 +5429,7 @@ function updatePomodoroTimerUI() {
         if (totalTextEl) totalTextEl.innerText = `${formatMinSec(m.totalRemainingMs)} left total`;
         if (stageBadgeEl) {
             stageBadgeEl.innerText = `Break · Round ${m.currentRound} of ${m.totalWorkRounds}`;
-            stageBadgeEl.style.color = isLight ? "#059669" : "#34d399";
+            stageBadgeEl.style.color = "var(--break)";
         }
         if (navSend) navSend.classList.add("break-phase");
     }
@@ -5613,6 +5437,7 @@ function updatePomodoroTimerUI() {
     // Update segmented session progress bar
     const timelineEl = document.getElementById("pomodoroTimeline");
     if (timelineEl) {
+        timelineEl.style.setProperty("--segments", m.segments.length);
         const elapsedMin = m.elapsedMs / 60000;
         const html = m.segments.map(seg => {
             let fillPct = 0;
@@ -5622,16 +5447,11 @@ function updatePomodoroTimerUI() {
         }).join("");
         timelineEl.innerHTML = html;
     }
-
-    // Refresh groups view timer label if currently visible
-    if (document.getElementById("view-groups")?.classList.contains("active")) {
-        renderGroupsPage();
-    }
 }
 
 /**
  * Procedural 60fps Canvas Ring & Ambient Particle Animation for Co-Pomodoro.
- * Mirrors the exact Focus (sapphire-cyan), Break (mint-emerald), and Complete (gold) lamp states.
+ * Mirrors the sapphire focus, peach break and golden completion phases.
  */
 let pomoMotes = [];
 
@@ -5640,15 +5460,14 @@ function startPomodoroCanvas() {
     const canvas = document.getElementById("pomodoroCanvas");
     if (!canvas) return;
 
-    // Seed gentle floating focus/break motes
-    pomoMotes = [];
+    // Stable orbits so a client joining mid-session sees the same motion.
     for (let i = 0; i < 22; i++) {
         pomoMotes.push({
-            angle: Math.random() * Math.PI * 2,
-            radiusOffset: (Math.random() - 0.5) * 34,
-            speed: (0.002 + Math.random() * 0.004) * (Math.random() < 0.5 ? 1 : -1),
-            size: 1.4 + Math.random() * 2.2,
-            phase: Math.random() * Math.PI * 2
+            angle: i * 2.4,
+            radiusOffset: 16 * Math.sin(i * 4.6),
+            speed: (0.13 + 0.036 * (i % 7)) * (i % 2 ? 1 : -1),
+            size: 1.4 + (i % 5) * 0.5,
+            phase: i * 1.76
         });
     }
 
@@ -5711,20 +5530,20 @@ function renderPomodoroCanvasFrame(canvas, ctx, dpr, w, h) {
     let primaryHex, secondaryHex, glowRgba, pillLabel;
     if (m.isComplete) {
         primaryHex = isLight ? "#d97706" : "#fbbf24";
-        secondaryHex = isLight ? "#059669" : "#34d399";
+        secondaryHex = isLight ? "#b45309" : "#ffe58c";
         glowRgba = "251, 191, 36";
         pillLabel = "COMPLETE";
     } else if (m.isWork) {
         const headsUpMs = m.phaseDurationMs >= 120000 ? 60000 : m.phaseDurationMs / 4;
         const nearBreak = m.phaseRemainingMs <= headsUpMs && m.totalRemainingMs > m.phaseRemainingMs;
-        primaryHex = isLight ? "#0284c7" : "#38bdf8";
-        secondaryHex = nearBreak ? (isLight ? "#0d9488" : "#2dd4bf") : (isLight ? "#3b82f6" : "#60a5fa");
-        glowRgba = nearBreak ? "45, 212, 191" : "56, 189, 248";
+        primaryHex = isLight ? "#3059bd" : "#80a5ff";
+        secondaryHex = nearBreak ? (isLight ? "#7052d1" : "#b6a0ff") : (isLight ? "#3b82f6" : "#60a5fa");
+        glowRgba = nearBreak ? "144, 128, 255" : "88, 134, 255";
         pillLabel = "FOCUS";
     } else {
-        primaryHex = isLight ? "#059669" : "#34d399";
-        secondaryHex = isLight ? "#10b981" : "#6ee7b7";
-        glowRgba = "52, 211, 153";
+        primaryHex = isLight ? "#b14923" : "#ffa177";
+        secondaryHex = isLight ? "#d16342" : "#ffcb99";
+        glowRgba = "255, 137, 89";
         pillLabel = "BREAK";
     }
 
@@ -5761,10 +5580,10 @@ function renderPomodoroCanvasFrame(canvas, ctx, dpr, w, h) {
 
     // Subtle floating orbital motes
     pomoMotes.forEach(mote => {
-        mote.angle += mote.speed * (m.isWork ? 1.0 : 0.65);
+        const angle = mote.angle + mote.speed * m.elapsedMs / 1000;
         const r = radius + mote.radiusOffset + Math.sin(tSec * 1.4 + mote.phase) * 5;
-        const mx = cx + Math.cos(mote.angle) * r;
-        const my = cy + Math.sin(mote.angle) * r;
+        const mx = cx + Math.cos(angle) * r;
+        const my = cy + Math.sin(angle) * r;
         const alpha = (0.22 + 0.45 * (0.5 + 0.5 * Math.sin(tSec * 2.0 + mote.phase))) * (isLight ? 0.75 : 1);
         ctx.fillStyle = `rgba(${glowRgba}, ${alpha})`;
         ctx.beginPath();
@@ -5867,58 +5686,7 @@ function renderPomodoroCanvasFrame(canvas, ctx, dpr, w, h) {
  * Action: User clicks "End session" in Co-Pomodoro view.
  */
 function handleStopPomodoroFromUI() {
-    const stopUid = localStorage.getItem("ll_uid");
-    if (mqttClient && mqttClient.connected) {
-        mqttClient.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-        mqttClient.publish(getTopic(partnerDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-        mqttClient.publish(getTopic(myDeviceId, "color_trigger"), "POMO:STOP");
-        mqttClient.publish(getTopic(partnerDeviceId, "color_trigger"), "POMO:STOP");
-    }
-    const activeState = stopUid ? backgroundMqttClients[stopUid] : null;
-    if (activeState) {
-        activeState.pomoActive = false;
-        activeState.pomoStartEpoch = 0;
-    }
-    deactivatePomodoro();
-    showToast("Co-Pomodoro session ended.");
-}
-
-/**
- * Remote or Retained Co-Pomodoro message handler on the primary active account.
- */
-function handleIncomingPomodoroMessage(msg) {
-    if (msg.startsWith("ON:")) {
-        const parsed = parsePomodoroPayloadString(msg.substring(3));
-        if (!parsed) return;
-
-        const totalMs = parsed.totalMin * 60 * 1000;
-        const elapsedMs = Date.now() - parsed.startEpoch;
-
-        // Clean up stale retained sessions
-        if (elapsedMs >= totalMs + 5000) {
-            console.log("Incoming retained Co-Pomodoro has expired — cleaning up.");
-            if (mqttClient && mqttClient.connected) {
-                mqttClient.publish(getTopic(myDeviceId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-            }
-            if (pomodoroState.active) deactivatePomodoro();
-            return;
-        }
-
-        if (!pomodoroState.active ||
-            pomodoroState.startEpoch !== parsed.startEpoch ||
-            pomodoroState.totalMin !== parsed.totalMin ||
-            pomodoroState.workMin !== parsed.workMin ||
-            pomodoroState.breakMin !== parsed.breakMin) {
-            activatePomodoro(parsed.startEpoch, parsed.totalMin, parsed.workMin, parsed.breakMin, true);
-        }
-    } else if (msg === "OFF" || msg.startsWith("OFF:")) {
-        if (pomodoroState.active) {
-            deactivatePomodoro();
-            if (msg === "OFF:NIGHT") {
-                showToast("Co-Pomodoro ended for Night Mode.");
-            }
-        }
-    }
+    handleGroupStopPomodoro(localStorage.getItem("ll_uid"));
 }
 
 /**
@@ -5941,63 +5709,8 @@ function handleGroupPomodoroOpen(uid, event) {
 }
 
 function handleGroupStopPomodoro(uid, event) {
-    if (event) event.stopPropagation();
-
-    const activeUid = localStorage.getItem("ll_uid");
-    if (uid === activeUid) {
-        handleStopPomodoroFromUI();
-        renderGroupsPage();
-        return;
-    }
-
-    const state = backgroundMqttClients[uid];
-    if (state && state.client && state.client.connected) {
-        const decoded = decodeUID(uid);
-        if (decoded) {
-            const myDevId = decoded.id.toUpperCase() === "B" ? "B" : "A";
-            const partnerDevId = myDevId === "A" ? "B" : "A";
-            const delim = decoded.d || "/";
-            state.client.publish(buildAccountTopic(delim, decoded.u, myDevId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-            state.client.publish(buildAccountTopic(delim, decoded.u, partnerDevId, "pomodoro"), "OFF", { retain: true, qos: 1 });
-            state.client.publish(buildAccountTopic(delim, decoded.u, myDevId, "color_trigger"), "POMO:STOP");
-            state.client.publish(buildAccountTopic(delim, decoded.u, partnerDevId, "color_trigger"), "POMO:STOP");
-        }
-        state.pomoActive = false;
-        state.pomoStartEpoch = 0;
+    event?.stopPropagation();
+    if (backgroundMqttClients[uid]?.pomoActive && publishConnection(uid, "OFF")) {
         showToast("Co-Pomodoro session ended.");
     }
-    renderGroupsPage();
 }
-
-function handleGroupIncomingPomodoroMessage(uid, msg) {
-    const state = backgroundMqttClients[uid];
-    if (!state) return;
-
-    if (msg.startsWith("ON:")) {
-        const parsed = parsePomodoroPayloadString(msg.substring(3));
-        if (parsed) {
-            const elapsed = Date.now() - parsed.startEpoch;
-            if (elapsed < (parsed.totalMin * 60 * 1000) + 5000) {
-                state.pomoActive = true;
-                state.pomoStartEpoch = parsed.startEpoch;
-                state.pomoTotalMin = parsed.totalMin;
-                state.pomoWorkMin = parsed.workMin;
-                state.pomoBreakMin = parsed.breakMin;
-                state.bonfireActive = false;
-                state.lastBonfireLogEpoch = 0;
-            } else {
-                state.pomoActive = false;
-                state.pomoStartEpoch = 0;
-            }
-        }
-    } else if (msg === "OFF" || msg.startsWith("OFF:")) {
-        state.pomoActive = false;
-        state.pomoStartEpoch = 0;
-    }
-
-    if (document.getElementById("view-groups")?.classList.contains("active")) {
-        renderGroupsPage();
-    }
-}
-
-

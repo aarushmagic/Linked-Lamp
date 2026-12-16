@@ -373,39 +373,51 @@ const LampScenes = (() => {
         glow(c, 0, 0, radius * 0.29, radius * 0.29, "#fffaff", 0.65 + 0.35 * breath);
     }
 
-    const wax = surface(176, 320);
-    const waxImage = wax.createImageData(176, 320);
+    // Signed distances let rising wax stretch into the pools and pinch off.
+    // Use two staggered currents so there is always motion through the glass.
+    const wax = surface(168, 258);
+    const waxImage = wax.createImageData(wax.canvas.width, wax.canvas.height);
     function moltenWax(t, amber) {
-        // Overlapping fields connect the wax to each pool and form narrow
-        // necks before a drop breaks away. The glass clips the resulting surface.
-        const drops = [
-            [0, 175, 44, 33], [0, -10, 29, 20]
-        ];
-        for (let i = 0; i < 6; i++) {
-            const phase = t * (0.32 + 0.015 * sin(i * 3)) + tau * i / 6 + 0.15;
-            const y = 78 + 87 * cos(phase);
-            const x = (9 + y * 0.097) * sin(phase * 0.67 + i * 2.7);
-            const r = [14, 7, 10, 6, 13, 5][i];
-            const stretch = 1 + 0.23 * sin(2 * phase + i);
-            drops.push([x, y, r / stretch, r * stretch]);
+        const drops = [];
+        for (let i = 0; i < 8; i++) {
+            const rising = i < 3;
+            const p = rising ? (t / 15 + i / 3 + 0.27) % 1 : (t / 18 + i / 5 + 0.1) % 1;
+            const y = mix(-26, 198, rising ? 1 - p : p);
+            const r = [18, 14, 11, 7, 5, 10, 4, 8][i];
+            const x = (rising ? -1 : 1) * (6 + 0.07 * y) + 6 * sin(t * 0.46 + 3 * i);
+            const stretch = 1.03 + 0.17 * sin(t * 0.95 + i) + 0.28 * ease(40, 83, abs(y - 86));
+            drops.push({ x, y, rx: r / stretch, ry: r * stretch });
         }
+
         const data = waxImage.data;
-        for (let j = 0; j < 320; j++) {
-            for (let i = 0; i < 176; i++) {
-                let field = 0;
-                for (const drop of drops) {
-                    const dx = (i * 0.5 - 44 - drop[0]) / drop[2];
-                    const dy = (j * 0.5 - drop[1]) / drop[3];
-                    field += 1 / (dx * dx + dy * dy + 0.01);
+        for (let row = 0; row < waxImage.height; row++) {
+            const y = row / 1.5;
+            const drift = 2.4 * sin(0.07 * y + 0.87 * t) + 1.7 * sin(0.11 * y - 0.7 * t);
+            // Skip glass margins and drops beyond the reach of the soft union.
+            const edge = Math.max(0, floor((29 - y * 0.23) * 1.5));
+            const nearby = drops.filter(drop => abs(y - drop.y) < drop.ry * (1 + 26 / drop.rx));
+            for (let col = edge; col < waxImage.width - edge; col++) {
+                const x = col / 1.5 - 56;
+                let d = Math.min(y - 6 - 0.8 * drift + x * x / 110,
+                                 154 - y + drift + x * x / 240);
+                let gleam = 0;
+                for (const drop of nearby) {
+                    const dx = (x - drop.x - drift) / drop.rx;
+                    const dy = (y - drop.y) / drop.ry;
+                    const dist = (sqrt(dx * dx + dy * dy) - 1) * drop.rx;
+                    const neck = Math.max(0, 1 - abs(d - dist) / 13);
+                    d = Math.min(d, dist) - 3.25 * neck * neck;
+                    const shine = 1 - 6 * ((dx + 0.46) ** 2 + (dy + 0.45) ** 2);
+                    if (shine > 0) gleam = Math.max(gleam, shine * shine);
                 }
-                const p = (j * 176 + i) * 4;
-                const edge = ease(0.87, 1.12, field);
-                const core = ease(1.05, 3.9, field);
-                const hot = j / 320;
+                const p = (row * waxImage.width + col) * 4;
+                const core = ease(1, -14, d);
+                const rim = ease(2, 0, abs(d));
+                const light = 0.46 * core + 0.22 * rim + 0.26 * gleam + 0.36 * y / 172;
                 data[p] = 255;
-                data[p + 1] = 36 + 96 * amber + 47 * hot + 53 * core;
-                data[p + 2] = 16 + 28 * core + 24 * amber;
-                data[p + 3] = 255 * edge + 118 * ease(0.24, 1, field);
+                data[p + 1] = 44 + 104 * amber + light * 138;
+                data[p + 2] = 16 + light * 42 + 40 * gleam;
+                data[p + 3] = 255 * ease(1.1, -0.6, d) + 114 * ease(13, 0, d);
             }
         }
         wax.putImageData(waxImage, 0, 0);
@@ -413,32 +425,39 @@ const LampScenes = (() => {
 
     function lava(c, t) {
         const amber = 0.5 - 0.5 * cos(tau * t / 60);
-        c.translate(200, 34);
-        glow(c, 0, 188, 112, 23, "#190812", 0.7);
-        glow(c, 0, 99, 142, 125, "#ff4c15", 0.55);
-        glow(c, 0, 111, 113, 106, "#ffb12a", amber * 0.56);
-        const glass = "M-19 0H19L43 130Q45 143 36 160H-36Q-45 143 -43 130Z";
+        c.translate(200, 32);
+        glow(c, 0, 210, 130, 17, "#1e101c", 0.8);
+        glow(c, 0, 103, 160, 122, "#ff471d", 0.5);
+        glow(c, 0, 113, 121, 109, "#ffc043", amber * 0.52);
+        const glass = "M-24 0H24L53 131Q57 149 45 172H-45Q-57 149 -53 131Z";
         c.save();
         c.clip(new Path2D(glass));
-        shape(c, glass, gradient(c, 0, 0, 0, 160, "#38142e", "#70122c", "#a92116", "#ff8e19"));
+        shape(c, glass, gradient(c, 0, 0, 0, 172, "#40102a", "#300c30", "#651133", "#bc301a"));
+        glow(c, 0, 142, 65, 145, "#ff5c0d", 0.35);
         moltenWax(t, amber);
-        c.drawImage(wax.canvas, -44, 0, 88, 160);
-        glow(c, 0, 155, 49, 28, "#ffe067", 0.83);
-        for (let i = 0; i < 22; i++) {
-            const y = 160 - (t * (4 + random(i) * 8) + random(i + 30) * 160) % 160;
-            const x = (random(i + 110) - 0.5) * (32 + y / 4);
-            oval(c, x, y, 0.8, 0.9, "#ffe9a186");
+        c.drawImage(wax.canvas, -56, 0, 112, 172);
+        glow(c, 0, 168, 57, 24, "#ffec83", 0.9);
+        for (let i = 0; i < 20; i++) {
+            const y = 172 - (t * (3 + random(i) * 8) + random(i + 30) * 172) % 172;
+            const x = (random(i + 110) - 0.5) * (38 + y / 3);
+            oval(c, x, y, 0.7, 0.7, "#ffe9a15c");
         }
-        shape(c, "M-17 2L-38 127Q-39 140 -33 151L-31 120L-12 2Z", gradient(c, 0, 4, 0, 153, "#ffffff77", "#fff4c920", "#fff8ea55"));
-        shape(c, "M15 0L39 134L36 146L13 0Z", "#ffedd62e");
+        shape(c, "M-21 0L-49 132Q-51 145 -43 159L-42 135L-15 0Z", gradient(c, 0, 0, 0, 163, "#ffedcc66", "#ffcba710", "#ffdfbd4d"));
+        shape(c, "M-19 12L-28 56M-45 126L-47 135", null, "#fff7e8bb", 1.6);
+        shape(c, "M21 0L51 134L48 155L17 0Z", "#fff7d729");
         c.restore();
-        shape(c, glass, null, "#ffce9eaa", 1.4);
-        const chrome = gradient(c, -40, 0, 40, 0, "#37303a", "#b68067", "#ffebbf", "#905241", "#422936", "#ebae80");
-        shape(c, "M-21 2L-16 -17Q0 -22 16 -17L21 2Q0 6 -21 2", chrome, "#f6c093");
-        shape(c, "M-39 155Q0 161 39 155L29 181L44 199Q0 206 -44 199L-29 181Z", chrome, "#e8a47c");
-        shape(c, "M-29 181Q0 185 29 181", null, "#4b2420", 2);
-        shape(c, "M-43 197Q0 202 43 197", null, "#ffdbb4", 1.3);
-        glow(c, 0, 157, 66, 15, "#ff8020", 0.7);
+        shape(c, glass, null, "#ffdbc299", 1.3);
+
+        const metal = gradient(c, -51, 0, 51, 0, "#171522", "#4c4552", "#8d8386", "#423c47", "#211e2d", "#151322", "#66505a");
+        const copper = gradient(c, -45, 0, 45, 0, "#995236", "#ffe2b5", "#b05a3a", "#ffc38e");
+        shape(c, "M-26 2L-21 -19Q0 -25 21 -19L26 2Q0 6 -26 2", metal, "#afa0a3");
+        shape(c, "M-26 1Q0 5 26 1", null, copper, 3);
+        shape(c, "M-46 167Q0 173 46 167L34 194L51 210Q0 218 -51 210L-34 194Z", metal, "#806572");
+        shape(c, "M-46 168Q0 174 46 168M-49 209Q0 216 49 209", null, copper, 2);
+        shape(c, "M-34 194Q0 198 34 194", null, "#181624", 2);
+        glow(c, 0, 168, 80, 16, "#ff7914", 0.66);
+        oval(c, 0, 185, 2.3, 2.3, "#ffae4a");
+        glow(c, 0, 185, 9, 8, "#ff681b");
     }
 
     const shore = 169;
