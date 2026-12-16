@@ -32,7 +32,8 @@ const preferredHardware = new URLSearchParams(location.search).get('hw') === 'ne
 const jump = document.querySelector('.jump select');
 const list = document.querySelector('.design-list');
 document.querySelector('#back').href = 'setup-parts.html?hw=' + preferredHardware;
-document.querySelector('#count').textContent = designs.length;
+// The custom diffuser has its own editor instead of a static AR mesh.
+document.querySelector('#count').textContent = designs.length + 1;
 
 function downloadLink(design, slug, hardware) {
     const id = hardware.toLowerCase();
@@ -71,6 +72,30 @@ for (const design of designs) {
     list.append(row);
     row.querySelector('.preview').addEventListener('click', () => openLamp(design, slug, preferredHardware));
     jump.add(new Option(design.name, slug));
+    if (slug === 'standard') {
+        const editor = 'lithophane.html?hw=' + preferredHardware;
+        document.querySelector('#customize').href = editor;
+        const custom = document.createElement('article');
+        custom.id = 'lithophane';
+        custom.innerHTML = `
+            <a class="preview poster" href="${editor}" aria-label="Customize the Lithophane lamp">
+                <img src="designs/lithophane.webp" width="480" height="480" alt="">
+                <span><svg aria-hidden="true"><use href="#rotate"/></svg>Customize</span>
+            </a>
+            <h2>Lithophane</h2>
+            <p>Light up your photos on six walls and the top. Fits either standard base.</p>
+            <div class="specs">
+                <span>108.44 mm</span><span>STEP + custom STL</span>
+                <span class="experimental">Experimental</span>
+            </div>
+            <div class="downloads">
+                <a class="download-btn" href="${editor}">Design with photos
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                </a>
+            </div>`;
+        list.append(custom);
+        jump.add(new Option('Lithophane', 'lithophane'));
+    }
 }
 
 jump.addEventListener('change', () => {

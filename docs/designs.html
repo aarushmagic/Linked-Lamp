@@ -7,7 +7,6 @@
     <meta name="description" content="Explore Linked Lamp designs in 3D, preview them on your table in AR and download printable STEP files for a 100 mm PCB or a 67 mm NeoPixel ring.">
     <title>Lamp designs | Linked Lamp</title>
     <link rel="icon" type="image/png" href="images/logo.png">
-    <link rel="preload" href="fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="landing.css">
     <link rel="stylesheet" href="designs.css">
     <script src="site.js" defer></script>
@@ -52,7 +51,7 @@
         <header class="introduction">
             <div>
                 <h1>Lamp designs <span id="count"></span></h1>
-                <p class="lead">Select a lamp to rotate it in 3D and try different base colors. Download the STEP files for a 100 mm PCB or a 67 mm NeoPixel ring.</p>
+                <p class="lead">Explore lamps in 3D or <a id="customize" href="lithophane.html">design a photo lithophane</a>. Download print files for a 100 mm PCB or a 67 mm NeoPixel ring.</p>
             </div>
             <label class="jump">
                 <select aria-label="Jump to design">
@@ -68,7 +67,8 @@
                 <li>Import the STEP files in millimetres at 100% scale. Print the base floor down and check the
                     USB-C bridge in your slicer. The PCB base uses M2.5 standoffs. The NeoPixel base uses slide-in
                 supports for the ESP32.</li>
-                <li>Print the white diffuser closed end down. Use one perimeter with a 0.40 mm line width on the
+                <li>Print the white diffuser closed end down. For <strong>Lithophane</strong>, use normal layers, 100% infill and the print guide in your ZIP.</li>
+                <li>For other diffusers, use one perimeter with a 0.40 mm line width on the
                 sides. Keep the first 1 mm solid except for recessed details. Check for a continuous wall in the layer preview.</li>
                 <li><strong>Stack</strong> includes a connector called the collar. Print it flat, once per joint.
                 Slip it over the lower lamp and align the next base with the hexagon.</li>

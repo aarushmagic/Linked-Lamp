@@ -17,6 +17,7 @@ firmware/data/config.json
 
 # Node
 node_modules/
+/tests/
 
 # Compiled (firmware build output — NOT the OTA binaries in web interface/)
 firmware/.pio/

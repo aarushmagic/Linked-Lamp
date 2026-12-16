@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <title>Lithophane designer | Linked Lamp</title>
+    <link rel="icon" type="image/png" href="images/logo.png">
+    <link rel="stylesheet" href="landing.css">
+    <link rel="stylesheet" href="lithophane/editor.css">
+    <script src="site.js" defer></script>
+    <script src="lithophane/bases.js" defer></script>
+    <script src="lithophane/geometry.js" defer></script>
+    <script src="lithophane/archive.js" defer></script>
+    <script src="lithophane/preview.js" defer></script>
+    <script src="lithophane/editor.js" defer></script>
+</head>
+<body>
+    <a href="#main" class="skip">Skip to content</a>
+    <nav class="site-nav" aria-label="Main">
+        <div class="wrap">
+            <a class="brand" href="index.html"><img src="images/logo.png" width="38" height="38" alt="">Linked Lamp</a>
+            <button class="menu-toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu"><span></span></button>
+            <div class="menu" id="menu">
+                <a href="setup.html">Build guide</a>
+                <a href="usage.html">How to use</a>
+                <details class="tool-menu">
+                    <summary>Tools <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <div>
+                        <a href="setup-software.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg> Web flasher</a>
+                        <a href="serial.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 9l3 3-3 3m6 0h4"/></svg> Serial monitor</a>
+                        <a href="wifi-tool.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20v.1"/></svg> Wi-Fi tool</a>
+                    </div>
+                </details>
+                <a href="faq.html">FAQ</a>
+            </div>
+            <a class="dashboard" href="my/">Dashboard <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        </div>
+    </nav>
+
+    <main class="wrap" id="main">
+        <a class="text-link" id="back" href="designs.html#lithophane"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Lamp designs</a>
+        <h1>Lithophane designer</h1>
+        <p class="intro">Turn up to seven photos into a white diffuser. Light shines through thinner areas to reveal each picture in grayscale.</p>
+        <noscript>Enable JavaScript to design and save a diffuser in your browser.</noscript>
+        <div class="workspace">
+            <div class="results">
+                <section class="stage" id="lamp" aria-label="3D preview">
+                    <div class="bar">
+                        <span id="preview-name">Example lamp</span>
+                        <button id="light" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 4-4 7z"/></svg><span>Light on</span></button>
+                    </div>
+                    <canvas width="900" height="900" id="preview" tabindex="0" aria-label="Lamp preview. Drag or use the arrow keys to rotate. Select a face to edit it."></canvas>
+                    <p>Drag to rotate · Select a face to edit</p>
+                </section>
+                <section class="panel export" aria-label="Download">
+                    <div class="bar">
+                        <label for="hardware">Standard base</label>
+                        <select id="hardware">
+                            <option value="pcb">100 mm PCB</option>
+                            <option value="neopixel">67 mm NeoPixel</option>
+                        </select>
+                    </div>
+                    <button id="download" class="btn primary-btn" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download ZIP</button>
+                    <p id="save-status" role="status"></p>
+                    <p class="caption">Base STEP · Custom diffuser STL · Print guide</p>
+                    <details id="print-guide">
+                        <summary>Fit and print settings</summary>
+                        <p>Import both files in millimeters at <strong>100% scale</strong>. Print each part separately.</p>
+
+                        <h3>1. Print the diffuser (STL)</h3>
+                        <p>Leave the STL as supplied, with the <strong>flat top on the bed</strong> and the open end facing up.</p>
+                        <table aria-label="3D Slicer settings for the diffuser">
+                            <thead><tr><th scope="col">3D Slicer settings</th><th scope="col">Starting value</th></tr></thead>
+                            <tbody id="diffuser-settings"></tbody>
+                        </table>
+                        <p><strong>Check the last few layers</strong> in the slicer preview. Each should form one unbroken hexagon. Arachne adjusts the line width to match the rim’s 0.40 mm thickness.</p>
+
+                        <h3>2. Print the standard base (STEP)</h3>
+                        <p>Use your usual settings for the base. Place the flat bottom on the bed and check the bridge over the USB-C opening in the preview.</p>
+
+                        <h3>3. Fit the parts together</h3>
+                        <p>Let both parts cool. Line up the corners and slide the diffuser over the raised lip on the base. The model leaves a <strong>smooth band 4 mm tall</strong> around the opening for this fit.</p>
+                        <p>Use white light to view the photos. Contrast can differ from the preview depending on your filament and LEDs.</p>
+                    </details>
+                </section>
+            </div>
+            <section class="panel editor" aria-label="Photo editor">
+                <div class="bar">
+                    <h2>Your photos <span id="count">0 / 7</span></h2>
+                    <button id="add" class="btn outline-btn" hidden>+ Add photos</button>
+                </div>
+                <input type="file" id="files" multiple accept="image/jpeg,image/png,image/webp" hidden>
+                <div id="start">
+                    <button id="drop">
+                        <svg viewBox="0 0 32 32" class="icon" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><circle cx="11" cy="12" r="2.5"/><path d="m4 23 6-5 4 3 7-8 8 9"/></svg>
+                        <strong>Choose photos</strong>
+                        <span>or drop JPG, PNG or WebP files here</span>
+                    </button>
+                    <button class="link" id="example">Try the example first</button>
+                </div>
+                <p class="privacy"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Photos stay in this tab. Reloading clears your work.</p>
+                <p id="message" role="status"></p>
+                <hr>
+                <h2>Choose a face</h2>
+                <div id="faces" role="group" aria-label="Diffuser faces"></div>
+                <div class="bar">
+                    <h3 id="face-name">Wall 1</h3>
+                    <button class="link" id="clear" hidden>Clear face</button>
+                </div>
+                    <p id="hint">Your first photo will go here. The other photos fill empty faces in order.</p>
+                    <p id="top-tip" hidden>The top prints flat and shows fewer shades than the walls. Choose a simple photo with strong contrast.</p>
+                <div id="library" role="group" aria-label="Choose a photo for the selected face"></div>
+                <div id="adjust" hidden>
+                    <div class="crop-edit">
+                        <div>
+                            <div class="mat"><canvas id="crop" tabindex="0" aria-label="Crop photo. Drag or use arrow keys to position."></canvas></div>
+                            <p class="caption">Drag to position</p>
+                        </div>
+                        <div class="sliders">
+                            <div class="bar">
+                                <button class="link" id="rotate"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 0-2 8M21 4v6h-6"/></svg>Rotate</button>
+                                <button class="link" id="reset">Reset</button>
+                            </div>
+                            <label>Zoom <output for="zoom"></output><input id="zoom" type="range" min="20" max="400" value="100"></label>
+                            <label>Brightness <output for="brightness"></output><input id="brightness" type="range" min="-100" max="100" value="0"></label>
+                            <label>Contrast <output for="contrast"></output><input id="contrast" type="range" min="-100" max="100" value="0"></label>
+                        </div>
+                    </div>
+                    <div class="bar placement">
+                        <strong>Relief</strong>
+                        <div id="placement" role="group" aria-label="Relief placement">
+                            <button id="inside" aria-pressed="true">Inside</button>
+                            <button id="outside" aria-pressed="false">Outside</button>
+                        </div>
+                        <span id="locked" hidden>Inside only · flat on the bed</span>
+                    </div>
+                    <label>Intensity <output for="intensity"></output><input id="intensity" type="range" min="0" max="100" value="80"></label>
+                    <div class="bar">
+                        <p id="thickness"></p>
+                        <a class="link" href="#lamp">View lamp ↑</a>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="wrap">
+            <p>© 2026 Aarush Magic</p>
+            <a href="privacy.html">Privacy</a>
+            <a href="terms.html">Terms</a>
+            <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub ↗</a>
+        </div>
+    </footer>
+
+</body>
+</html>
