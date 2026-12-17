@@ -8,6 +8,7 @@
     <title>Lamp designs | Linked Lamp</title>
     <link rel="icon" type="image/png" href="images/logo.png">
     <link rel="stylesheet" href="landing.css">
+    <link rel="stylesheet" href="design-tools.css">
     <link rel="stylesheet" href="designs.css">
     <script src="site.js" defer></script>
     <script src="designs.js" defer></script>
@@ -48,39 +49,40 @@
 
     <main id="main" class="wrap catalog">
         <a id="back" class="text-link" href="setup-parts.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Parts list</a>
-        <header class="introduction">
-            <div>
-                <h1>Lamp designs <span id="count"></span></h1>
-                <p class="lead">Explore lamps in 3D or <a id="customize" href="lithophane.html">design a photo lithophane</a>. Download print files for a 100 mm PCB or a 67 mm NeoPixel ring.</p>
-            </div>
-            <label class="jump">
+        <header class="design-intro">
+            <h1>Lamp designs</h1>
+            <p>Preview <span id="count"></span> lamps in 3D or <a id="customize" href="lithophane.html">design a photo lithophane</a>.</p>
+        </header>
+        <div class="catalog-tools">
+            <label class="jump picker">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>
                 <select aria-label="Jump to design">
                     <option value="">Jump to design</option>
                 </select>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </label>
-        </header>
-
-        <details class="print-tips">
-            <summary>Printing and assembly tips</summary>
-            <ul>
-                <li>Import the STEP files in millimetres at 100% scale. Print the base floor down and check the
-                    USB-C bridge in your slicer. The PCB base uses M2.5 standoffs. The NeoPixel base uses slide-in
-                supports for the ESP32.</li>
-                <li>Print the white diffuser closed end down. For <strong>Lithophane</strong>, use normal layers, 100% infill and the print guide in your ZIP.</li>
-                <li>For other diffusers, use one perimeter with a 0.40 mm line width on the
-                sides. Keep the first 1 mm solid except for recessed details. Check for a continuous wall in the layer preview.</li>
-                <li><strong>Stack</strong> includes a connector called the collar. Print it flat, once per joint.
-                Slip it over the lower lamp and align the next base with the hexagon.</li>
-                <li><strong>Better Together</strong> includes a canopy. Print two complete sets. Print the canopies
-                    flat side down in the base color. Fit each canopy with its longest end above the tallest part of
-                the base. Face the short ends toward each other, with the lamp centers 94 mm apart.</li>
-                <li><strong>Relay</strong> uses regular layers with the raised rings on the bed. Keep the first
-                3.4 mm solid where the model has material. Align the rings with the grooves under the next base.</li>
-                <li>For <strong>Heart</strong> and <strong>Sweetheart</strong>, point the heart tip toward the touch mark.
-                    For <strong>Hug</strong>, slide the diffuser straight down between the arms.</li>
-            </ul>
-        </details>
+            <details class="print-tips print-help">
+                <summary>Printing tips</summary>
+                <ul>
+                    <li>Choose the ZIP for your hardware. PCB fits the 100 mm board and NeoPixel fits the 67 mm ring.</li>
+                    <li>Import the STEP files in millimetres at 100% scale. Print the base floor down and check the
+                        USB-C bridge in your slicer. The PCB base uses M2.5 standoffs. The NeoPixel base uses slide-in
+                        supports for the ESP32.</li>
+                    <li>Print the white diffuser closed end down. For <strong>Lithophane</strong>, use normal layers, 100% infill and the print guide in your ZIP.</li>
+                    <li>For other diffusers, use one perimeter with a 0.40 mm line width on the
+                        sides. Keep the first 1 mm solid except for recessed details. Check for a continuous wall in the layer preview.</li>
+                    <li><strong>Stack</strong> includes a connector called the collar. Print it flat, once per joint.
+                        Slip it over the lower lamp and align the next base with the hexagon.</li>
+                    <li><strong>Better Together</strong> includes a canopy. Print two complete sets. Print the canopies
+                        flat side down in the base color. Fit each canopy with its longest end above the tallest part of
+                        the base. Face the short ends toward each other, with the lamp centers 94 mm apart.</li>
+                    <li><strong>Relay</strong> uses regular layers with the raised rings on the bed. Keep the first
+                        3.4 mm solid where the model has material. Align the rings with the grooves under the next base.</li>
+                    <li>For <strong>Heart</strong> and <strong>Sweetheart</strong>, point the heart tip toward the touch mark.
+                        For <strong>Hug</strong>, slide the diffuser straight down between the arms.</li>
+                </ul>
+            </details>
+        </div>
 
         <noscript>Enable JavaScript for the gallery or <a href="https://github.com/aarushmagic/Linked-Lamp/tree/main/3D%20Models">browse the STEP files on GitHub</a>.</noscript>
         <div class="design-list"></div>
@@ -116,7 +118,7 @@
         <div id="appearance">
             <div class="finish">
                 <span>Base color <span id="color-name"></span></span>
-                <button type="button" id="light" aria-pressed="false">
+                <button type="button" id="light" class="lamp-switch" aria-pressed="false">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 4-4 7z"/></svg>
                     <span>Light off</span>
                 </button>
@@ -129,7 +131,7 @@
             </div>
         </div>
         <div class="viewer-controls">
-            <div role="group" aria-label="Preview hardware">
+            <div class="choices" role="group" aria-label="Preview hardware">
                 <button data-hardware="pcb">PCB</button>
                 <button data-hardware="neopixel">NeoPixel</button>
             </div>

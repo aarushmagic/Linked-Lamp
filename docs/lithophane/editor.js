@@ -82,9 +82,14 @@
     function faceName(i) { return i === 6 ? 'Top' : 'Wall ' + (i+1); }
     const buttons = faces.map((_, i) => {
         const button = document.createElement('button');
-        const label = document.createElement('span');
-        label.textContent = i === 6 ? 'Top' : i+1;
-        button.append(document.createElement('canvas'), label);
+        // Seen from above, wall 1 faces the viewer and wall 2 is to its right.
+        button.innerHTML = `
+            <canvas></canvas>
+            <svg viewBox="0 0 48 44" aria-hidden="true">
+                <path d="M2 22 13 3h22l11 19-11 19H13Z"/>
+                ${i < 6 ? `<path d="M13 41h22" transform="rotate(${-60*i} 24 22)"/>` : ''}
+            </svg>
+            <span>${i === 6 ? 'Top' : i+1}</span>`;
         button.onclick = () => select(i);
         byId('faces').append(button);
         return button;
@@ -97,7 +102,7 @@
     }
 
     function updateCrop(i, changed = false) {
-        const face = faces[i], thumb = buttons[i].firstChild;
+        const face = faces[i], thumb = buttons[i].firstElementChild;
         thumb.hidden = !face;
         if (face) {
             if (changed || !face.surface) develop(face, i === 6);
@@ -144,14 +149,14 @@
     function updateEditor() {
         const current = faces[active];
         byId('count').textContent = photos.length + ' / 7';
-        byId('start').hidden = !!photos.length;
+        byId('start').hidden = byId('example').hidden = !!photos.length;
         byId('add').hidden = !photos.length || photos.length === 7;
         byId('preview-name').textContent = photos.length ? '3D preview' : 'Example lamp';
         byId('face-name').textContent = faceName(active);
         byId('top-tip').hidden = active !== 6;
         byId('clear').hidden = byId('adjust').hidden = !current;
-        byId('hint').textContent = photos.length ? 'Choose a photo below. You can reuse it on other faces.' :
-            'Your first photo will go here. The other photos fill empty faces in order.';
+        byId('hint').textContent = photos.length ? 'Choose a photo above to use on this face. You can reuse photos.' :
+            'Choose a face for your first photo. The rest fill empty faces in order.';
         buttons.forEach((button, i) => {
             button.setAttribute('aria-pressed', i === active);
             button.setAttribute('aria-label', faceName(i) + (faces[i] ? ', photo ' +

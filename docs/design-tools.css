@@ -1,0 +1,56 @@
+/* Shared by the design catalog and the photo editor. */
+main.wrap { padding-block: 22px var(--space); }
+#back { color: var(--text-dim); }
+#back:hover { color: var(--accent); }
+.design-intro { margin: 18px 0 34px; }
+.design-intro h1 { font-size: clamp(2.12rem, 4.2vw, 3.5rem); }
+.design-intro p { margin-top: 12px; font-size: clamp(1rem, 1.35vw, 1.15rem); line-height: 1.5; text-wrap: balance; }
+
+.picker, .print-help summary, .lamp-switch, .choices {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    line-height: 1.3;
+    font-weight: 600;
+    font-size: .94rem;
+}
+.picker { position: relative; }
+.picker select {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    min-height: 44px;
+    padding: 0 22px 0 0;
+    field-sizing: content;
+}
+.picker option { background: var(--bg); color: var(--text); }
+.picker .icon { pointer-events: none; }
+.picker .icon:last-child { position: absolute; right: 0; width: 16px; }
+.print-help summary { list-style: none; justify-content: space-between; }
+.print-help summary::after { content: "+"; font-size: 1.3rem; font-weight: 400; line-height: 1; }
+.print-help[open] summary::after { content: "−"; }
+.picker:hover, .print-help summary:hover, .print-help[open] summary { color: var(--accent); }
+
+.lamp-switch { color: var(--text-dim); font-size: .88rem; }
+.lamp-switch[aria-pressed="true"] { color: var(--accent); }
+.lamp-switch::after {
+    content: "";
+    width: 36px;
+    height: 22px;
+    border-radius: 12px;
+    background: radial-gradient(circle at 11px 50%, var(--bg) 7.5px, transparent 8.5px) var(--control);
+}
+.lamp-switch[aria-pressed="true"]::after {
+    background: radial-gradient(circle at 25px 50%, var(--bg) 7.5px, transparent 8.5px) currentColor;
+}
+.choices { gap: 18px; font-size: .9rem; }
+.choices button { min-height: 42px; color: var(--text-dim); border-bottom: 2px solid transparent; }
+.choices button:hover, .choices [aria-pressed="true"] { color: var(--accent); }
+.choices [aria-pressed="true"] { border-color: currentColor; }
+
+@media (max-width: 800px) {
+    main.wrap { padding-top: 12px; }
+    .design-intro { margin: 10px 0 22px; }
+    .design-intro p { margin-top: 8px; }
+}

@@ -32,14 +32,14 @@ const preferredHardware = new URLSearchParams(location.search).get('hw') === 'ne
 const jump = document.querySelector('.jump select');
 const list = document.querySelector('.design-list');
 document.querySelector('#back').href = 'setup-parts.html?hw=' + preferredHardware;
-// The custom diffuser has its own editor instead of a static AR mesh.
-document.querySelector('#count').textContent = designs.length + 1;
+document.querySelector('#count').textContent = designs.length;
 
 function downloadLink(design, slug, hardware) {
     const id = hardware.toLowerCase();
-    return `<a class="download-btn" href="designs/linked-lamp-${slug}-${id}.zip" download
-               aria-label="Download ${design.name} for ${hardware} as a ZIP">
-            <svg aria-hidden="true"><use href="#download"/></svg>${hardware} ZIP
+    const size = id === 'pcb' ? '100 mm PCB' : '67 mm NeoPixel ring';
+    return `<a href="designs/linked-lamp-${slug}-${id}.zip" download
+               title="${size}" aria-label="Download ${design.name} for a ${size} as a ZIP">
+            <svg class="icon" aria-hidden="true"><use href="#download"/></svg>${hardware} ZIP
         </a>`;
 }
 
@@ -53,16 +53,16 @@ for (const design of designs) {
     row.id = slug;
     const fileCount = slug === 'stack' || slug === 'better-together' ? 3 : 2;
     row.innerHTML = `
-        <button class="preview poster" type="button" aria-label="View ${design.name} in 3D" aria-haspopup="dialog">
+        <h2><button class="preview" type="button" aria-label="View ${design.name} in 3D" aria-haspopup="dialog">
             <img src="designs/${slug}.webp" loading="lazy" alt="" width="480" height="480">
-            <span><svg aria-hidden="true"><use href="#rotate"/></svg>3D</span>
-        </button>
-        <h2>${design.name}</h2>
+            ${design.name}
+            <svg class="icon" aria-hidden="true"><use href="#rotate"/></svg>
+        </button></h2>
         <p>${design.description}</p>
         <div class="specs">
             <span>${design.height} mm</span>
             <span>${fileCount} STEP files</span>
-            ${design.easy ? '<span>Easier to print</span>' : ''}
+            ${design.easy ? '<span>Easy print</span>' : ''}
         </div>
         <div class="downloads">
             ${downloadLink(design, slug, 'PCB')}
@@ -78,19 +78,19 @@ for (const design of designs) {
         const custom = document.createElement('article');
         custom.id = 'lithophane';
         custom.innerHTML = `
-            <a class="preview poster" href="${editor}" aria-label="Customize the Lithophane lamp">
+            <h2><a class="preview" href="${editor}" aria-label="Customize the Lithophane lamp">
                 <img src="designs/lithophane.webp" width="480" height="480" alt="">
-                <span><svg aria-hidden="true"><use href="#rotate"/></svg>Customize</span>
-            </a>
-            <h2>Lithophane</h2>
-            <p>Light up your photos on six walls and the top. Fits either standard base.</p>
+                Lithophane
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l5 5M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z"/></svg>
+            </a></h2>
+            <p>Light up your photos on the six sides and top of the standard lamp.</p>
             <div class="specs">
-                <span>108.44 mm</span><span>STEP + custom STL</span>
+                <span>108.44 mm</span><span>STEP + STL</span>
                 <span class="experimental">Experimental</span>
             </div>
             <div class="downloads">
-                <a class="download-btn" href="${editor}">Design with photos
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                <a href="${editor}">Design with photos
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
                 </a>
             </div>`;
         list.append(custom);

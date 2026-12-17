@@ -10,6 +10,7 @@
     <title>Lithophane designer | Linked Lamp</title>
     <link rel="icon" type="image/png" href="images/logo.png">
     <link rel="stylesheet" href="landing.css">
+    <link rel="stylesheet" href="design-tools.css">
     <link rel="stylesheet" href="lithophane/editor.css">
     <script src="site.js" defer></script>
     <script src="lithophane/bases.js" defer></script>
@@ -43,31 +44,93 @@
 
     <main class="wrap" id="main">
         <a class="text-link" id="back" href="designs.html#lithophane"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Lamp designs</a>
-        <h1>Lithophane designer</h1>
-        <p class="intro">Turn up to seven photos into a white diffuser. Light shines through thinner areas to reveal each picture in grayscale.</p>
+        <header class="design-intro">
+            <h1>Lithophane designer</h1>
+            <p>Make a diffuser that reveals up to seven photos when the lamp is on.</p>
+        </header>
         <noscript>Enable JavaScript to design and save a diffuser in your browser.</noscript>
         <div class="workspace">
-            <div class="results">
-                <section class="stage" id="lamp" aria-label="3D preview">
+            <section class="stage" id="lamp" aria-label="3D preview">
+                <div class="bar">
+                    <span id="preview-name">Example lamp</span>
+                    <button id="light" class="lamp-switch" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 4-4 7z"/></svg><span>Light on</span></button>
+                </div>
+                <canvas width="900" height="900" id="preview" tabindex="0" aria-label="Lamp preview. Drag or use the arrow keys to rotate. Select a face to edit it."></canvas>
+                <p><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c-4-.6-7-2.4-7-5 0-3 4.5-5 10-5s10 2 10 5c0 2.4-2.8 4.3-7 5m3-4-4 4 4 3"/></svg>Drag to rotate. Select a face to edit.</p>
+            </section>
+            <div class="controls">
+                <section class="editor" aria-label="Photo editor">
                     <div class="bar">
-                        <span id="preview-name">Example lamp</span>
-                        <button id="light" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 4-4 7z"/></svg><span>Light on</span></button>
+                        <h2>Your photos <span id="count">0 / 7</span></h2>
+                        <button id="example" class="link">Use example</button>
+                        <button id="add" class="link" hidden>+ Add photos</button>
                     </div>
-                    <canvas width="900" height="900" id="preview" tabindex="0" aria-label="Lamp preview. Drag or use the arrow keys to rotate. Select a face to edit it."></canvas>
-                    <p>Drag to rotate · Select a face to edit</p>
+                    <input type="file" id="files" multiple accept="image/jpeg,image/png,image/webp" hidden>
+                    <div id="start">
+                        <button id="drop" class="btn primary-btn">
+                            <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 15v5h18v-5M12 3v12M6 9l6-6 6 6"/></svg>
+                            Choose photos
+                        </button>
+                        <p>or drop JPG, PNG or WebP files</p>
+                    </div>
+                    <div id="library" role="group" aria-label="Choose a photo for the selected face"></div>
+                    <p class="privacy"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Photos stay in this tab. Reloading clears your work.</p>
+                    <p id="message" role="status"></p>
+                    <div class="bar face-heading">
+                        <h2>Lamp faces <span id="face-name">Wall 1</span></h2>
+                        <button class="link" id="clear" hidden>Clear face</button>
+                    </div>
+                    <div id="faces" role="group" aria-label="Diffuser faces"></div>
+                    <p id="hint"></p>
+                    <p id="top-tip" hidden>The top prints flat and shows fewer shades than the walls. Choose a simple photo with strong contrast.</p>
+                    <div id="adjust" hidden>
+                        <div class="crop-edit">
+                            <div>
+                                <div class="mat"><canvas id="crop" tabindex="0" aria-label="Crop photo. Drag or use arrow keys to position."></canvas></div>
+                                <p class="caption">Drag to position</p>
+                            </div>
+                            <div class="sliders">
+                                <div class="bar">
+                                    <button class="link" id="rotate"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 0-2 8M21 4v6h-6"/></svg>Rotate</button>
+                                    <button class="link" id="reset">Reset</button>
+                                </div>
+                                <label>Zoom <output for="zoom"></output><input id="zoom" type="range" min="20" max="400" value="100"></label>
+                                <label>Brightness <output for="brightness"></output><input id="brightness" type="range" min="-100" max="100" value="0"></label>
+                                <label>Contrast <output for="contrast"></output><input id="contrast" type="range" min="-100" max="100" value="0"></label>
+                            </div>
+                        </div>
+                        <div class="bar placement">
+                            <strong>Relief</strong>
+                            <div id="placement" class="choices" role="group" aria-label="Relief placement">
+                                <button id="inside" aria-pressed="true">Inside</button>
+                                <button id="outside" aria-pressed="false">Outside</button>
+                            </div>
+                            <span id="locked" hidden>Inside only · flat on the bed</span>
+                        </div>
+                        <label>Intensity <output for="intensity"></output><input id="intensity" type="range" min="0" max="100" value="80"></label>
+                        <div class="bar">
+                            <p id="thickness"></p>
+                            <a class="link" href="#lamp">View lamp ↑</a>
+                        </div>
+                    </div>
                 </section>
-                <section class="panel export" aria-label="Download">
+                <section class="export" aria-label="Download">
                     <div class="bar">
-                        <label for="hardware">Standard base</label>
-                        <select id="hardware">
-                            <option value="pcb">100 mm PCB</option>
-                            <option value="neopixel">67 mm NeoPixel</option>
-                        </select>
+                        <div class="base">
+                            <label for="hardware">Standard base</label>
+                            <div class="picker">
+                                <select id="hardware">
+                                    <option value="pcb">100 mm PCB</option>
+                                    <option value="neopixel">67 mm NeoPixel</option>
+                                </select>
+                                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                            </div>
+                        </div>
+                        <button id="download" class="btn primary-btn" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download ZIP</button>
                     </div>
-                    <button id="download" class="btn primary-btn" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>Download ZIP</button>
                     <p id="save-status" role="status"></p>
-                    <p class="caption">Base STEP · Custom diffuser STL · Print guide</p>
-                    <details id="print-guide">
+                    <p class="caption">Includes the base (STEP), your diffuser (STL) and a print guide.</p>
+                    <details id="print-guide" class="print-help">
                         <summary>Fit and print settings</summary>
                         <p>Import both files in millimeters at <strong>100% scale</strong>. Print each part separately.</p>
 
@@ -88,63 +151,6 @@
                     </details>
                 </section>
             </div>
-            <section class="panel editor" aria-label="Photo editor">
-                <div class="bar">
-                    <h2>Your photos <span id="count">0 / 7</span></h2>
-                    <button id="add" class="btn outline-btn" hidden>+ Add photos</button>
-                </div>
-                <input type="file" id="files" multiple accept="image/jpeg,image/png,image/webp" hidden>
-                <div id="start">
-                    <button id="drop">
-                        <svg viewBox="0 0 32 32" class="icon" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><circle cx="11" cy="12" r="2.5"/><path d="m4 23 6-5 4 3 7-8 8 9"/></svg>
-                        <strong>Choose photos</strong>
-                        <span>or drop JPG, PNG or WebP files here</span>
-                    </button>
-                    <button class="link" id="example">Try the example first</button>
-                </div>
-                <p class="privacy"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Photos stay in this tab. Reloading clears your work.</p>
-                <p id="message" role="status"></p>
-                <hr>
-                <h2>Choose a face</h2>
-                <div id="faces" role="group" aria-label="Diffuser faces"></div>
-                <div class="bar">
-                    <h3 id="face-name">Wall 1</h3>
-                    <button class="link" id="clear" hidden>Clear face</button>
-                </div>
-                    <p id="hint">Your first photo will go here. The other photos fill empty faces in order.</p>
-                    <p id="top-tip" hidden>The top prints flat and shows fewer shades than the walls. Choose a simple photo with strong contrast.</p>
-                <div id="library" role="group" aria-label="Choose a photo for the selected face"></div>
-                <div id="adjust" hidden>
-                    <div class="crop-edit">
-                        <div>
-                            <div class="mat"><canvas id="crop" tabindex="0" aria-label="Crop photo. Drag or use arrow keys to position."></canvas></div>
-                            <p class="caption">Drag to position</p>
-                        </div>
-                        <div class="sliders">
-                            <div class="bar">
-                                <button class="link" id="rotate"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 0-2 8M21 4v6h-6"/></svg>Rotate</button>
-                                <button class="link" id="reset">Reset</button>
-                            </div>
-                            <label>Zoom <output for="zoom"></output><input id="zoom" type="range" min="20" max="400" value="100"></label>
-                            <label>Brightness <output for="brightness"></output><input id="brightness" type="range" min="-100" max="100" value="0"></label>
-                            <label>Contrast <output for="contrast"></output><input id="contrast" type="range" min="-100" max="100" value="0"></label>
-                        </div>
-                    </div>
-                    <div class="bar placement">
-                        <strong>Relief</strong>
-                        <div id="placement" role="group" aria-label="Relief placement">
-                            <button id="inside" aria-pressed="true">Inside</button>
-                            <button id="outside" aria-pressed="false">Outside</button>
-                        </div>
-                        <span id="locked" hidden>Inside only · flat on the bed</span>
-                    </div>
-                    <label>Intensity <output for="intensity"></output><input id="intensity" type="range" min="0" max="100" value="80"></label>
-                    <div class="bar">
-                        <p id="thickness"></p>
-                        <a class="link" href="#lamp">View lamp ↑</a>
-                    </div>
-                </div>
-            </section>
         </div>
     </main>
 
