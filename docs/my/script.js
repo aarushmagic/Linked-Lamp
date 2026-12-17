@@ -1556,6 +1556,7 @@ function applySettingsToUI() {
 
     // Firmware Version & Beta Program UI
     updateFirmwareUI();
+    updateSkySaveState();
 }
 
 function handleBetaTesterToggle(isChecked) {
@@ -1919,19 +1920,22 @@ const AMBIENT_MODES = {
         label: "Aurora",
         icon: "waves",
         desc: "Slowly shifts through greens, teals, and violets."
+    },
+    SKY: {
+        label: "Living Sky",
+        icon: "wb_twilight",
+        desc: "Follow the clear sky over a place you choose, from sunrise to deep blue night."
     }
 };
 
-let ambientColorBeforeEdit = null;
 let selectedAmbientModeCode = "SOLID";
+let skyDraft = null;
+let skyEditor = null;
 
 function getAmbientModeCode(val) {
     if (!val) return "SOLID";
     const v = String(val).trim().toUpperCase();
-    if (v === "FIRE" || v === "BREATH" || v === "LAVA" || v === "RAIN" || v === "AURORA") {
-        return v;
-    }
-    return "SOLID";
+    return Object.hasOwn(AMBIENT_MODES, v) ? v : "SOLID";
 }
 
 function updateAmbientPill() {
@@ -1987,8 +1991,27 @@ function initAmbientToggle() {
     };
 }
 
-function selectAmbientMode(code) {
+function updateSkySaveState() {
+    if (!skyEditor) return;
+    // City search and preview run locally. Only applying the effect requires
+    // compatible firmware. The reported version can change while editing.
+    const needsUpdate = mySettings.fwVersion && compareVersions(mySettings.fwVersion, "1.0.6") < 0;
+    document.getElementById("saveAmbient").disabled = !skyDraft || needsUpdate;
+    document.getElementById("ambientModeDesc").textContent = needsUpdate
+        ? "You can preview any location. Update your lamp to firmware 1.0.6 or later to save Living Sky."
+        : AMBIENT_MODES.SKY.desc;
+}
+
+async function selectAmbientMode(code) {
     selectedAmbientModeCode = code;
+    skyEditor?.abort();
+    skyEditor = null;
+    LampScenes.stopAmbient();
+    const canvas = document.getElementById("ambientCanvas");
+    const save = document.getElementById("saveAmbient");
+    canvas.hidden = code === "SKY";
+    save.disabled = code === "SKY";
+    document.getElementById("skySettings").hidden = code !== "SKY";
 
     // Update active tile in grid
     const tiles = document.querySelectorAll(".ambient-mode-tile");
@@ -2004,7 +2027,6 @@ function selectAmbientMode(code) {
     const descText = document.getElementById("ambientModeDesc");
 
     if (code === "SOLID") {
-        LampScenes.stopAmbient();
         if (descContainer) descContainer.style.display = "none";
         if (pickerContainer) pickerContainer.style.display = "flex";
 
@@ -2033,12 +2055,40 @@ function selectAmbientMode(code) {
             descText.textContent = AMBIENT_MODES[code].desc;
         }
 
-        LampScenes.startAmbient(code);
+        if (code !== "SKY") {
+            LampScenes.startAmbient(code);
+            return;
+        }
+
+        const input = document.getElementById("skyLocation");
+        const status = document.getElementById("skyStatus");
+        const saved = skyDraft;
+        input.value = saved?.skyLocation || "";
+        status.textContent = "Loading city search…";
+        skyDraft = null;
+        const controller = skyEditor = new AbortController();
+        updateSkySaveState();
+        try {
+            const sky = await import("./living-sky.js?v=2");
+            if (controller.signal.aborted) return;
+            sky.openPicker(saved, controller.signal, place => {
+                skyDraft = place;
+                updateSkySaveState();
+                canvas.hidden = !place;
+                if (place) LampScenes.startAmbient("SKY", () => sky.skyAt(Date.now(), place));
+                else LampScenes.stopAmbient();
+            });
+        } catch (error) {
+            if (!controller.signal.aborted) status.textContent = location.protocol === "file:"
+                ? "Open the dashboard over HTTP or HTTPS to load city search."
+                : "Couldn’t load Living Sky. Refresh the dashboard to retry.";
+        }
     }
 }
 
 function openAmbientSettingsModal() {
-    ambientColorBeforeEdit = mySettings.ambientColor;
+    const { skyLocation, skyLatitude, skyLongitude } = mySettings;
+    skyDraft = skyLocation ? { skyLocation, skyLatitude, skyLongitude } : null;
     const modal = document.getElementById("ambientSettingsModal");
     if (modal) modal.style.display = "block";
 
@@ -2047,9 +2097,9 @@ function openAmbientSettingsModal() {
 }
 
 function closeAmbientSettingsModal() {
-    if (ambientColorBeforeEdit !== null) {
-        mySettings.ambientColor = ambientColorBeforeEdit;
-    }
+    skyEditor?.abort();
+    skyEditor = null;
+    skyDraft = null;
     LampScenes.stopAmbient();
 
     const modal = document.getElementById("ambientSettingsModal");
@@ -2057,6 +2107,8 @@ function closeAmbientSettingsModal() {
 }
 
 function saveAmbientSettings() {
+    if (document.getElementById("saveAmbient").disabled) return;
+    if (selectedAmbientModeCode === "SKY") Object.assign(mySettings, skyDraft);
     if (selectedAmbientModeCode === "SOLID") {
         const chosenHex = ambientColorPicker ? ambientColorPicker.color.hexString.toUpperCase() : "#FFAA00";
         mySettings.ambientColor = chosenHex;
@@ -2065,14 +2117,9 @@ function saveAmbientSettings() {
         mySettings.ambientColor = selectedAmbientModeCode;
     }
 
-    ambientColorBeforeEdit = null;
     updateAmbientPill();
     publishSettings();
-
-    LampScenes.stopAmbient();
-
-    const modal = document.getElementById("ambientSettingsModal");
-    if (modal) modal.style.display = "none";
+    closeAmbientSettingsModal();
 }
 
 // ==========================================================================

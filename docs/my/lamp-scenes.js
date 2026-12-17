@@ -611,21 +611,52 @@ const LampScenes = (() => {
         c.globalAlpha = 1;
     }
 
-    function landscape(rain) {
+    function clearSky(c, { color, elevation, evening }) {
+        // The middle of the gradient is the actual lamp color. Soften the
+        // horizon and darken the zenith without changing the time of day.
+        c.fillStyle = color;
+        c.fillRect(0, 0, 400, shore);
+        c.fillStyle = gradient(c, 0, 0, 0, shore, "#08153760", "#00000000", "#ffddaf47");
+        c.fillRect(0, 0, 400, shore);
+        if (elevation < -5) {
+            c.globalAlpha = ease(-5, -15, elevation);
+            for (let i = 0; i < 160; i++) {
+                const x = 400 * random(i), y = 140 * random(i + 701);
+                const size = 0.25 + 0.65 * random(i + 33);
+                oval(c, x, y, size, size, "#e5faffca");
+            }
+            c.globalAlpha = 1;
+        }
+        const x = mix(145, 255, evening);
+        const y = 133 - 73 * ease(-4, 45, elevation);
+        glow(c, x, y, 119, 64, "#ffdd93", ease(-10, 0, elevation) * 0.7);
+        if (elevation > -1) {
+            glow(c, x, y, 45, 45, "#ffffdf", 0.74);
+            oval(c, x, y, 10, 10, "#fff9dc");
+        }
+    }
+
+    function landscape(rain, skyAtLocation) {
         const sky = surface(800, 2 * shore);
         sky.scale(2, 2);
-        nightSky(sky, rain);
+        if (!skyAtLocation) nightSky(sky, rain);
+        let skyMinute;
         const mountains = terrain(rain);
         const view = surface(800, 2 * shore);
         view.scale(2, 2);
         return (c, t) => {
+            if (skyAtLocation && skyMinute !== floor(Date.now() / 30000)) {
+                skyMinute = floor(Date.now() / 30000);
+                clearSky(sky, skyAtLocation());
+            }
             view.drawImage(sky.canvas, 0, 0, 400, shore);
             if (rain) {
                 const phase = (t + 8) % 16;
                 const pulse = ease(0, 0.32, phase) - ease(0.32, 1.1, phase);
                 glow(view, 245, 69, 176, 79, "#c3deff", pulse * 0.57);
-            } else aurora(view, t);
-            view.drawImage(mountains, 0, 0, 400, shore);
+            } else if (!skyAtLocation) aurora(view, t);
+            const offset = skyAtLocation ? 35 : 0;
+            view.drawImage(mountains, 0, offset, 400, shore - offset);
             c.drawImage(view.canvas, 0, 0, 400, shore);
             // Reflect the actual sky in displaced horizontal slices.
             c.fillStyle = gradient(c, 0, shore, 0, 260, rain ? "#567995" : "#163452", "#080f23");
@@ -657,7 +688,7 @@ const LampScenes = (() => {
 
     // Only run a preview while its canvas is visible. Reduced motion gets
     // a still illustration, refreshed when the bonfire changes stage.
-    function animate(canvas, scene) {
+    function animate(canvas, scene, stillInterval = 0) {
         let frame, stillTimer, last, elapsed = 0;
         function loop(now) {
             if (last === undefined || now - last >= 1000 / 30 - 1) {
@@ -667,6 +698,7 @@ const LampScenes = (() => {
             }
             if (!reduced.matches) frame = requestAnimationFrame(loop);
             else if (canvas === bonfire) stillTimer = setTimeout(refresh, 1000);
+            else if (stillInterval) stillTimer = setTimeout(refresh, stillInterval);
         }
         function pause() {
             cancelAnimationFrame(frame);
@@ -697,9 +729,9 @@ const LampScenes = (() => {
         ambientStop = null;
     }
 
-    function startAmbient(mode) {
+    function startAmbient(mode, skyAtLocation) {
         stopAmbient();
-        ambient.classList.toggle("landscape", mode === "RAIN" || mode === "AURORA");
+        ambient.classList.toggle("landscape", mode === "RAIN" || mode === "AURORA" || mode === "SKY");
         if (mode === "FIRE") {
             ambientStop = animate(ambient, (c, t) => {
                 c.translate(200, 211);
@@ -707,6 +739,7 @@ const LampScenes = (() => {
             });
         } else if (mode === "BREATH") ambientStop = animate(ambient, breathe);
         else if (mode === "LAVA") ambientStop = animate(ambient, lava);
+        else if (mode === "SKY") ambientStop = animate(ambient, landscape(false, skyAtLocation), 30000);
         else ambientStop = animate(ambient, landscape(mode === "RAIN"));
     }
 

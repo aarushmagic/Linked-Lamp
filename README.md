@@ -32,6 +32,7 @@
 - **3D Enclosures & Tabletop AR** — 13 printable STEP designs with interactive 3D and 1:1 scale AR previews
 - **Lithophane Designer** — Browser-based photo diffuser generator (up to 7 photos, 100% local, exports base STEP + custom STL ZIP)
 - **Ambient Mode** — Optional low-power glow (10% of daytime brightness) in your chosen color or animated effect when the lamp is inactive
+- **Living Sky** — Follow the clear sky over any city or coordinates, from peach sunrise through sky blue daylight and coral sunset to midnight blue
 - **OTA Updates** — On-demand wireless firmware updates with HTTPS host validation and automatic rollback protection (firmware is only marked valid after MQTT connects)
 - **Multi-Broker Support** — Works with EMQX, HiveMQ, Eclipse Mosquitto, and any TLS-capable MQTT broker
 - **Resilient Connectivity** — Auto-reconnects WiFi and MQTT; reboots after 5 minutes of WiFi failure; retries MQTT every 5 seconds with escalating recovery strategies
@@ -100,6 +101,16 @@ For developers who want to modify the firmware or use a custom MQTT broker:
 4. **Upload Filesystem Image** (PlatformIO sidebar → esp32dev → Platform) to push config
 5. **Upload** (→ arrow in the bottom bar) to flash firmware
 6. Repeat for the second lamp with `device_id` set to `"B"`
+
+### Living Sky in 1.0.6
+
+Update your lamp and any supplementary lamp to 1.0.6 or later. In **Settings → Ambient mode**, turn on ambient lighting, tap the effect icon, then select **Living Sky**. Choose a city from the results or enter decimal latitude and longitude separated by a comma. Use negative values for south and west. The preview shows the current clear sky at that location. Tap **Save** to apply it.
+
+The ESP32 uses its NTP clock and the selected coordinates to calculate solar elevation. After a cold boot it waits for a valid clock. Once configured, it works with the dashboard closed. Incoming signals and shared sessions take priority, and your lamp's own nighttime schedule still turns the glow off. The sky models clear conditions throughout the year, including polar day and night.
+
+The location name and coordinates are saved on the lamp and in its existing retained MQTT settings. Anyone with access to those settings can read them. Choose a nearby city for approximate location. No GPS permission, API key, weather service or additional MQTT topic is needed.
+
+City search loads a static index by initial only when you type. The index uses [GeoNames](https://www.geonames.org/) data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered, rounded and grouped for local search. To regenerate it, download `cities1000.zip`, `admin1CodesASCII.txt` and `countryInfo.txt` from the [GeoNames dump](https://download.geonames.org/export/dump/) into one folder, then run `python tools/build_sky_cities.py <folder>`. The solar model follows the [US Naval Observatory's solar coordinate equations](https://aa.usno.navy.mil/faq/sun_approx).
 
 ### Shared connections in 1.0.5
 

@@ -114,13 +114,18 @@
                 <li><strong>MQTT Brokers (e.g., EMQX Serverless, HiveMQ Cloud, self-hosted Eclipse Mosquitto):</strong> Your
                     lamp and Web App communicate over the internet by routing messages through your chosen MQTT broker.
                     Payloads—including color signals and cycle sequences, retained lamp settings (owner display name,
-                    default color, brightness, durations, ambient mode, nighttime schedule, and timezone), hardware/firmware
+                    default color, brightness, durations, ambient mode, saved Living Sky location and coordinates,
+                    nighttime schedule, and timezone), hardware/firmware
                     version and online status, retained personal and shared Quick Signal presets, shared Virtual Bonfire and
                     Co-Pomodoro session timestamps, and OTA trigger/status messages—along with connection metadata and your
                     home network's IP address, are visible to and processed by your broker. Because both apps subscribe to
                     both pairs' retained preset topics to sync shared signals, anyone with read access to your broker can
                     inspect those payloads (including personal preset names); avoid entering sensitive personal information
                     in signal names.</li>
+                <li><strong>Living Sky:</strong> City search runs in your browser using files from this website grouped by
+                    initial. The app does not request your device’s location. The place you save is stored in your browser,
+                    on your lamp and in retained MQTT settings that both sides of the group can read. It stays saved
+                    when you change effects. Select another city and save to replace it.</li>
                 <li><strong>Public Content Delivery Networks (CDNs — unpkg.com, jsDelivr, &amp; cdnjs):</strong> The Setup
                     Wizard and Web App dashboard dynamically load open-source JavaScript libraries from public CDNs at
                     runtime, including <code>mqtt.js</code>, <code>esptool-js</code>, <code>html5-qrcode</code>, and

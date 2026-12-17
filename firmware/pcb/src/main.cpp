@@ -21,6 +21,7 @@
 
 #include <Arduino.h>
 #include "../../connections.h"
+#include "../../living_sky.h"
 #include <WiFi.h>
 #include <WiFiManager.h>
 #include <PubSubClient.h>
@@ -85,6 +86,7 @@ int    nightMaxBrightness    = 128;
 String userTimezone          = "EST5EDT"; // POSIX timezone format
 bool   ambientModeEnabled    = false;
 String ambientColor          = "#0000FF";
+LivingSky livingSky;
 
 // =============================================================================
 // Ambient Lighting Modes
@@ -95,7 +97,8 @@ enum AmbientEffect {
   AMBIENT_BREATH,
   AMBIENT_LAVA,
   AMBIENT_RAIN,
-  AMBIENT_AURORA
+  AMBIENT_AURORA,
+  AMBIENT_SKY
 };
 AmbientEffect currentAmbientEffect = AMBIENT_SOLID;
 
@@ -706,6 +709,7 @@ void loadState() {
     userTimezone          = doc["timezone"]         | "EST5EDT";
     ambientModeEnabled    = doc["ambientMode"]      | false;
     ambientColor          = doc["ambientColor"]     | "#0000FF";
+    livingSky.read(doc);
     resolveAmbientEffect();
     touchEnabled          = doc["touchEnabled"]     | true;
     lastTapTimestamp      = doc["lastTapTimestamp"] | 0UL;
@@ -738,6 +742,7 @@ void saveState() {
   doc["timezone"]     = userTimezone;
   doc["ambientMode"]  = ambientModeEnabled;
   doc["ambientColor"] = ambientColor;
+  livingSky.write(doc);
   doc["touchEnabled"] = (bool)touchEnabled;
   doc["lastTapTimestamp"] = lastTapTimestamp;
   doc["role"]         = role;
@@ -1073,7 +1078,8 @@ void parseSettings(String payload) {
   String newAmbientColor = doc["ambientColor"]  | ambientColor;
   unsigned long newLastTap = doc["lastTapTimestamp"] | lastTapTimestamp;
 
-  bool changed = (newDefaultColor != defaultColor)
+  const bool skyChanged = livingSky.read(doc);
+  bool changed = skyChanged || (newDefaultColor != defaultColor)
               || (newDayTimeMin != lampOnTimeMinutes)
               || (newDayBright != dayMaxBrightness)
               || (newNightMode != nightModeEnabled)
@@ -1138,6 +1144,7 @@ void publishSettingsViaMQTT() {
   doc["timezone"]     = userTimezone;
   doc["ambientMode"]  = ambientModeEnabled;
   doc["ambientColor"] = ambientColor;
+  livingSky.write(doc);
   doc["lastTapTimestamp"] = lastTapTimestamp;
   if (owner_name.length() > 0) doc["ownerName"] = owner_name;
   doc["fwVersion"]    = FIRMWARE_VERSION_STR;
@@ -2121,6 +2128,8 @@ void resolveAmbientEffect() {
     currentAmbientEffect = AMBIENT_RAIN;
   } else if (ambientColor == "AURORA") {
     currentAmbientEffect = AMBIENT_AURORA;
+  } else if (ambientColor == "SKY") {
+    currentAmbientEffect = AMBIENT_SKY;
   } else if (ambientColor.startsWith("#") && ambientColor.length() == 7) {
     long number = strtol(ambientColor.substring(1).c_str(), NULL, 16);
     ambSolidR = (number >> 16) & 0xFF;
@@ -2228,6 +2237,13 @@ void renderAmbientFrame() {
       r = (0.6515f + (0.9200f - 0.6515f) * env) * level;
       g = (0.8788f + (0.9500f - 0.8788f) * env) * level;
       b = (1.0000f + (1.0000f - 1.0000f) * env) * level;
+      break;
+    }
+    case AMBIENT_SKY: {
+      const auto color = livingSky.frame(getEpochMs());
+      r = color.r;
+      g = color.g;
+      b = color.b;
       break;
     }
     case AMBIENT_AURORA: {

@@ -24,7 +24,7 @@
     <link rel="apple-touch-icon" href="../images/pwa-icon-dark.png">
     <link rel="icon" type="image/png" href="../images/logo.png">
 
-    <link rel="stylesheet" href="style.css?v=16">
+    <link rel="stylesheet" href="style.css?v=17">
     <script src="theme.js?v=6"></script>
 
     <!-- Google Fonts -->
@@ -575,6 +575,24 @@
                         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-waves"/></svg>
                         <span>Aurora</span>
                     </button>
+                    <button type="button" class="ambient-mode-tile" id="ambientTileSky"
+                        onclick="selectAmbientMode('SKY')">
+                        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-wb_twilight"/></svg>
+                        <span>Living Sky</span>
+                    </button>
+                </div>
+
+                <div id="skySettings" hidden>
+                    <label for="skyLocation">Location</label>
+                    <input type="text" id="skyLocation" placeholder="City or latitude, longitude"
+                        autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="160"
+                        role="combobox" aria-autocomplete="list" aria-controls="skyResults"
+                        aria-expanded="false" aria-describedby="skyHint skyStatus">
+                    <ul id="skyResults" role="listbox" aria-label="Matching locations" hidden></ul>
+                    <p id="skyStatus" class="desc" role="status"></p>
+                    <p id="skyHint" class="desc">Your group can see the saved location.
+                        <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>
+                    </p>
                 </div>
 
                 <!-- Conditional Color Wheel (shown only for Solid Color, NO extra animation) -->
@@ -592,7 +610,7 @@
             <div class="preset-modal-actions mt-3" style="flex-direction: row; gap: 10px;">
                 <button class="action-btn secondary-btn" style="flex: 1;"
                     onclick="closeAmbientSettingsModal()">Cancel</button>
-                <button class="action-btn primary-btn" style="flex: 1;" onclick="saveAmbientSettings()">Save</button>
+                <button id="saveAmbient" class="action-btn primary-btn" style="flex: 1;" onclick="saveAmbientSettings()">Save</button>
             </div>
         </div>
     </div>
@@ -859,8 +877,8 @@
     </div>
 
     <script src="preset-sharing.js?v=2"></script>
-    <script src="lamp-scenes.js?v=2"></script>
-    <script src="script.js?v=15"></script>
+    <script src="lamp-scenes.js?v=3"></script>
+    <script src="script.js?v=17"></script>
 </body>
 
 </html>

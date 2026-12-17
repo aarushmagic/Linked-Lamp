@@ -237,11 +237,25 @@ keyfile /etc/mosquitto/certs/privkey.pem
                 <details>
                     <summary>What is Ambient Mode?</summary>
                     <div class="answer">
-                        Ambient Mode allows your lamp to keep glowing gently in a solid color of your choice or one of five subtle animated effects (Fireplace, Breathe, Lava Lamp, Rain, or Aurora) even when it's not active.
+                        Ambient Mode keeps your lamp glowing gently between signals. Choose a solid color, Fireplace, Breathe, Lava Lamp, Rain, Aurora or Living Sky.
                         <br><br>
                         For power efficiency and subtlety, the brightness in Ambient Mode is <strong>capped at 10%</strong> of
                             your daytime max brightness setting. Ambient Mode automatically turns off during your scheduled
                             Nighttime Mode hours to ensure total darkness while you sleep.
+                    </div>
+                </details>
+                <details>
+                    <summary>How does Living Sky work?</summary>
+                    <div class="answer">
+                        Living Sky uses your chosen coordinates and the lamp’s clock to follow the sun.
+                        Clear daytime skies glow blue, sunrise and sunset bring warmer colors, and night fades to deep blue.
+                        Your own nighttime schedule still turns the lamp off, even if you follow a city on the other side of the world.
+                        <br><br>
+                        Update your lamp and any supplementary lamp to 1.0.6 or later. Choose a city in Ambient mode
+                        or enter decimal coordinates such as <code>35.69, 139.69</code>. The app searches a local index
+                        adapted from <a href="https://www.geonames.org/">GeoNames</a> under
+                        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+                        After a restart, the lamp waits for clock synchronization. It can then run with the app closed.
                     </div>
                 </details>
                 <details>
