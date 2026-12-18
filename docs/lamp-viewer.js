@@ -17,19 +17,20 @@ let currentSlug, illuminated, swatches;
 const size = canvas.width;
 const frame = context.createImageData(size, size);
 const depth = new Float32Array(size * size);
-let request, model, designColor, defaultAngle, hardware, drag, pendingFrame;
+let request, model, designColor, defaultAngle, defaultPitch, hardware, drag, pendingFrame;
 let yaw, pitch, zoom;
 
 function readMesh(buffer) {
-    // tools/build_designs.py writes XYZ coordinates in 0.01 mm, then indexed
-    // triangles for each base, optional canopy and shared white diffuser.
+    // tools/build_designs.py stores XYZ in 0.01 mm. The fourth header field
+    // is reserved so existing meshes keep their original offsets.
     const counts = new Uint32Array(buffer, 0, 5);
     const points = new Int16Array(buffer, counts.byteLength, counts[0]);
     const mesh = { points, projected: new Float32Array(points.length) };
     let offset = counts.byteLength + points.byteLength;
-    for (const [i, part] of ['pcb', 'neopixel', 'canopy', 'diffuser'].entries()) {
-        mesh[part] = new Uint16Array(buffer, offset, counts[i + 1]);
-        offset += mesh[part].byteLength;
+    for (const [i, part] of ['pcb', 'neopixel', null, 'diffuser'].entries()) {
+        const count = counts[i + 1];
+        if (part) mesh[part] = new Uint16Array(buffer, offset, count);
+        offset += count * Uint16Array.BYTES_PER_ELEMENT;
     }
     return mesh;
 }
@@ -37,7 +38,7 @@ function readMesh(buffer) {
 function fitModel() {
     if (!model) return;
     const parts = [model[hardware]];
-    if (!baseOnly.checked) parts.push(model.canopy, model.diffuser);
+    if (!baseOnly.checked) parts.push(model.diffuser);
     const low = [Infinity, Infinity, Infinity];
     const high = [-Infinity, -Infinity, -Infinity];
     for (const indices of parts) {
@@ -95,10 +96,7 @@ function draw() {
     frame.data.fill(0);
     depth.fill(-Infinity);
     drawPart(model[hardware], designColor);
-    if (!baseOnly.checked) {
-        drawPart(model.canopy, designColor);
-        drawPart(model.diffuser, null);
-    }
+    if (!baseOnly.checked) drawPart(model.diffuser, null);
     context.putImageData(frame, 0, 0);
 
     // Project the contact shadow onto the same plane as the bottom of the base.
@@ -173,7 +171,7 @@ function redraw() {
 
 function resetView() {
     yaw = defaultAngle * Math.PI / 180;
-    pitch = baseOnly.checked ? Math.PI / 3 : Math.atan(1 / Math.sqrt(2));
+    pitch = baseOnly.checked ? Math.PI / 3 : defaultPitch;
     zoom = 1;
     redraw();
 }
@@ -226,6 +224,7 @@ function openLamp(design, slug, preferred, options = {}) {
         palette.insertBefore(button, customColor.parentElement);
     }
     defaultAngle = design.angle ?? 215;
+    defaultPitch = design.elevation ? design.elevation * Math.PI / 180 : Math.atan(1 / Math.sqrt(2));
     baseOnly.checked = !!options.baseOnly;
     setColor(options.color || design.color);
     setLight(!!options.light);

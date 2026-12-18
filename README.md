@@ -29,7 +29,7 @@
 - **Nighttime Mode** — Schedule quiet hours with timezone-aware NTP-based timing; reduce brightness or keep the lamp fully off
 - **Web App** — Installable PWA with Light/Dark/System themes, QR code login, multi-group & supplementary lamp support, settings, and OTA update checks
 - **Preset Signals** — Quick-send "I Love You", "I Miss You", or custom messages, optionally shared and synced with your partner
-- **3D Enclosures & Tabletop AR** — 13 printable STEP designs with interactive 3D and 1:1 scale AR previews
+- **3D Enclosures & Tabletop AR** — 17 printable STEP designs with interactive 3D and 1:1 scale AR previews
 - **Lithophane Designer** — Browser-based photo diffuser generator (up to 7 photos, 100% local, exports base STEP + custom STL ZIP)
 - **Ambient Mode** — Optional low-power glow (10% of daytime brightness) in your chosen color or animated effect when the lamp is inactive
 - **Living Sky** — Follow the clear sky over any city or coordinates, from peach sunrise through sky blue daylight and coral sunset to midnight blue

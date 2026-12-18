@@ -54,13 +54,14 @@
             <p>Preview <span id="count"></span> lamps in 3D or <a id="customize" href="lithophane.html">design a photo lithophane</a>.</p>
         </header>
         <div class="catalog-tools">
-            <label class="jump picker">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>
-                <select aria-label="Jump to design">
-                    <option value="">Jump to design</option>
-                </select>
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-            </label>
+            <search class="design-search">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+                <input type="search" id="design-search" placeholder="Search designs, categories or keywords"
+                       aria-label="Search designs, categories or keywords" aria-controls="catalog-results" autocomplete="off">
+                <button type="button" id="clear-search" aria-label="Clear search" hidden>
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+                </button>
+            </search>
             <details class="print-tips print-help">
                 <summary>Printing tips</summary>
                 <ul>
@@ -73,19 +74,21 @@
                         sides. Keep the first 1 mm solid except for recessed details. Check for a continuous wall in the layer preview.</li>
                     <li><strong>Stack</strong> includes a connector called the collar. Print it flat, once per joint.
                         Slip it over the lower lamp and align the next base with the hexagon.</li>
-                    <li><strong>Better Together</strong> includes a canopy. Print two complete sets. Print the canopies
-                        flat side down in the base color. Fit each canopy with its longest end above the tallest part of
-                        the base. Face the short ends toward each other, with the lamp centers 94 mm apart.</li>
                     <li><strong>Relay</strong> uses regular layers with the raised rings on the bed. Keep the first
                         3.4 mm solid where the model has material. Align the rings with the grooves under the next base.</li>
                     <li>For <strong>Heart</strong> and <strong>Sweetheart</strong>, point the heart tip toward the touch mark.
                         For <strong>Hug</strong>, slide the diffuser straight down between the arms.</li>
+                    <li>Use supports for the <strong>Peacock</strong> base, particularly under the head and beak.
+                        Print the fan diffuser without supports.</li>
+                    <li>For <strong>Hoot</strong>, face the plain side of the diffuser toward the owl.
+                        For <strong>Komorebi</strong>, slide the diffuser down through the top of the pagoda.</li>
                 </ul>
             </details>
         </div>
 
         <noscript>Enable JavaScript for the gallery or <a href="https://github.com/aarushmagic/Linked-Lamp/tree/main/3D%20Models">browse the STEP files on GitHub</a>.</noscript>
-        <div class="design-list"></div>
+        <p id="search-status" role="status"></p>
+        <div id="catalog-results"></div>
     </main>
 
     <dialog id="viewer" aria-labelledby="lamp-name" aria-describedby="controls-help">

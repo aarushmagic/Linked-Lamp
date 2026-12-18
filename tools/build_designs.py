@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "3D Models"
 PCB = MODELS / "PCB Lamp - 100mm Hexagon"
 NEO = MODELS / "Neopixel Lamp - 67mm Ring"
+SHARED = MODELS / "Review - Five Lamps"
 OUT = ROOT / "docs" / "designs"
 
 
@@ -31,8 +32,6 @@ def bundle(folder, slug, hardware):
     patterns = [f"*Base ({mount}).step", "*Diffuser.step"]
     if slug == "stack":
         patterns.append("*Collar.step")
-    elif slug == "better-together":
-        patterns.append("*Canopy.step")
 
     parts = []
     for pattern in patterns:
@@ -96,30 +95,19 @@ def triangles(path):
 
 def model(pcb, neo, slug):
     # The common diffuser is stored in print orientation. Seat it on the base.
-    base = triangles(next(pcb.glob("*Base*.step")))
-    spokes = triangles(next(neo.glob("*Spokes*.step")))
+    base = triangles(next(pcb.glob("*Base (M2.5).step")))
+    spokes = triangles(next(neo.glob("*Base (Spokes).step")))
     shade = triangles(next(pcb.glob("*Diffuser.step"))) * [1, -1, -1]
     shade[:, :, 2] += 28.242 - shade[:, :, 2].min()
-    trim = np.empty((0, 3, 3))
-    if slug == "better-together":
-        canopy = triangles(next(pcb.glob("*Canopy.step"))) * [1, -1, -1]
-        c, s = 0.5, np.sqrt(3) / 2  # 60 degrees about Z
-        trim = canopy @ [[c, s, 0], [-s, c, 0], [0, 0, 1]] + [0, 0, 128.442]
 
-        def pair(part):
-            other = part * [-1, -1, 1] + [47, 47 * np.sqrt(3), 0]
-            return np.concatenate([part, other])
-
-        base, spokes, trim, shade = map(pair, (base, spokes, trim, shade))
-
-    # See lamp-viewer.js. Five uint32 lengths, signed XYZ in hundredths of a
-    # millimetre, then uint16 triangle indices for the four parts in order.
-    parts = [base, spokes, trim, shade]
+    # Preserve the five-field header used by lamp-viewer.js. The fourth field
+    # stays zero for compatibility with the published meshes.
+    parts = [base, spokes, shade]
     points = np.rint(np.concatenate(parts).reshape(-1, 3) * 100)
     assert np.abs(points).max() < 32768
     vertices, indices = np.unique(points.astype("<i2"), axis=0, return_inverse=True)
     assert len(vertices) <= 65536
-    sizes = [vertices.size] + [len(part) * 3 for part in parts]
+    sizes = [vertices.size, len(base) * 3, len(spokes) * 3, 0, len(shade) * 3]
     packed = (np.array(sizes, dtype="<u4").tobytes() + vertices.tobytes()
               + indices.astype("<u2").tobytes())
     # A classic script can be loaded on demand over HTTPS or directly from disk.
@@ -128,11 +116,19 @@ def model(pcb, neo, slug):
         f'document.currentScript.meshData = "{data}";\n', encoding="ascii", newline="\n")
 
 
+def sources():
+    for name in ["Standard"] + sorted(p.name for p in PCB.iterdir() if p.is_dir()):
+        pcb, neo = (PCB, NEO) if name == "Standard" else (PCB / name, NEO / name)
+        yield name, pcb, neo
+    # These designs keep both bases beside one common diffuser.
+    for name in ["Sleepy Fox", "Hoot", "Peacock", "Taipei 101", "Komorebi"]:
+        yield name, SHARED / name, SHARED / name
+
+
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     lithophane_bases()
-    for name in ["Standard"] + sorted(p.name for p in PCB.iterdir() if p.is_dir()):
+    for name, pcb, neo in sources():
         slug = gallery_name(name).lower().replace(" ", "-")
-        pcb, neo = (PCB, NEO) if name == "Standard" else (PCB / name, NEO / name)
         model(pcb, neo, slug)
         print(gallery_name(name), bundle(pcb, slug, "PCB"), bundle(neo, slug, "NeoPixel"))

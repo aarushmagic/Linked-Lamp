@@ -43,8 +43,7 @@ void main() {
     pixel = vec4(rgb, 1.0);
 }`;
 
-// Blur only triangles in contact with the table. This also handles the two
-// distinct footprints of Better Together without assuming a circular base.
+// Blur only the triangles in contact with the table to match the base footprint.
 function contactShadow(gl, { positions, faces }) {
     let radius = 0;
     for (let i = 0; i < positions.length; i += 3) {

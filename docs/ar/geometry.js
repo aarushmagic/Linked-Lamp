@@ -6,7 +6,7 @@ export function geometry(mesh, hardware, baseOnly, angle) {
     let bottom = Infinity;
     for (const index of base) bottom = Math.min(bottom, points[3 * index + 2]);
 
-    // Center the footprint, including both lamps in Better Together.
+    // Center the lamp on the footprint of the base.
     let left = Infinity, right = -Infinity, front = -Infinity, back = Infinity;
     for (const index of base) {
         const i = index * 3;
@@ -38,9 +38,6 @@ export function geometry(mesh, hardware, baseOnly, angle) {
     }
 
     const lamp = { Base: part(base) };
-    if (!baseOnly) {
-        if (mesh.canopy.length) lamp.Canopy = part(mesh.canopy);
-        lamp.Diffuser = part(mesh.diffuser);
-    }
+    if (!baseOnly) lamp.Diffuser = part(mesh.diffuser);
     return lamp;
 }

@@ -1,37 +1,94 @@
-// Height in mm, preview color and viewing angle match the assembled STEP models.
-const designs = [
-    { name: 'Standard', height: 108.44, color: '#29628c', easy: true,
-        description: 'The original straight-sided hexagon with a recessed logo.' },
-    { name: 'Crystal', height: 129.24, color: '#514f93',
-        description: 'A compact shade with sharply cut diamond facets.' },
-    { name: 'Crystal II', height: 141.24, color: '#5848a3', easy: true,
-        description: 'Broad crystal facets taper to a flat crown.' },
-    { name: 'Twist', height: 125.24, color: '#b55c16', easy: true,
-        description: 'Six smooth faces turn 34° from base to top.' },
-    { name: 'Infinity', height: 180.24, color: '#2c5e9e', easy: true,
-        description: 'A tall, twisting shade with a narrow waist.' },
-    { name: 'Fanfold', height: 107.24, color: '#a45522', easy: true,
-        description: 'Thirty pleats fan out from a hexagonal base.' },
-    { name: 'Stack', height: 81.24, color: '#007776', easy: true,
-        description: 'The included hex collar keeps stacked lamps aligned.' },
-    { name: 'Relay', height: 78.04, color: '#19705e',
-        description: 'Raised hex rings slot into the base of the next lamp.' },
-    { name: 'Hug', height: 103.24, color: '#c85434', angle: 210, easy: true,
-        description: 'Two curved arms wrap around a rounded shade.' },
-    { name: 'Heartbeat', height: 107.24, color: '#aa193f', angle: 230, easy: true,
-        description: 'A pulse line runs around the base below a beveled shade.' },
-    { name: 'Heart', height: 134.24, color: '#ad355c', angle: 196, easy: true,
-        description: 'A hexagonal shade opens into a heart at the top.' },
-    { name: 'Sweetheart', height: 112.24, color: '#b03352', angle: 196,
-        description: 'A recessed heart outlines the top of the shade.' },
-    { name: 'Better Together', height: 131.44, color: '#983758', angle: 344, easy: true,
-        description: 'Print two sets with the included canopy to form a heart.' }
+// Heights are in millimetres. Angles and colors match the assembled STEP previews.
+const categories = [
+    {
+        name: 'Simple Geometry', keywords: 'geometric shapes minimal modern abstract',
+        items: [
+            { name: 'Standard', height: 108.44, color: '#29628c', easy: true, keywords: 'classic basic plain original',
+                description: 'The original straight-sided hexagon with a recessed logo.' },
+            { name: 'Crystal', height: 129.24, color: '#514f93', keywords: 'kite gemstone angular',
+                description: 'A compact shade with sharply cut diamond facets.' },
+            { name: 'Crystal II', height: 141.24, color: '#5848a3', easy: true, keywords: 'kite 2 diamond gemstone angular',
+                description: 'Broad crystal facets taper to a flat crown.' },
+            { name: 'Twist', height: 125.24, color: '#b55c16', easy: true, keywords: 'twisted spiral helix',
+                description: 'Six smooth faces turn 34° from base to top.' },
+            { name: 'Infinity', height: 180.24, color: '#2c5e9e', easy: true, keywords: 'spiral helix hourglass',
+                description: 'A tall, twisting shade with a narrow waist.' },
+            { name: 'Fanfold', height: 107.24, color: '#a45522', easy: true, keywords: 'folded accordion origami',
+                description: 'Thirty pleats fan out from a hexagonal base.' },
+            { name: 'Stack', height: 81.24, color: '#007776', easy: true, keywords: 'stackable modular connector',
+                description: 'The included hex collar keeps stacked lamps aligned.' },
+            { name: 'Relay', height: 78.04, color: '#19705e', keywords: 'stackable modular interlocking',
+                description: 'Raised hex rings slot into the base of the next lamp.' }
+        ]
+    },
+    {
+        name: 'Love', keywords: 'romance romantic valentines couple anniversary affection',
+        items: [
+            { name: 'Hug', height: 103.24, color: '#c85434', angle: 210, easy: true, keywords: 'embrace cuddle',
+                description: 'Two curved arms wrap around a rounded shade.' },
+            { name: 'Heartbeat', height: 107.24, color: '#aa193f', angle: 230, easy: true, keywords: 'ecg rhythm',
+                description: 'A pulse line runs around the base below a beveled shade.' },
+            { name: 'Heart', height: 134.24, color: '#ad355c', angle: 196, easy: true,
+                description: 'A hexagonal shade opens into a heart at the top.' },
+            { name: 'Sweetheart', height: 112.24, color: '#b03352', angle: 196,
+                description: 'A recessed heart outlines the top of the shade.' }
+        ]
+    },
+    {
+        name: 'Animals', keywords: 'wild wildlife nature creatures fauna',
+        items: [
+            { name: 'Sleepy Fox', height: 71, color: '#d35522', angle: 199, elevation: 20,
+                keywords: 'foxes forest woodland mammal sleeping tail',
+                description: 'A dozing fox with pointed ears and a tail curled around the side.' },
+            { name: 'Hoot', height: 75.39, color: '#a35631', angle: 203, elevation: 19,
+                keywords: 'birds avian owls forest woodland night sky low poly celestial',
+                description: 'A little owl perches beneath crescent moons and stars.' },
+            { name: 'Peacock', height: 125.24, color: '#007279', angle: 192, elevation: 16,
+                keywords: 'birds avian peafowl feathers plumage low poly',
+                description: 'A faceted peacock with a fluted fan of light.' }
+        ]
+    },
+    {
+        name: 'Architecture', keywords: 'buildings structures landmarks city skyline architectural towers',
+        items: [
+            { name: 'Taipei 101', height: 203.24, color: '#3a5360', angle: 208, elevation: 26,
+                keywords: 'Taiwan skyscraper high rise tall',
+                description: 'Eight stepped tiers echo the silhouette of Taipei 101.' },
+            { name: 'Komorebi', height: 155.24, color: '#a62e23', angle: 203, elevation: 21,
+                keywords: 'Japan Japanese temple shrine lantern',
+                description: 'Light shines through three rows of windows under swept pagoda roofs.' }
+        ]
+    },
+    {
+        name: 'Custom', keywords: 'personalized personalised customize editor make your own',
+        items: [
+            { name: 'Lithophane', editor: true, height: 108.44, keywords: 'pictures images memories',
+                description: 'Light up your photos on the six sides and top of the standard lamp.' }
+        ]
+    }
 ];
 
+// The photo editor generates its own model and has no fixed mesh to preview.
+const designs = categories.flatMap(category => category.items).filter(design => !design.editor);
+
+function searchTerms(text) {
+    return text.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f'’]/g, '').match(/[a-z0-9]+/g) || [];
+}
+
+function searchIndex(category, design) {
+    const words = [category.name, category.keywords, design.name, design.description, design.keywords,
+        design.easy && 'easy easier print', design.name.replaceAll(' ', '')];
+    return searchTerms(words.filter(Boolean).join(' '));
+}
+
 const preferredHardware = new URLSearchParams(location.search).get('hw') === 'neopixel' ? 'neopixel' : 'pcb';
-const jump = document.querySelector('.jump select');
-const list = document.querySelector('.design-list');
+const editor = 'lithophane.html?hw=' + preferredHardware;
+const searchInput = document.querySelector('#design-search');
+const clearSearch = document.querySelector('#clear-search');
+const searchStatus = document.querySelector('#search-status');
+const results = document.querySelector('#catalog-results');
 document.querySelector('#back').href = 'setup-parts.html?hw=' + preferredHardware;
+document.querySelector('#customize').href = editor;
 document.querySelector('#count').textContent = designs.length;
 
 function downloadLink(design, slug, hardware) {
@@ -43,65 +100,85 @@ function downloadLink(design, slug, hardware) {
         </a>`;
 }
 
-function designSlug(design) {
-    return design.name.toLowerCase().replaceAll(' ', '-');
-}
-
-for (const design of designs) {
+function designCard(design) {
     const slug = designSlug(design);
     const row = document.createElement('article');
     row.id = slug;
-    const fileCount = slug === 'stack' || slug === 'better-together' ? 3 : 2;
+    const image = `<img src="designs/${slug}.webp" loading="lazy" alt="" width="480" height="480">`;
+    const preview = design.editor
+        ? `<a class="preview" href="${editor}" aria-label="Customize the Lithophane lamp">
+                ${image} ${design.name}
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l5 5M4 20l5-1L21 7a2 2 0 0 0-3 0L5 15z"/></svg>
+            </a>`
+        : `<button class="preview" type="button" aria-label="View ${design.name} in 3D" aria-haspopup="dialog">
+                ${image} ${design.name}
+                <svg class="icon" aria-hidden="true"><use href="#rotate"/></svg>
+            </button>`;
+    const downloads = design.editor
+        ? `<a href="${editor}">Design with photos
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+            </a>`
+        : downloadLink(design, slug, 'PCB') + downloadLink(design, slug, 'NeoPixel');
     row.innerHTML = `
-        <h2><button class="preview" type="button" aria-label="View ${design.name} in 3D" aria-haspopup="dialog">
-            <img src="designs/${slug}.webp" loading="lazy" alt="" width="480" height="480">
-            ${design.name}
-            <svg class="icon" aria-hidden="true"><use href="#rotate"/></svg>
-        </button></h2>
+        <h3>${preview}</h3>
         <p>${design.description}</p>
         <div class="specs">
             <span>${design.height} mm</span>
-            <span>${fileCount} STEP files</span>
+            <span>${design.editor ? 'STEP + STL' : (slug === 'stack' ? 3 : 2) + ' STEP files'}</span>
             ${design.easy ? '<span>Easy print</span>' : ''}
+            ${design.editor ? '<span class="experimental">Experimental</span>' : ''}
+            ${slug === 'peacock' ? '<span class="experimental">Base needs supports</span>' : ''}
         </div>
-        <div class="downloads">
-            ${downloadLink(design, slug, 'PCB')}
-            ${downloadLink(design, slug, 'NeoPixel')}
-        </div>`;
-
-    list.append(row);
-    row.querySelector('.preview').addEventListener('click', () => openLamp(design, slug, preferredHardware));
-    jump.add(new Option(design.name, slug));
-    if (slug === 'standard') {
-        const editor = 'lithophane.html?hw=' + preferredHardware;
-        document.querySelector('#customize').href = editor;
-        const custom = document.createElement('article');
-        custom.id = 'lithophane';
-        custom.innerHTML = `
-            <h2><a class="preview" href="${editor}" aria-label="Customize the Lithophane lamp">
-                <img src="designs/lithophane.webp" width="480" height="480" alt="">
-                Lithophane
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l5 5M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z"/></svg>
-            </a></h2>
-            <p>Light up your photos on the six sides and top of the standard lamp.</p>
-            <div class="specs">
-                <span>108.44 mm</span><span>STEP + STL</span>
-                <span class="experimental">Experimental</span>
-            </div>
-            <div class="downloads">
-                <a href="${editor}">Design with photos
-                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
-                </a>
-            </div>`;
-        list.append(custom);
-        jump.add(new Option('Lithophane', 'lithophane'));
+        <div class="downloads">${downloads}</div>`;
+    if (!design.editor) {
+        row.querySelector('.preview').addEventListener('click', () => openLamp(design, slug, preferredHardware));
     }
+    return row;
 }
 
-jump.addEventListener('change', () => {
-    if (!jump.value) return;
-    const row = document.getElementById(jump.value);
-    row.scrollIntoView({ block: 'start' });
-    row.querySelector('.preview').focus({ preventScroll: true });
-    jump.value = '';
+const groups = categories.map(category => {
+    const section = document.createElement('section');
+    const id = designSlug(category);
+    section.setAttribute('aria-labelledby', id);
+    section.innerHTML = `<h2 id="${id}">${category.name}</h2><div class="design-list"></div>`;
+    const list = section.querySelector('.design-list');
+    const entries = category.items.map(design => {
+        const row = designCard(design);
+        list.append(row);
+        return { row, index: searchIndex(category, design) };
+    });
+    results.append(section);
+
+    return { section, entries };
 });
+
+function filterCatalog() {
+    const terms = searchTerms(searchInput.value);
+    let total = 0;
+    for (const { section, entries } of groups) {
+        let matches = 0;
+        for (const { row, index } of entries) {
+            // Match partial words as someone types, without matching "owl" inside "peafowl".
+            row.hidden = !terms.every(term => index.some(word => word.startsWith(term)));
+            if (!row.hidden) matches++;
+        }
+        section.hidden = matches === 0;
+        total += matches;
+    }
+    clearSearch.hidden = !searchInput.value;
+    searchStatus.textContent = !terms.length ? '' : total
+        ? `${total} ${total === 1 ? 'design' : 'designs'} found`
+        : 'No matching designs. Try “bird”, “tower” or “photo”.';
+}
+
+searchInput.addEventListener('input', filterCatalog);
+clearSearch.addEventListener('click', () => {
+    searchInput.value = '';
+    filterCatalog();
+    searchInput.focus();
+});
+filterCatalog();
+
+function designSlug(design) {
+    return design.name.toLowerCase().replaceAll(' ', '-');
+}
