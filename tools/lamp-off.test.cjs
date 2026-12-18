@@ -30,8 +30,11 @@ function dashboard() {
     return { run, sent, errors };
 }
 
-for (const [delimiter, topic] of [["/", "linkedlamp/connections"], ["_", "example/f/ll_connections"]]) {
-    test("one transient off command per side on " + topic, () => {
+for (const [delimiter, topicA, topicB] of [
+    ["/", "linkedlamp/A/color_trigger", "linkedlamp/B/color_trigger"],
+    ["_", "example/f/ll_A_color_trigger", "example/f/ll_B_color_trigger"]
+]) {
+    test("one transient off command per side on " + topicA, () => {
         const { run, sent, errors } = dashboard();
         run(`mqtt_delimiter = "${delimiter}"; hasMySupLamp = myLampOnline = mySupLampOnline = true`);
         const before = run("JSON.stringify(mySettings)");
@@ -39,14 +42,12 @@ for (const [delimiter, topic] of [["/", "linkedlamp/connections"], ["_", "exampl
         // A secondary can receive the same command even when its primary is offline.
         run('myDeviceId = "B"; myLampOnline = false; turnOffMyLamps()');
         assert.deepEqual(sent, [
-            { topic, payload: "OFF:A", retain: false, qos: 0 },
-            { topic, payload: "OFF:B", retain: false, qos: 0 }
+            { topic: topicA, payload: "OFF:A", retain: false, qos: 0 },
+            { topic: topicB, payload: "OFF:B", retain: false, qos: 0 }
         ]);
         assert.deepEqual(errors, []);
         assert.equal(run("JSON.stringify(mySettings)"), before);
         assert.equal(run("pendingReadReceipt"), false);
-        // An echo must never be interpreted as the pair-wide session stop.
-        for (const { payload } of sent) assert.equal(run(`parseConnection("${payload}")`), null);
     });
 }
 
@@ -57,4 +58,37 @@ test("no queued command when disconnected, offline, or on known older firmware",
     run('myLampOnline = true; mySettings.fwVersion = "1.0.6"; turnOffMyLamps()');
     assert.deepEqual(sent, []);
     assert.equal(errors.length, 3);
+});
+
+for (const [delimiter, topicA, topicB] of [
+    ["/", "linkedlamp/A/color_trigger", "linkedlamp/B/color_trigger"],
+    ["_", "example/f/ll_A_color_trigger", "example/f/ll_B_color_trigger"]
+]) {
+    test("transient touch toggle targets primary and secondary separately on " + topicA, () => {
+        const { run, sent, errors } = dashboard();
+        run(`mqtt_delimiter = "${delimiter}"; hasMySupLamp = myLampOnline = mySupLampOnline = true`);
+        const before = run("JSON.stringify(mySettings)");
+        run('myDeviceId = "A"; toggleLampTouch("primary", "My Lamp")');
+        run('myDeviceId = "A"; toggleLampTouch("secondary", "My Second Lamp")');
+        run('myDeviceId = "B"; toggleLampTouch("primary", "My Lamp")');
+        run('myDeviceId = "B"; toggleLampTouch("secondary", "My Second Lamp")');
+        assert.deepEqual(sent, [
+            { topic: topicA, payload: "TOUCH:A", retain: false, qos: 0 },
+            { topic: topicA, payload: "TOUCH:A2", retain: false, qos: 0 },
+            { topic: topicB, payload: "TOUCH:B", retain: false, qos: 0 },
+            { topic: topicB, payload: "TOUCH:B2", retain: false, qos: 0 }
+        ]);
+        assert.equal(errors.length, 4);
+        assert.equal(run("JSON.stringify(mySettings)"), before);
+    });
+}
+
+test("touch toggle guards disconnected, offline target, and older firmware", () => {
+    const { run, sent, errors } = dashboard();
+    run('myDeviceId = "A"; client.connected = false; toggleLampTouch("primary", "My Lamp")');
+    run('client.connected = true; myLampOnline = false; mySupLampOnline = true; toggleLampTouch("primary", "My Lamp")');
+    run('myLampOnline = true; mySupLampOnline = false; toggleLampTouch("secondary", "My Second Lamp")');
+    run('myLampOnline = true; mySettings.fwVersion = "1.0.6"; toggleLampTouch("primary", "My Lamp")');
+    assert.deepEqual(sent, []);
+    assert.equal(errors.length, 4);
 });

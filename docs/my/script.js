@@ -1124,20 +1124,61 @@ function updateStatusPopupContent() {
     html += '<h3>Lamp status</h3>';
     lamps.forEach(l => {
         const dotClass = l.online ? 'status-dot-green' : 'status-dot-red';
+        const safeName = escapeHtml(l.name);
+        const safeNameAttr = safeName.replace(/'/g, "\\'");
         let rowHtml = `<div class="status-lamp-row"`;
 
         if (!l.online && l.mine) {
-            const safeNameAttr = escapeHtml(l.name).replace(/'/g, "\\'");
             rowHtml += ` onclick="promptRemoveLamp('${l.id}', '${safeNameAttr}')" style="cursor: pointer;" title="Click to remove offline lamp"`;
         }
 
-        rowHtml += `><span class="status-lamp-dot ${dotClass}"></span><span class="status-lamp-name">${escapeHtml(l.name)}</span></div>`;
+        rowHtml += `><span class="status-lamp-dot ${dotClass}"></span><span class="status-lamp-name">${safeName}</span>`;
+
+        if (l.online && l.mine) {
+            rowHtml += `<button type="button" class="status-touch-btn" onclick="promptToggleTouch('${l.id}', '${safeNameAttr}', event)" aria-label="Toggle touch sensor on ${safeName}" title="Toggle touch sensor"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-tap"/></svg></button>`;
+        }
+
+        rowHtml += `</div>`;
         html += rowHtml;
     });
     html += '</div>';
 
     popup.innerHTML = html;
 }
+
+function toggleLampTouch(lampId, lampName) {
+    const client = mqttClient;
+    const isSecondary = lampId === "secondary";
+    const name = lampName || (isSecondary ? "My Second Lamp" : "My Lamp");
+    if (!client?.connected) {
+        showToast("Not connected to the lamp network.", "error");
+        return;
+    }
+    if (mySettings.fwVersion && compareVersions(mySettings.fwVersion, "1.0.7") < 0) {
+        showToast("Update your lamp firmware in Settings to use this button.", "error");
+        return;
+    }
+    if (isSecondary ? !mySupLampOnline : myLampOnline !== true) {
+        showToast(`${name} is offline.`, "error");
+        return;
+    }
+
+    // Non-retained TOUCH:A / TOUCH:A2 / TOUCH:B / TOUCH:B2 on this side's
+    // color_trigger topic avoids touching the retained connections topic.
+    const target = myDeviceId + (isSecondary ? "2" : "");
+    client.publish(getTopic(myDeviceId, "color_trigger"), "TOUCH:" + target, { retain: false, qos: 0 }, err => {
+        if (client !== mqttClient) return;
+        if (err) showToast("Couldn’t send the touch toggle request.", "error");
+        else showToast(`Touch sensor toggle sent to ${name}.`);
+    });
+}
+
+window.promptToggleTouch = function (lampId, lampName, event) {
+    event?.stopPropagation();
+    if (confirm(`Toggle the touch sensor on ${lampName}?`)) {
+        toggleLampTouch(lampId, lampName);
+    }
+};
 
 window.promptRemoveLamp = function (lampId, lampName) {
     if (confirm(`Do you wish to remove ${lampName} from your group?`)) {
@@ -1202,9 +1243,9 @@ function turnOffMyLamps() {
         return;
     }
 
-    // Older firmware treats unknown color triggers as taps. A side-specific
-    // command here is ignored by those lamps and leaves the retained session intact.
-    client.publish(connectionsTopic(mqtt_delimiter, mqtt_user), "OFF:" + myDeviceId, { retain: false, qos: 0 }, err => {
+    // Non-retained OFF:A / OFF:B on this side's color_trigger topic dismisses
+    // the active signal without touching lastTapTimestamp or retained sessions.
+    client.publish(getTopic(myDeviceId, "color_trigger"), "OFF:" + myDeviceId, { retain: false, qos: 0 }, err => {
         if (client !== mqttClient) return;
         if (err) showToast("Couldn’t send the off request.", "error");
         else updateLampOffButton(true);
@@ -4021,7 +4062,7 @@ function renderGroupsPage() {
                         <span class="dot connecting"></span>
                         <span class="status-text" style="display: none !important;">Connecting</span>
                     </div>
-                    <button class="icon-btn group-page-btn" onclick="navigateToGroup('${acct.uid}')" style="display: ${isGroupsEditMode ? 'none' : 'flex'}; margin-top: auto;" title="View Group Details">
+                    <button class="icon-btn group-page-btn" onclick="navigateToGroup('${acct.uid}')" ${isGroupsEditMode ? 'hidden ' : ''}style="margin-top: auto;" title="View Group Details">
                         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-description"/></svg>
                     </button>
                     ${isGroupsEditMode ? `

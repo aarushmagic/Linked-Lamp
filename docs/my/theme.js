@@ -100,7 +100,6 @@ const Appearance = (() => {
                 const onLampPage = button.closest(".app-header") && document.querySelector("#view-partner.active");
                 shapeField.hidden = !lampUid || !onLampPage;
                 dialog.showModal();
-                theme.focus();
             });
         });
         theme.addEventListener("change", () => {

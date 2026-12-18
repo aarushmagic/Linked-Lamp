@@ -106,7 +106,9 @@ For developers who want to modify the firmware or use a custom MQTT broker:
 
 Update your primary lamp and any secondary lamp to 1.0.7 or later. On the **Send** tab, tap the power icon in the top right below Appearance on mobile, or **Turn off my lamp** below the last received time on larger screens. With a second lamp, one tap stops the current color or cycle on both of your online lamps. Ambient lighting resumes if enabled and outside nighttime hours. The button leaves your partner's lamps and the last received time alone.
 
-The app sends a single non-retained `OFF:A` or `OFF:B` on the existing connections topic. Both lamps on that side share a device ID. They return to standby in RAM without writing to flash, publishing settings, or changing the retained session. During a shared session, use **Put out fire** or **End session**.
+The app sends a single non-retained `OFF:A` or `OFF:B` on your side's `color_trigger` topic. Both lamps on that side share a device ID. They return to standby in RAM without writing to flash, updating the last received time, publishing settings, or touching the retained connections topic. During a shared session, use **Put out fire** or **End session**.
+
+You can also remotely toggle the touch sensor on each of your online lamps (primary and secondary separately) from the status indicator popup in the top right. Confirming sends a non-retained `TOUCH:A`, `TOUCH:A2`, `TOUCH:B`, or `TOUCH:B2` on your side's `color_trigger` topic; the targeted lamp flips its touch sensor state and saves it to flash without updating the last received time or publishing extra state over MQTT.
 
 ### Living Sky in 1.0.6
 

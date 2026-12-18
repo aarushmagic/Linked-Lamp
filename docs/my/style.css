@@ -190,6 +190,18 @@ h3 + .desc, .mt-1 { margin-top: 4px; }
     width: min(260px, 88vw);
 }
 .status-lamp-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: .94rem; overflow-wrap: anywhere; }
+.status-touch-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    margin: -8px -8px -8px auto;
+    border-radius: 50%;
+    flex: none;
+    color: var(--text-dim);
+}
+.status-touch-btn:hover { background: var(--subtle); color: var(--text); }
+.status-touch-btn .icon { width: 17px; height: 17px; }
 .content-area { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; min-height: 0; overscroll-behavior: contain; }
 .view { display: none; max-width: 580px; margin: auto; padding: 0 var(--gutter) 24px; }
 .view.active { display: block; }

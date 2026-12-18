@@ -2,5 +2,5 @@
 window.LINKED_LAMP_VERSIONS = {
   "stable": "1.0.7",
   "beta": null,
-  "lastUpdated": "2026-12-18T05:35:48.863488+00:00"
+  "lastUpdated": "2026-12-18T06:18:43.506891+00:00"
 };

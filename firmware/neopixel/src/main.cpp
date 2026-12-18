@@ -821,13 +821,6 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   Serial.println("MQTT [" + topicStr + "] " + msg);
 
   if (topicStr == connectionsTopic) {
-    // Both local lamps share a device ID. A non-retained OFF:A or OFF:B
-    // dismisses their signal without changing the pair's session.
-    if (msg == "OFF:" + device_id) {
-      dismissSignal();
-      return;
-    }
-
     const uint64_t now = getEpochMs();
     const LampConnection session = LampConnection::parse(msg.c_str());
     if (session.mode == LampConnection::Invalid) return;
@@ -866,6 +859,26 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
       }
 
       performOTA(url);
+      return;
+    }
+
+    // Non-retained OFF:A / OFF:B dismisses this side's active signal without
+    // updating lastTapTimestamp or affecting Bonfire/Pomodoro sessions.
+    if (msg.startsWith("OFF:")) {
+      if (msg == "OFF:" + device_id) {
+        dismissSignal();
+      }
+      return;
+    }
+
+    // Non-retained TOUCH:A / TOUCH:A2 / TOUCH:B / TOUCH:B2 toggles only the
+    // targeted lamp's touch sensor and saves to flash without updating lastTapTimestamp.
+    if (msg.startsWith("TOUCH:")) {
+      if (msg == "TOUCH:" + device_id + (isSupplementary ? "2" : "")) {
+        touchEnabled = !touchEnabled;
+        saveState();
+        Serial.println(String("[MQTT] Touch sensor is now ") + (touchEnabled ? "ENABLED." : "DISABLED."));
+      }
       return;
     }
 
