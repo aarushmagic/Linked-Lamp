@@ -106,7 +106,7 @@ h3 + .desc, .mt-1 { margin-top: 4px; }
     flex: none;
     color: var(--text-dim);
 }
-.icon-btn:hover, .theme-option:hover { background: var(--subtle); color: var(--text); }
+.icon-btn:hover { background: var(--subtle); color: var(--text); }
 .action-btn, .btn-add-color {
     display: inline-flex;
     align-items: center;
@@ -421,7 +421,7 @@ input:checked + .toggle-slider::before { transform: translateX(19px); background
 .ambient-mode-pill { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; width: 34px; height: 34px; border: 1px solid var(--border); }
 .mode-animated { color: var(--accent); background: var(--tint); }
 
-/* Sheets, theme picker and signal editor */
+/* Sheets, appearance and signal editor */
 .modal, .pwa-install-overlay {
     position: fixed;
     inset: 0;
@@ -460,15 +460,27 @@ input:checked + .toggle-slider::before { transform: translateX(19px); background
 #themeDialog::backdrop, #timePickerModal, #accountSwitcherModal, #pomodoroSetupModal, .pwa-install-overlay { background: #10100f80; }
 #timePickerModal .timepicker-modal { position: absolute; inset: 0; height: fit-content; }
 .timepicker-modal .preset-modal-actions { border: 0; padding: 0; }
-.theme-header { padding: 0 9px 12px; }
-.theme-option {
-    width: 100%; padding: 15px 12px; display: flex; gap: 14px; align-items: center;
-    text-align: left; border-radius: 12px; font-weight: 500;
+.theme-header { padding: 0 0 14px; margin-top: -8px; }
+.appearance-field { display: grid; gap: 7px; font-size: .9rem; font-weight: 600; }
+.appearance-field + .appearance-field { margin-top: 18px; }
+.appearance-control { position: relative; display: flex; align-items: center; }
+.appearance-control select {
+    appearance: none;
+    width: 100%;
+    min-height: 52px;
+    padding: 10px 42px 10px 52px;
+    background: var(--subtle);
+    border: 1px solid transparent;
+    border-radius: 12px;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
 }
-.theme-option small { display: block; color: var(--text-dim); font-weight: 400; }
-.theme-check { margin-left: auto; visibility: hidden; color: var(--accent); }
-.theme-option[aria-pressed="true"] { background: var(--subtle); }
-.theme-option[aria-pressed="true"] .theme-check { visibility: visible; }
+.appearance-control select:hover { border-color: var(--text-dim); }
+.appearance-control svg { position: absolute; color: var(--text-dim); }
+.appearance-control .icon:first-child { left: 16px; }
+.appearance-control .icon:last-child { right: 12px; transform: rotate(90deg); }
+.appearance-control .lamp { left: 9px; width: 35px; height: 40px; }
 input[type="text"], .duration-input-wrap {
     width: 100%; padding: 13px 14px; border: 1px solid var(--track);
     background: var(--field); border-radius: 12px; font-size: 1rem;

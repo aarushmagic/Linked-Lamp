@@ -24,8 +24,8 @@
     <link rel="apple-touch-icon" href="../images/pwa-icon-dark.png">
     <link rel="icon" type="image/png" href="../images/logo.png">
 
-    <link rel="stylesheet" href="style.css?v=17">
-    <script src="theme.js?v=6"></script>
+    <link rel="stylesheet" href="style.css?v=18">
+    <script src="theme.js?v=7"></script>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -46,8 +46,7 @@
 </head>
 
 <body>
-    <!-- Shared illustration of the hexagonal diffuser and its touch surface.
-         The color is inherited from the signal or group control. -->
+    <!-- Lamp illustrations inherit their color from the signal or group control. -->
     <svg class="art-definitions" aria-hidden="true" width="0" height="0">
         <defs>
             <path id="i-brightness_auto" d="M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 2v20m3-19v18m3-16v14m2-12v10"/>
@@ -120,11 +119,15 @@
                 <stop stop-color="white" stop-opacity=".24"/>
                 <stop offset="1" stop-color="white" stop-opacity=".04"/>
             </linearGradient>
-            <symbol id="lamp" viewBox="0 0 200 226">
+            <g id="lamp-base">
                 <path d="M18 143l22 30 88 11 54-29-1 30q0 3-4 5l-45 22q-4 2-9 1l-79-10q-4-1-7-4l-18-26z" fill="url(#base-front)"/>
                 <path d="M128 184l54-29-1 30q0 3-4 5l-45 22q-2 1-4 1.2z" fill="url(#base-side)"/>
                 <path d="M18 143l22 30v28.3q-1.6-.9-3-2.3l-18-26z" fill="#595756"/>
                 <path d="M18.1 146L40 176l88 11 53.9-29-.1 3L128 190l-88-11-21.8-30z" fill="currentColor" fill-opacity=".36"/>
+                <circle cx="84" cy="195" r="3" fill="currentColor" stroke="#131216" stroke-width="1.6"/>
+            </g>
+            <symbol id="lamp" viewBox="0 0 200 226">
+                <use href="#lamp-base"/>
                 <path d="M17 46l56-26 82 9 29 29-2 98-54 29-88-11-22-30z" fill="currentColor"/>
                 <path d="M17 46l56-26 82 9 29 29-2 98-54 29-88-11-22-30z" fill="url(#diffuser-light)" stroke="#3f3125" stroke-opacity=".11"/>
                 <path d="M17 46l26 29-3 99-22-30z" fill="url(#lamp-facet)"/>
@@ -135,7 +138,104 @@
                     <path d="M0 11C-22-2-8-15 0-6C8-15 22-2 0 11Z" stroke="#231510" opacity=".25"/>
                     <path d="M0 12C-22-1-8-14 0-5C8-14 22-1 0 12Z" stroke="white" opacity=".6"/>
                 </g>
-                <circle cx="84" cy="195" r="3" fill="currentColor" stroke="#131216" stroke-width="1.6"/>
+            </symbol>
+
+            <!-- Crystal's crown and body are two staggered rows of triangular facets. -->
+            <path id="crystal-shade" d="M47 42 62 21 115 16 153 31 167 70 195 96 184 147 182 156 128 185 40 174 18 144 5 113 34 56Z"/>
+            <symbol id="lamp-crystal" viewBox="0 0 200 226">
+                <use href="#lamp-base"/>
+                <path d="M19 150 40 179 40 201ZM40 179 61 192 41 201ZM61 192 108 188 126 213 95 209ZM128 190 162 181 128 213ZM162 181 181 162 181 186Z" fill="white" opacity=".09"/>
+                <path d="M19 173 40 179 40 201ZM41 202 61 192 95 209ZM108 188 128 190 128 213ZM128 213 162 181 161 197ZM162 181 181 186 161 197Z" fill="#070610" opacity=".32"/>
+                <use href="#crystal-shade" fill="currentColor"/>
+                <use href="#crystal-shade" fill="url(#diffuser-light)" stroke="#3f3125" stroke-opacity=".11"/>
+                <path d="M5 113 34 56 50 82ZM50 82 117 90 74 141ZM117 90 167 70 168 131Z" fill="url(#lamp-facet)"/>
+                <path d="M5 113 50 82 74 141ZM74 141 117 90 168 131Z" fill="white" opacity=".08"/>
+                <path d="M167 70 195 96 168 131ZM168 131 184 147 128 176ZM74 141 128 176 38 165Z" fill="#1d102b" opacity=".14"/>
+                <path d="M5 113 74 141 38 165ZM74 141 168 131 128 176ZM168 131 195 96 184 147Z" fill="#1d102b" opacity=".07"/>
+                <path d="M34 56 47 42 50 82ZM50 82 85 57 117 90ZM117 90 138 52 167 70Z" fill="url(#diffuser-top)"/>
+                <path d="M47 42 85 57 50 82Z" fill="white" opacity=".15"/>
+                <path d="M85 57 138 52 117 90ZM138 52 153 31 167 70Z" fill="url(#diffuser-side)"/>
+                <path d="M47 42 62 21 115 16 153 31 138 52 85 57Z" fill="url(#diffuser-top)" stroke="white" stroke-opacity=".45"/>
+                <path d="M34 56 50 82 117 90 167 70M47 42 50 82 85 57 117 90 138 52 167 70M5 113 50 82 74 141 117 90 168 131 167 70M5 113 74 141 168 131 195 96M18 137 38 165 128 176 184 147M38 165 74 141 128 176 168 131 184 147" fill="none" stroke="white" stroke-opacity=".24" stroke-linejoin="round"/>
+            </symbol>
+
+            <!-- A slightly flared foot under the Twist and Heart diffusers. -->
+            <g id="lamp-foot">
+                <path d="M19 166 40 195 128 206 181 179 185 187 128 216 38 205 15 174Z" fill="url(#base-front)"/>
+                <path d="M128 206 181 179 185 187 128 216Z" fill="url(#base-side)"/>
+                <path d="M15 174 38 205 128 216 185 187" fill="none" stroke="#141315" stroke-width="2" stroke-linejoin="round"/>
+            </g>
+            <linearGradient id="twist-side" x2=".45" y2="1">
+                <stop stop-color="#190c2b" stop-opacity=".26"/>
+                <stop offset=".68" stop-color="#190c2b" stop-opacity=".09"/>
+                <stop offset="1" stop-color="white" stop-opacity=".12"/>
+            </linearGradient>
+            <path id="twist-shade" d="M19 53 37 21 118 12 181 35C181 77 191 102 182 156L128 185 40 174 18 144C18 110 12 98 19 53Z"/>
+            <symbol id="lamp-twist" viewBox="0 0 200 226">
+                <use href="#lamp-base"/>
+                <use href="#lamp-foot"/>
+                <use href="#twist-shade" fill="currentColor"/>
+                <use href="#twist-shade" fill="url(#diffuser-light)" stroke="#3f3125" stroke-opacity=".11"/>
+                <path d="M19 53 85 77C85 119 40 131 40 174L18 144C18 110 12 98 19 53Z" fill="url(#lamp-facet)"/>
+                <path d="M166 65 181 35C181 77 191 102 182 156L128 185C128 136 166 114 166 65Z" fill="url(#twist-side)"/>
+                <path d="M19 53 37 21 118 12 181 35 166 65 85 77Z" fill="url(#diffuser-top)" stroke="white" stroke-opacity=".45"/>
+                <path d="M85 77C85 119 40 131 40 174M166 65C166 114 128 136 128 185M18 144 40 174 128 185 182 156" stroke="white" stroke-opacity=".42" fill="none"/>
+            </symbol>
+
+            <path id="heart-top" d="M78 96C60 73 11 56 11 33C11 7 78 1 107 35C150 7 196 25 196 46C196 75 117 76 78 96Z"/>
+            <path id="heart-shade" d="M11 33C11 7 78 1 107 35C150 7 196 25 196 46C196 80 182 120 182 156L128 185 40 174 18 144C18 107 11 69 11 33Z"/>
+            <symbol id="lamp-heart" viewBox="0 0 200 226">
+                <use href="#lamp-base"/>
+                <use href="#lamp-foot"/>
+                <use href="#heart-shade" fill="currentColor"/>
+                <use href="#heart-shade" fill="url(#diffuser-light)" stroke="#3f3125" stroke-opacity=".11"/>
+                <path d="M11 33C11 56 60 73 78 96L84 179 40 174 18 144C18 107 11 69 11 33Z" fill="url(#lamp-facet)"/>
+                <path d="M78 96C117 76 196 75 196 46C196 80 182 120 182 156L128 185 84 179Z" fill="url(#diffuser-side)"/>
+                <path d="M147 76Q128 146 128 185L182 156C182 120 196 80 196 46Q196 63 147 76Z" fill="#200e25" opacity=".05"/>
+                <use href="#heart-top" fill="url(#diffuser-top)" stroke="white" stroke-opacity=".55"/>
+                <path d="M78 96 84 179M18 144 40 174 128 185 182 156" stroke="white" stroke-opacity=".38" fill="none"/>
+            </symbol>
+
+            <!-- Hug viewed just off center, with both arms wrapping the recessed touch panel. -->
+            <linearGradient id="hug-side">
+                <stop stop-color="white" stop-opacity=".09"/>
+                <stop offset=".19" stop-color="white" stop-opacity=".28"/>
+                <stop offset=".56" stop-color="white" stop-opacity="0"/>
+                <stop offset=".89" stop-color="#1a0a21" stop-opacity=".14"/>
+                <stop offset="1" stop-color="#1a0a21" stop-opacity=".06"/>
+            </linearGradient>
+            <linearGradient id="hug-rim" x2="0" y2="1">
+                <stop stop-color="#77716e"/>
+                <stop offset=".28" stop-color="#5c5857"/>
+                <stop offset="1" stop-color="#3a383a"/>
+            </linearGradient>
+            <linearGradient id="hug-arm" x2=".2" y2="1">
+                <stop stop-color="#3e3a3b"/>
+                <stop offset=".29" stop-color="#2a282a"/>
+                <stop offset="1" stop-color="#171618"/>
+            </linearGradient>
+            <path id="hug-shade" d="M35.7 37a64.3 24.1 0 0 1 128.6 0C164.3 80 179 106 179 146L127.5 169 48.3 163.5 21 135C21 106 35.7 76 35.7 37Z"/>
+            <path id="hug-base" d="M15.2 126C22 119 26 113.4 32 113.4H36Q43 113.4 47.6 127L59 127.7Q67.3 136 67.3 150V164.8L107.7 167.6V154Q107.7 139 116.5 131.5L128 132.2Q136 121 147 121L151 121.4C163 121.4 173 129 184.8 137.2V191L129.5 215.6 107.7 214.2V212.4L67.3 209.6 66.4 211.5 44.6 210 15.2 179.7Z"/>
+            <clipPath id="hug-shade-clip"><use href="#hug-shade"/></clipPath>
+            <filter id="hug-shadow" y="-20%" height="140%"><feGaussianBlur stdDeviation="3.5"/></filter>
+            <symbol id="lamp-hug" viewBox="0 0 200 226">
+                <use href="#hug-shade" fill="currentColor"/>
+                <use href="#hug-shade" fill="url(#diffuser-light)" stroke="#3f3125" stroke-opacity=".11"/>
+                <use href="#hug-shade" fill="url(#hug-side)"/>
+                <ellipse cx="100" cy="37" rx="64.3" ry="24.1" fill="url(#diffuser-top)" stroke="white" stroke-opacity=".5"/>
+                <use href="#hug-base" fill="#291623" opacity=".24" clip-path="url(#hug-shade-clip)" filter="url(#hug-shadow)"/>
+
+                <use href="#hug-base" fill="url(#hug-arm)"/>
+                <path d="M67.3 164.8 107.7 167.6V212.4L67.3 209.6Z" fill="url(#base-front)"/>
+                <path d="M67.3 166.8 107.7 169.6V172.6L67.3 169.8Z" fill="currentColor" opacity=".36"/>
+                <circle cx="88" cy="193" r="3.5" fill="currentColor" stroke="#131216" stroke-width="1.6"/>
+
+                <path d="M15.2 126C22 119 26 113.4 32 113.4Q41 113.4 44.6 133.7V210L15.2 179.7Z" fill="url(#hug-rim)"/>
+                <path d="M44.6 133.7 62.9 135Q66.4 141 66.4 151V211.5L44.6 210Z" fill="url(#base-front)"/>
+                <path d="M32 113.4H36Q43 113.4 47.6 127L59 127.7Q61 130 62.9 135L44.6 133.7Q41 113.4 32 113.4Z" fill="#787370"/>
+                <path d="M107.7 154Q107.7 144 111.2 138.1L129.5 139.3V215.6L107.7 214.2Z" fill="url(#base-front)"/>
+                <path d="M111.2 138.1Q113.4 134 116.5 131.5L128 132.2Q136 121 147 121L151 121.4Q136 121.4 129.5 139.3Z" fill="#605c5c"/>
+                <path d="M47.6 127 59 127.7M116.5 131.5 128 132.2Q136 121 147 121M67.3 164.8 107.7 167.6" fill="none" stroke="white" stroke-opacity=".35"/>
             </symbol>
         </defs>
     </svg>
@@ -151,7 +251,7 @@
                 </button>
                 <div id="statusPopup" class="status-popup" style="display:none;"></div>
             </div>
-            <button class="icon-btn theme-button" type="button" aria-label="Change theme" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg></button>
+            <button class="icon-btn theme-button" type="button" aria-label="Appearance" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg></button>
         </header>
 
         <!-- Main Content Area -->
@@ -394,7 +494,7 @@
                     <button id="btnGroupsEdit" aria-label="Edit groups" class="icon-btn" onclick="toggleGroupsEdit()">
                         <span id="groupsEditIcon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-edit"/></svg></span>
                     </button>
-                    <button class="icon-btn theme-button" type="button" aria-label="Change theme" aria-haspopup="dialog">
+                    <button class="icon-btn theme-button" type="button" aria-label="Appearance" aria-haspopup="dialog">
                         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg>
                     </button>
                 </div>
@@ -448,26 +548,37 @@
 
     <dialog id="themeDialog" aria-labelledby="themeTitle">
         <div class="theme-header">
-            <h2 id="themeTitle">App theme</h2>
+            <h2 id="themeTitle">Appearance</h2>
             <button class="icon-btn" type="button" aria-label="Close" onclick="this.closest('dialog').close()">
                 <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg>
             </button>
         </div>
-        <button class="theme-option" type="button" value="system">
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg>
-            <span>System<small>Follow your device</small></span>
-            <svg class="icon theme-check" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-check"/></svg>
-        </button>
-        <button class="theme-option" type="button" value="light">
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-light_mode"/></svg>
-            Light
-            <svg class="icon theme-check" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-check"/></svg>
-        </button>
-        <button class="theme-option" type="button" value="dark">
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-dark_mode"/></svg>
-            Dark
-            <svg class="icon theme-check" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-check"/></svg>
-        </button>
+        <label class="appearance-field" for="themeSelect">
+            Theme
+            <span class="appearance-control">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use id="themePreview" href="#i-brightness_auto"/></svg>
+                <select id="themeSelect">
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                    <option value="system" selected>System</option>
+                </select>
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-description"/></svg>
+            </span>
+        </label>
+        <label class="appearance-field" id="lampShapeField" for="lampShape" hidden>
+            Lamp shape
+            <span class="appearance-control">
+                <svg class="lamp" aria-hidden="true" viewBox="0 0 200 226"><use href="#lamp"/></svg>
+                <select id="lampShape">
+                    <option value="standard">Standard</option>
+                    <option value="crystal">Crystal</option>
+                    <option value="twist">Twist</option>
+                    <option value="heart">Heart</option>
+                    <option value="hug">Hug</option>
+                </select>
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-description"/></svg>
+            </span>
+        </label>
     </dialog>
 
     <!-- ============ Preset Full-Screen Modal ============ -->
@@ -671,7 +782,7 @@
     <!-- ============ Missing Credentials / UID Input Modal ============ -->
     <div id="missingCredentialsModal" class="modal">
         <div class="connect-wrap">
-            <div class="connect-header"><button type="button" class="brand" onclick="goToAppHome()" aria-label="Linked Lamp home"><img src="../images/logo.png" width="28" height="28" alt=""></button><strong>Linked Lamp</strong><button class="icon-btn theme-button" type="button" aria-label="Change theme" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg></button></div>
+            <div class="connect-header"><button type="button" class="brand" onclick="goToAppHome()" aria-label="Linked Lamp home"><img src="../images/logo.png" width="28" height="28" alt=""></button><strong>Linked Lamp</strong><button class="icon-btn theme-button" type="button" aria-label="Appearance" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-brightness_auto"/></svg></button></div>
             <div class="connect-content">
                 <div class="pair-art" aria-hidden="true">
                     <span class="lamp-stage"><svg class="lamp" viewBox="0 0 200 226" aria-hidden="true"><use href="#lamp"/></svg></span>
@@ -878,7 +989,7 @@
 
     <script src="preset-sharing.js?v=2"></script>
     <script src="lamp-scenes.js?v=3"></script>
-    <script src="script.js?v=17"></script>
+    <script src="script.js?v=18"></script>
 </body>
 
 </html>

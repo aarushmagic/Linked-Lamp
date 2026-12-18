@@ -459,6 +459,7 @@ function loadCredentials() {
     const activeUid = localStorage.getItem("ll_uid");
     mySettings = loadAccountSettings(activeUid);
     presets = loadAccountPresets(activeUid);
+    Appearance.setLamp(activeUid);
 
     return !!(mqtt_server && mqtt_user && mqtt_pass);
 }
@@ -1836,6 +1837,7 @@ function ensureCycleColorPicker() {
 
 function updateMainButton(hex) {
     document.getElementById("btnMainSignal").style.setProperty("--lamp-color", hex);
+    document.querySelector("#lampShapeField .lamp").style.color = hex;
 }
 
 // ==========================================================================
@@ -3401,6 +3403,7 @@ function switchToAccount(index) {
     // Load settings & presets for the new account
     mySettings = loadAccountSettings(target.uid);
     presets = loadAccountPresets(target.uid);
+    Appearance.setLamp(target.uid);
 
     // Cancel any in-progress bonfire overlays and reset active connection UIs before attaching new account
     cancelBonfireOverlays();
@@ -3542,6 +3545,7 @@ function deleteAccount(index) {
     const wasActive = target.active;
     if (target && target.uid) {
         localStorage.removeItem("ll_beta_tester_" + target.uid);
+        Appearance.forgetLamp(target.uid);
         cleanupAccountMqttClient(target.uid);
     }
     accounts.splice(index, 1);
@@ -3926,7 +3930,7 @@ function renderGroupsPage() {
         } else {
             circleHtml = `
                 <button class="group-color-circle" style="color: ${settings.defaultColor}" onclick="if(!isGroupsEditMode) handleGroupTileTap('${acct.uid}')" aria-label="Send to ${escapeHtml(partnerNameVal)}" title="Send signal">
-                    <svg class="lamp" viewBox="0 0 200 226" aria-hidden="true"><use href="#lamp"/></svg>
+                    <svg class="lamp" viewBox="0 0 200 226" aria-hidden="true"><use href="${Appearance.lampHref(acct.uid)}"/></svg>
                 </button>
             `;
             presetsHtml = `
@@ -4111,6 +4115,7 @@ function deleteGroup(uid) {
     cleanupAccountMqttClient(uid);
 
     localStorage.removeItem("ll_beta_tester_" + uid);
+    Appearance.forgetLamp(uid);
     accounts.splice(idx, 1);
     saveAccounts(accounts);
 
