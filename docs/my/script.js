@@ -1004,6 +1004,7 @@ function getSupTopic(deviceId) {
 function updateStatusUI() {
     const dot = document.getElementById("connectionDot");
     const text = document.getElementById("connectionText");
+    updateLampOffButton();
 
     if (!isMqttConnected) {
         dot.className = "dot connecting";
@@ -1169,6 +1170,47 @@ function closeStatusPopup(e) {
 // ==========================================================================
 // Publishing
 // ==========================================================================
+let lampOffTimer;
+
+function updateLampOffButton(sent = false) {
+    const button = document.getElementById("btnLampOff");
+    if (!button) return;
+    const label = button.querySelector("span");
+    const action = hasMySupLamp ? "Turn off my lamps" : "Turn off my lamp";
+    const text = sent ? "Request sent" : action;
+    clearTimeout(lampOffTimer);
+    button.classList.toggle("sent", sent);
+    button.querySelector("use").setAttribute("href", sent ? "#i-check" : "#i-power");
+    button.setAttribute("aria-label", text);
+    button.title = sent ? "Request sent" : action + " — stop the current signal and resume ambient lighting if enabled";
+    if (label && label.textContent !== text) label.textContent = text;
+    if (sent) lampOffTimer = setTimeout(updateLampOffButton, 1600);
+}
+
+function turnOffMyLamps() {
+    const client = mqttClient;
+    if (!client?.connected) {
+        showToast("Not connected to the lamp network.", "error");
+        return;
+    }
+    if (mySettings.fwVersion && compareVersions(mySettings.fwVersion, "1.0.7") < 0) {
+        showToast("Update your lamp firmware in Settings to use this button.", "error");
+        return;
+    }
+    if (myLampOnline === false && !mySupLampOnline) {
+        showToast(hasMySupLamp ? "Your lamps are offline." : "Your lamp is offline.", "error");
+        return;
+    }
+
+    // Older firmware treats unknown color triggers as taps. A side-specific
+    // command here is ignored by those lamps and leaves the retained session intact.
+    client.publish(connectionsTopic(mqtt_delimiter, mqtt_user), "OFF:" + myDeviceId, { retain: false, qos: 0 }, err => {
+        if (client !== mqttClient) return;
+        if (err) showToast("Couldn’t send the off request.", "error");
+        else updateLampOffButton(true);
+    });
+}
+
 function sendSignal(hexColorOrPreset) {
     // If Co-Pomodoro is active, block signals so focus isn't interrupted!
     if (pomodoroState.active) {

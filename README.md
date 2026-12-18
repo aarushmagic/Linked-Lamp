@@ -102,6 +102,12 @@ For developers who want to modify the firmware or use a custom MQTT broker:
 5. **Upload** (→ arrow in the bottom bar) to flash firmware
 6. Repeat for the second lamp with `device_id` set to `"B"`
 
+### Turning off a signal in 1.0.7
+
+Update your primary lamp and any secondary lamp to 1.0.7 or later. On the **Send** tab, tap the power icon in the top right below Appearance on mobile, or **Turn off my lamp** below the last received time on larger screens. With a second lamp, one tap stops the current color or cycle on both of your online lamps. Ambient lighting resumes if enabled and outside nighttime hours. The button leaves your partner's lamps and the last received time alone.
+
+The app sends a single non-retained `OFF:A` or `OFF:B` on the existing connections topic. Both lamps on that side share a device ID. They return to standby in RAM without writing to flash, publishing settings, or changing the retained session. During a shared session, use **Put out fire** or **End session**.
+
 ### Living Sky in 1.0.6
 
 Update your lamp and any supplementary lamp to 1.0.6 or later. In **Settings → Ambient mode**, turn on ambient lighting, tap the effect icon, then select **Living Sky**. Choose a city from the results or enter decimal latitude and longitude separated by a comma. Use negative values for south and west. The preview shows the current clear sky at that location. Tap **Save** to apply it.

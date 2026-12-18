@@ -24,7 +24,7 @@
     <link rel="apple-touch-icon" href="../images/pwa-icon-dark.png">
     <link rel="icon" type="image/png" href="../images/logo.png">
 
-    <link rel="stylesheet" href="style.css?v=18">
+    <link rel="stylesheet" href="style.css?v=19">
     <script src="theme.js?v=7"></script>
 
     <!-- Google Fonts -->
@@ -42,7 +42,7 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
 
     <!-- Firmware Version Manifest -->
-    <script src="../flash/version.js"></script>
+    <script src="../flash/version.js?v=1.0.7"></script>
 </head>
 
 <body>
@@ -80,6 +80,7 @@
             <path id="i-zoom_in" d="M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0m-1 5 6 6M7 10h6m-3-3v6"/>
             <path id="i-zoom_out" d="M16 10a6 6 0 1 1-12 0 6 6 0 1 1 12 0m-1 5 6 6M7 10h6"/>
             <path id="i-history" d="M3 12a9 9 0 1 1 2 6M3 6v6h6m3-5v6l3 2"/>
+            <path id="i-power" d="M12 2v10M6.5 5.5a9 9 0 1 0 11 0"/>
             <path id="i-link" d="m8 11-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3m-2 9 8-8"/>
             <path id="i-switch_camera" d="M3 10a9 9 0 0 1 16-4l2 3m0-5v5h-5M21 14a9 9 0 0 1-16 4l-2-3m0 5v-5h5"/>
             <path id="i-star" fill="currentColor" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/>
@@ -270,6 +271,10 @@
                             </span>
                         </button>
                         <p class="last-received"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-history"/></svg><span id="lastTapDisplay">No signals received yet</span></p>
+                        <button id="btnLampOff" class="icon-btn" type="button" onclick="turnOffMyLamps()" aria-label="Turn off my lamp" title="Turn off my lamp — stop the current signal and resume ambient lighting if enabled">
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-power"/></svg>
+                            <span aria-live="polite">Turn off my lamp</span>
+                        </button>
                     </div>
                     <section class="presets-section" aria-labelledby="signalHeading">
                         <div class="signal-heading">
@@ -989,7 +994,7 @@
 
     <script src="preset-sharing.js?v=2"></script>
     <script src="lamp-scenes.js?v=3"></script>
-    <script src="script.js?v=18"></script>
+    <script src="script.js?v=19"></script>
 </body>
 
 </html>

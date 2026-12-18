@@ -308,6 +308,7 @@ void handleWifi();
 void handleMqttReconnect();
 void handleTouch();
 void doActionBasedOnTaps();
+void dismissSignal();
 void handleLEDs();
 void mqttCallback(char* topic, byte* payload, unsigned int length);
 void parseSettings(String payload);
@@ -841,6 +842,13 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   Serial.println("MQTT [" + topicStr + "] " + msg);
 
   if (topicStr == connectionsTopic) {
+    // Both local lamps share a device ID. A non-retained OFF:A or OFF:B
+    // dismisses their signal without changing the pair's session.
+    if (msg == "OFF:" + device_id) {
+      dismissSignal();
+      return;
+    }
+
     const uint64_t now = getEpochMs();
     const LampConnection session = LampConnection::parse(msg.c_str());
     if (session.mode == LampConnection::Invalid) return;
@@ -1343,6 +1351,20 @@ void handleTouch() {
   }
 }
 
+void dismissSignal() {
+  if (!isLampOn || isBonfireActive || isPomodoroActive) return;
+
+  isLampOn = false;
+  isPulsing = false;
+  isTransitioning = false;
+  isColorCycling = false;
+  // A pending touch feedback flash must not restore the dismissed signal.
+  isSendFlashing = false;
+  isColorPickFlashing = false;
+  wasLampOnBeforePick = false;
+  // handleLEDs resumes ambient lighting or darkness on the next frame.
+}
+
 void doActionBasedOnTaps() {
   Serial.printf("Tap Count: %d\n", tapCount);
 
@@ -1401,49 +1423,16 @@ void doActionBasedOnTaps() {
       return;
     }
 
-    // Double tap gesture: forces lamp shutdown
-    if (isLampOn) {
-      
-      Serial.println("Double Tap: Turning OFF.");
-      isLampOn = false;
-      isPulsing = false;
-      isTransitioning = false;
-      isColorCycling = false;
-      setRGB(0, 0, 0);
-    } else {
-      Serial.println("Double Tap ignored: lamp already off.");
-    }
-
-  }else if (tapCount == 3) {
-    if (isPomodoroActive || isBonfireActive) {
-      Serial.println("Triple Tap ignored during active connection session.");
-      return;
-    }
-    // Triple tap gesture: redundant shut down helper
-    if (isLampOn) {
-      
-      Serial.println("Triple Tap: Turning OFF (lamp was on).");
-      isLampOn = false;
-      isPulsing = false;
-      isTransitioning = false;
-      isColorCycling = false;
-      setRGB(0, 0, 0);
-    } else {
-      Serial.println("Triple Tap ignored: lamp already off.");
-    }
+    dismissSignal();
+  } else if (tapCount == 3) {
+    dismissSignal();
   } else if (tapCount >= 5) {
     if (isPomodoroActive || isBonfireActive) {
       Serial.println("5+ Tap ignored during active connection session.");
       return;
     }
     if (isLampOn) {
-      
-      Serial.println("5+ Tap: Turning OFF (lamp was on).");
-      isLampOn = false;
-      isPulsing = false;
-      isTransitioning = false;
-      isColorCycling = false;
-      setRGB(0, 0, 0);
+      dismissSignal();
     } else {
       // Multi-tap gesture: resets WiFi settings (must be done from standby)
       Serial.println("5+ Tap: Resetting WiFi credentials...");

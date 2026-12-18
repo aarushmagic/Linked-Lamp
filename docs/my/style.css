@@ -190,7 +190,7 @@ h3 + .desc, .mt-1 { margin-top: 4px; }
     width: min(260px, 88vw);
 }
 .status-lamp-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: .94rem; overflow-wrap: anywhere; }
-.content-area { flex: 1; overflow-y: auto; overflow-x: hidden; min-height: 0; overscroll-behavior: contain; }
+.content-area { position: relative; flex: 1; overflow-y: auto; overflow-x: hidden; min-height: 0; overscroll-behavior: contain; }
 .view { display: none; max-width: 580px; margin: auto; padding: 0 var(--gutter) 24px; }
 .view.active { display: block; }
 .bottom-nav {
@@ -293,6 +293,14 @@ h3 + .desc, .mt-1 { margin-top: 4px; }
 }
 .last-received { margin-top: 8px; color: var(--text-dim); font-size: .83rem; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .last-received .icon { width: 15px; height: 15px; }
+#btnLampOff {
+    position: absolute;
+    top: 4px;
+    right: calc(var(--gutter) - 10px);
+    z-index: 1;
+}
+#btnLampOff span { display: none; }
+#btnLampOff.sent { color: var(--success); }
 
 /* Signal shortcuts */
 .signal-heading, #signalView, .preset-btn, .preset-send, .preset-name small, .connection-icon {
@@ -1023,7 +1031,25 @@ input::placeholder { color: var(--text-dim); opacity: 1; }
         column-gap: clamp(42px, 7vw, 92px);
         align-items: start;
     }
-    .main-action-area { position: sticky; top: 0; }
+    .main-action-area { position: sticky; top: 0; padding-bottom: clamp(8px, 1.5vh, 16px); }
+    #btnLampOff {
+        position: static;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        width: auto;
+        height: auto;
+        min-height: 44px;
+        padding-inline: 12px;
+        border-radius: 12px;
+        font-size: .83rem;
+        font-weight: 500;
+    }
+    #btnLampOff .icon { width: 15px; height: 15px; }
+    #btnLampOff span { display: inline; }
+    #btnLampOff:hover { background: transparent; color: var(--text); }
+    #btnLampOff:focus-visible { color: var(--text); }
+    #btnLampOff.sent { color: var(--success); }
     .lamp-stage { height: clamp(196px, 34.5dvh, 318px); }
     .pair-art .lamp-stage { height: clamp(155px, 20vw, 235px); }
     .connect-content { align-items: center; }
