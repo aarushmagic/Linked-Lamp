@@ -312,6 +312,8 @@ void resolveAmbientEffect();
 void renderAmbientFrame();
 void writeAmbientOutput(float rLin, float gLin, float bLin);
 
+#include "../../calibration_io.h"
+
 // =============================================================================
 // Setup
 // =============================================================================
@@ -365,6 +367,7 @@ void setup() {
   }
   loadConfig();
   loadState();
+  calibration.load(profileStore);
 
   // Identify reciprocal target device ID
   target_id = (device_id == "A") ? "B" : "A";
@@ -383,6 +386,7 @@ void setup() {
 
   triggerTopicSub  = topicPrefix + device_id + d_sep + "color_trigger";
   settingsTopicSub = topicPrefix + device_id + d_sep + "settings";
+  calibrationTopic = topicPrefix + device_id + d_sep + "calibration";
   triggerTopicPub  = topicPrefix + target_id + d_sep + "color_trigger";
   connectionsTopic = topicPrefix + "connections";
 
@@ -467,6 +471,7 @@ void loop() {
   if (isRebooting) return;
   wifiManager.process();
   handleWifi();
+  updateCalibration();
   handleTouch();
   handleLEDs();
 }
@@ -783,6 +788,7 @@ void handleMqttReconnect() {
 
     // Subscribe to control and config feeds
     mqttClient.subscribe(triggerTopicSub.c_str());
+    mqttClient.subscribe(calibrationTopic.c_str());
     mqttClient.subscribe(settingsTopicSub.c_str());
     mqttClient.subscribe(connectionsTopic.c_str(), 1);
     mqttClient.subscribe(statusTopicPub.c_str()); // Monitor own channel to prevent stale offline updates
@@ -815,6 +821,10 @@ void handleMqttReconnect() {
 }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
+  if (calibrationTopic == topic) {
+    calibrationMessage(payload, length);
+    return;
+  }
   String topicStr(topic);
   String msg((char*)payload, length); // Avoid byte-by-byte fragmentation
 
@@ -1716,8 +1726,19 @@ uint8_t applyGammaNeo(float linearIntensity) {
   return (uint8_t)duty;
 }
 
-void setRGBFloat(float rLin, float gLin, float bLin) {
+static void setCalibratedPixel(int i, float r, float g, float b) {
+  calibration.correct(r, g, b);
+  strip.setPixelColor(i, strip.Color(applyGammaNeo(r), applyGammaNeo(g), applyGammaNeo(b)));
+}
+
+void writeFactoryRGB(float rLin, float gLin, float bLin) {
   setRGBRaw(applyGammaNeo(rLin), applyGammaNeo(gLin), applyGammaNeo(bLin));
+}
+
+void setRGBFloat(float rLin, float gLin, float bLin) {
+  if (calibration.active) return;
+  calibration.correct(rLin, gLin, bLin);
+  writeFactoryRGB(rLin, gLin, bLin);
 }
 
 void setRGB(uint8_t r, uint8_t g, uint8_t b) {
@@ -1974,11 +1995,8 @@ void renderBonfireFrame(uint64_t epochMs) {
     float ledR = ledPerceived;
     float ledG = gRatio * ledPerceived;
 
-    // Apply single-pass gamma correction directly to hardware duty cycle
-    uint8_t dR = applyGammaNeo(ledR);
-    uint8_t dG = applyGammaNeo(ledG);
-    uint8_t dB = 0; // ZERO blue to completely eliminate any pinkish hue
-    strip.setPixelColor(i, strip.Color(dR, dG, dB));
+    // Virtual Bonfire already has a tuned per-pixel flame palette.
+    strip.setPixelColor(i, strip.Color(applyGammaNeo(ledR), applyGammaNeo(ledG), 0));
   }
   strip.show();
 }
@@ -2070,10 +2088,7 @@ void renderPomodoroFrame(uint64_t epochMs) {
 
     for (int i = 0; i < NEOPIXEL_COUNT; i++) {
       float wave = 0.90f + 0.10f * sinf(tSec * 4.5f + (float)i * (2.0f * PI / (float)NEOPIXEL_COUNT));
-      uint8_t dR = applyGammaNeo(min(1.0f, rCol * wave));
-      uint8_t dG = applyGammaNeo(min(1.0f, gCol * wave));
-      uint8_t dB = applyGammaNeo(min(1.0f, bCol * wave));
-      strip.setPixelColor(i, strip.Color(dR, dG, dB));
+      setCalibratedPixel(i, min(1.0f, rCol * wave), min(1.0f, gCol * wave), min(1.0f, bCol * wave));
     }
     strip.show();
     return;
@@ -2138,16 +2153,16 @@ void renderPomodoroFrame(uint64_t epochMs) {
   for (int i = 0; i < NEOPIXEL_COUNT; i++) {
     float angle = (float)i * (2.0f * PI / (float)NEOPIXEL_COUNT);
     float ringWave = 0.92f + 0.08f * sinf(tSec * waveSpeed - angle);
-    uint8_t dR = applyGammaNeo(min(1.0f, outR * ringWave));
-    uint8_t dG = applyGammaNeo(min(1.0f, outG * ringWave));
-    uint8_t dB = applyGammaNeo(min(1.0f, outB * ringWave));
-    strip.setPixelColor(i, strip.Color(dR, dG, dB));
+    setCalibratedPixel(i, min(1.0f, outR * ringWave), min(1.0f, outG * ringWave), min(1.0f, outB * ringWave));
   }
   strip.show();
 }
 
 // Write gamma-corrected duty with hardware min floor
 void writeAmbientOutput(float rLin, float gLin, float bLin) {
+  if (calibration.active) return;
+  // Preserve Fireplace's tuned colors while retaining gamma and the dimming floor.
+  if (currentAmbientEffect != AMBIENT_FIRE) calibration.correct(rLin, gLin, bLin);
   uint8_t dR = applyGammaNeo(rLin);
   uint8_t dG = applyGammaNeo(gLin);
   uint8_t dB = applyGammaNeo(bLin);
@@ -2377,6 +2392,7 @@ void processSerialCommand(String cmd) {
     wifiManager.resetSettings();
     LittleFS.remove("/config.json");
     LittleFS.remove("/state.json");
+    profileStore.reset();
     rtcBootMarker = 0;
     delay(500);
     ESP.restart();

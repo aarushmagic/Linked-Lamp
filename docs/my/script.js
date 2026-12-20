@@ -285,10 +285,8 @@ window.addEventListener("load", () => {
         localStorage.setItem("ll_beta_tester", "false");
     }
 
-    // Check if we should prompt for PWA install (mobile only, browser only)
-    checkPWAInstallPrompt();
-
     if (!loadCredentials()) {
+        checkPWAInstallPrompt();
         const initToggle = document.getElementById("betaTesterInitToggle");
         if (initToggle) initToggle.checked = (localStorage.getItem("ll_beta_tester") === "true");
         document.getElementById("missingCredentialsModal").style.display = "flex"; // Use flex to center the content using modal's built in styling
@@ -340,10 +338,13 @@ window.addEventListener("load", () => {
     // Update page title
     document.getElementById("pageTitle").innerText = getPartnerPageTitle();
     document.getElementById("signalSubtitle").innerText = signalLabel();
+    window.LampCalibration?.offerPending();
+    if (!document.getElementById("calOffer").open) checkPWAInstallPrompt();
 });
 
 // Ensure clean socket closing on page unload lifecycle events
 window.addEventListener("beforeunload", () => {
+    window.LampCalibration?.leave();
     Object.values(backgroundMqttClients).forEach(state => {
         try {
             if (state && state.client) state.client.end(true);
@@ -427,6 +428,7 @@ function loadCredentials() {
     }
 
     if (foundFromUrl) {
+        window.LampCalibration?.onAdd(localStorage.getItem("ll_uid"));
         // Sanitize window location parameters
         history.replaceState(null, null, window.location.pathname);
 
@@ -530,6 +532,7 @@ function connectWithUID() {
     localStorage.setItem("ll_beta_tester_" + uid, isBeta ? "true" : "false");
 
     // Migrate to accounts
+    window.LampCalibration?.onAdd(uid);
     migrateCurrentToAccounts();
 
     // Reload the page to pick up the new credentials
@@ -1689,21 +1692,27 @@ function compareVersions(v1, v2) {
     return 0;
 }
 
-function updateFirmwareUI() {
+function firmwareChannel(uid) {
     const versions = window.LINKED_LAMP_VERSIONS || { stable: "1.0.0", beta: null };
-    const activeUid = localStorage.getItem("ll_uid");
-    const isBetaTester = (activeUid && localStorage.getItem("ll_beta_tester_" + activeUid) !== null)
-        ? (localStorage.getItem("ll_beta_tester_" + activeUid) === "true")
-        : (localStorage.getItem("ll_beta_tester") === "true");
+    const preference = uid ? localStorage.getItem("ll_beta_tester_" + uid) : null;
+    const isBetaTester = (preference ?? localStorage.getItem("ll_beta_tester")) === "true";
+    const targetVersion = isBetaTester && versions.beta && compareVersions(versions.beta, versions.stable) > 0
+        ? versions.beta : versions.stable;
+    return { isBetaTester, targetVersion };
+}
 
+function calibrationAvailable(uid) {
+    if (!uid) return false;
+    const minimum = "1.0.8-beta.1";
+    const installed = backgroundMqttClients[uid]?.fwVersion || localStorage.getItem("ll_fw_version_" + uid);
+    return compareVersions(installed, minimum) >= 0 ||
+        compareVersions(firmwareChannel(uid).targetVersion, minimum) >= 0;
+}
+
+function updateFirmwareUI() {
+    const { isBetaTester, targetVersion } = firmwareChannel(localStorage.getItem("ll_uid"));
     const initToggle = document.getElementById("betaTesterInitToggle");
     if (initToggle) initToggle.checked = isBetaTester;
-
-    // Determine target version for this user
-    let targetVersion = versions.stable;
-    if (isBetaTester && versions.beta && compareVersions(versions.beta, versions.stable) > 0) {
-        targetVersion = versions.beta;
-    }
 
     // Check if the lamp has reported a firmware version.
     // If no firmware version is reported by the lamp (e.g. running older unversioned firmware),
@@ -3616,6 +3625,7 @@ function addNewAccount() {
     // Hide input, re-render list
     document.getElementById("addAccountSection").style.display = "none";
     renderAccountList();
+    window.LampCalibration?.offer(uid);
 }
 
 function deleteAccount(index) {
@@ -4178,6 +4188,7 @@ function addInlineNewAccount() {
     // Hide input, re-render list
     document.getElementById("inlineAddGroupSection").style.display = "none";
     renderGroupsPage();
+    window.LampCalibration?.offer(uid);
 }
 
 function deleteGroup(uid) {

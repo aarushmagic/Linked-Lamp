@@ -240,6 +240,28 @@ keyfile /etc/mosquitto/certs/privkey.pem
                             between 30% and 100% brightness in ~2-second cycles) for 20 seconds, then holds a steady glow.
                     </div>
                 </details>
+                <details id="faq-color-calibration">
+                    <summary>Why do colors look different on my lamp and phone?</summary>
+                    <div class="answer">
+                        Your phone screen, the LEDs and the shade can all affect the colors you see.
+                        If your lamp supports color calibration, open it in the app and choose
+                        <strong>Appearance</strong> → <strong>Color calibrate your lamp</strong>.
+                        The <a href="usage.html#color-calibration">guided color matches</a> take about 4–6 minutes
+                        and use your eyes. No camera access is needed.
+                        <br><br>
+                        Pure red, green and blue each use one LED channel. The tests focus on how the channels mix,
+                        including white and pastels, at two brightness levels. The lamp blends those corrections across
+                        colors and brightness settings, including fades and most effects. Some colors may still look
+                        different, especially at very low brightness. Try the preview before saving.
+                        <br><br>
+                        Each lamp remembers its own calibration after a restart. You can repeat the tests or delete
+                        the saved calibration to restore factory colors. If the app gets no reply, make sure the selected
+                        lamp is online and check for firmware updates in Settings. Custom brokers must allow the lamp and web app to
+                        read and write the non-retained <code>linkedlamp/A/calibration</code> or
+                        <code>linkedlamp/B/calibration</code> topic. With underscore topics, use
+                        <code>&lt;username&gt;/f/ll_A_calibration</code> or <code>&lt;username&gt;/f/ll_B_calibration</code>.
+                    </div>
+                </details>
                 <details>
                     <summary>What is Ambient Mode?</summary>
                     <div class="answer">
@@ -426,8 +448,7 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         reboots itself — no computer needed.
                         <br><br>
                         When updating across protocol changes (such as v1.0.5), update both lamps and any supplementary lamps
-                        together. You can also opt into the <strong>Beta tester program</strong> toggle in the web app if you want
-                        to test pre-release firmware builds when available.
+                        together.
                     </div>
                 </details>
                 <details id="faq-connections-105">

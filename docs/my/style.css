@@ -465,7 +465,7 @@ input:checked + .toggle-slider::before { transform: translateX(19px); background
 .modal-body { flex: 1; padding: 22px var(--gutter); overflow: auto; min-height: 0; }
 .preset-modal-actions { display: flex; flex-direction: column; padding: 14px var(--gutter); border-top: 1px solid var(--border); gap: 4px; margin-top: 0; }
 .preset-modal-actions .mt-2 { margin: 0; }
-#themeDialog, .timepicker-modal, .pwa-install-content {
+#themeDialog, #calOffer, .timepicker-modal, .pwa-install-content {
     width: min(92vw, 362px);
     margin: auto;
     padding: 22px;
@@ -477,7 +477,7 @@ input:checked + .toggle-slider::before { transform: translateX(19px); background
     overflow: auto;
     max-height: 92dvh;
 }
-#themeDialog::backdrop, #timePickerModal, #accountSwitcherModal, #pomodoroSetupModal, .pwa-install-overlay { background: #10100f80; }
+#themeDialog::backdrop, #calOffer::backdrop, #timePickerModal, #accountSwitcherModal, #pomodoroSetupModal, .pwa-install-overlay { background: #10100f80; }
 #timePickerModal .timepicker-modal { position: absolute; inset: 0; height: fit-content; }
 .timepicker-modal .preset-modal-actions { border: 0; padding: 0; }
 .theme-header { padding: 0 0 14px; margin-top: -8px; }

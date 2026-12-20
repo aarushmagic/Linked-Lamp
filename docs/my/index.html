@@ -24,8 +24,9 @@
     <link rel="apple-touch-icon" href="../images/pwa-icon-dark.png">
     <link rel="icon" type="image/png" href="../images/logo.png">
 
-    <link rel="stylesheet" href="style.css?v=20">
-    <script src="theme.js?v=8"></script>
+    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="calibration.css?v=2">
+    <script src="theme.js?v=10"></script>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -42,7 +43,7 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
 
     <!-- Firmware Version Manifest -->
-    <script src="../flash/version.js?v=1.0.7"></script>
+    <script src="../flash/version.js?v=1.0.8-beta.1"></script>
 </head>
 
 <body>
@@ -584,6 +585,84 @@
                 <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-description"/></svg>
             </span>
         </label>
+        <a href="#calibration" id="calibrationLink" hidden>Color calibrate your lamp</a>
+    </dialog>
+
+    <dialog id="calOffer" aria-labelledby="calOfferTitle">
+        <h2 id="calOfferTitle">Match your lamp to your phone</h2>
+        <p class="desc mt-2">We recommend a 4–6 minute color calibration for your new lamp. It requires firmware 1.0.8-beta.1 or later. You can update in Settings and calibrate later in Appearance.</p>
+        <button class="action-btn primary-btn mt-3" id="calAccept">Set up color calibration</button>
+        <button class="action-btn" id="calLater">Maybe later</button>
+    </dialog>
+
+    <dialog id="calibration" aria-labelledby="calTitle">
+        <div class="cal-page">
+            <header>
+                <button class="icon-btn" id="calBack" aria-label="Back to lamp">
+                    <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow_back"/></svg>
+                </button>
+                <h2 id="calTitle">Color calibration</h2>
+            </header>
+            <div class="cal-tabs" id="calTargets" role="group" aria-label="Lamp" hidden>
+                <button aria-pressed="true">Primary</button>
+                <button aria-pressed="false">Secondary</button>
+            </div>
+            <div id="calNotice" role="status" class="desc" hidden></div>
+            <button id="calRetry" class="action-btn secondary-btn" hidden>Try again</button>
+            <section id="calIntro">
+                <div class="cal-spectrum" aria-hidden="true"></div>
+                <h3>Match the glow</h3>
+                <p class="desc mt-1">32 matches · About 4–6 minutes</p>
+                <ol>
+                    <li>Put the shade on your lamp and sit beside it in steady, dim light.</li>
+                    <li>Keep screen brightness fixed. Turn off automatic brightness, True Tone and night filters.</li>
+                    <li>Pick the closest shade. The center square shows the intended color. Ignore brightness differences as the lamp switches from 35% to full brightness halfway through.</li>
+                </ol>
+                <p class="desc" id="calSaved"></p>
+                <button id="calStart" class="action-btn primary-btn mt-3" disabled>Start calibration</button>
+                <button id="calDelete" class="action-btn danger-btn mt-2" hidden>Delete calibration</button>
+            </section>
+            <section id="calMatch" hidden>
+                <div class="cal-row desc" aria-live="polite"><span id="calCount"></span><span id="calLevel"></span></div>
+                <progress id="calProgress" aria-label="Color matches"></progress>
+                <h3 id="calQuestion" aria-live="polite">Which color matches the lamp?</h3>
+                <div class="cal-row">
+                    <button class="cal-text" id="calWide">All hues</button>
+                    <button class="cal-text" id="calNearby" hidden>Nearby</button>
+                    <button class="cal-text" id="calFine">Fine-tune</button>
+                </div>
+                <div id="calGrid" class="cal-grid" role="group" aria-label="Color choices"></div>
+                <div id="calChoice" aria-live="polite">Select a shade</div>
+                <div class="cal-actions">
+                    <button class="action-btn secondary-btn" id="calPrev">Previous</button>
+                    <button class="action-btn primary-btn" id="calNext">Next</button>
+                </div>
+            </section>
+            <section id="calReview" hidden>
+                <h3>Check the match</h3>
+                <p class="desc mt-1">Compare the lamp with the large swatch. Try a few colors and brightness levels before saving.</p>
+                <div id="calReference"></div>
+                <div class="cal-grid" id="calExamples" role="group" aria-label="Preview colors"></div>
+                <div class="cal-row">
+                    <label class="cal-custom">Custom color <input id="calCustom" type="color" value="#ff9140"></label>
+                    <label>Brightness
+                        <select id="calBrightness">
+                            <option value="51">20%</option><option value="90">35%</option>
+                            <option value="153" selected>60%</option><option value="204">80%</option>
+                            <option value="255">100%</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="cal-tabs" id="calCompare" role="group" aria-label="Lamp output">
+                    <button data-mode="V" aria-pressed="true">New</button>
+                    <button data-mode="R" aria-pressed="false">Previous</button>
+                    <button data-mode="F" aria-pressed="false">Factory</button>
+                </div>
+                <button class="action-btn primary-btn mt-4" id="calSave">Save calibration</button>
+                <button class="action-btn" id="calIgnore">Discard changes</button>
+                <button class="action-btn cal-text" id="calEdit">Revisit matches</button>
+            </section>
+        </div>
     </dialog>
 
     <!-- ============ Preset Full-Screen Modal ============ -->
@@ -994,7 +1073,8 @@
 
     <script src="preset-sharing.js?v=2"></script>
     <script src="lamp-scenes.js?v=3"></script>
-    <script src="script.js?v=20"></script>
+    <script src="script.js?v=22"></script>
+    <script type="module" src="calibration.js?v=4"></script>
 </body>
 
 </html>

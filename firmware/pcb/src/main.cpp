@@ -339,6 +339,8 @@ void resolveAmbientEffect();
 void renderAmbientFrame();
 void writeAmbientOutput(float rLin, float gLin, float bLin);
 
+#include "../../calibration_io.h"
+
 // =============================================================================
 // Setup
 // =============================================================================
@@ -392,6 +394,7 @@ void setup() {
   }
   loadConfig();
   loadState();
+  calibration.load(profileStore);
 
   // Identify reciprocal target device ID
   target_id = (device_id == "A") ? "B" : "A";
@@ -410,6 +413,7 @@ void setup() {
 
   triggerTopicSub  = topicPrefix + device_id + d_sep + "color_trigger";
   settingsTopicSub = topicPrefix + device_id + d_sep + "settings";
+  calibrationTopic = topicPrefix + device_id + d_sep + "calibration";
   triggerTopicPub  = topicPrefix + target_id + d_sep + "color_trigger";
   connectionsTopic = topicPrefix + "connections";
 
@@ -493,6 +497,7 @@ void loop() {
   if (isRebooting) return;
   wifiManager.process();
   handleWifi();
+  updateCalibration();
   handleTouch();
   handleLEDs();
 }
@@ -806,6 +811,7 @@ void handleMqttReconnect() {
     Serial.println("Published " + onlineMsg + " status to " + statusTopicPub);
 
     mqttClient.subscribe(triggerTopicSub.c_str());
+    mqttClient.subscribe(calibrationTopic.c_str());
     mqttClient.subscribe(settingsTopicSub.c_str());
     mqttClient.subscribe(connectionsTopic.c_str(), 1);
     mqttClient.subscribe(statusTopicPub.c_str());
@@ -836,6 +842,10 @@ void handleMqttReconnect() {
 }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
+  if (calibrationTopic == topic) {
+    calibrationMessage(payload, length);
+    return;
+  }
   String topicStr(topic);
   String msg((char*)payload, length);
 
@@ -1710,8 +1720,14 @@ uint32_t applyGamma13(float linearIntensity) {
   return duty;
 }
 
-void setRGBFloat(float rLin, float gLin, float bLin) {
+void writeFactoryRGB(float rLin, float gLin, float bLin) {
   setRGBDuty(applyGamma13(rLin), applyGamma13(gLin), applyGamma13(bLin));
+}
+
+void setRGBFloat(float rLin, float gLin, float bLin) {
+  if (calibration.active) return;
+  calibration.correct(rLin, gLin, bLin);
+  writeFactoryRGB(rLin, gLin, bLin);
 }
 
 void setRGB(uint8_t r, uint8_t g, uint8_t b) {
@@ -1950,11 +1966,8 @@ void renderBonfireFrame(uint64_t epochMs) {
   float rNorm, gNorm;
   fireChroma(currentPerceived, rNorm, gNorm);
 
-  // Apply single-pass gamma correction directly to hardware duty cycle
-  uint32_t dutyR = applyGamma13(rNorm);
-  uint32_t dutyG = applyGamma13(gNorm);
-  uint32_t dutyB = 0; // ZERO blue to completely eliminate any pinkish hue
-  setRGBDuty(dutyR, dutyG, dutyB);
+  // Virtual Bonfire already has a tuned flame palette.
+  writeFactoryRGB(rNorm, gNorm, 0);
 }
 
 // =============================================================================
@@ -2042,7 +2055,7 @@ void renderPomodoroFrame(uint64_t epochMs) {
     float gCol = min(1.0f, (0.78f + 0.14f * sinf(doneProg * 2.0f * PI)) * level);
     float bCol = min(1.0f, 0.22f * level);
 
-    setRGBDuty(applyGamma13(rCol), applyGamma13(gCol), applyGamma13(bCol));
+    setRGBFloat(rCol, gCol, bCol);
     return;
   }
 
@@ -2099,11 +2112,14 @@ void renderPomodoroFrame(uint64_t epochMs) {
   float outG = min(1.0f, baseG * finalLevel);
   float outB = min(1.0f, baseB * finalLevel);
 
-  setRGBDuty(applyGamma13(outR), applyGamma13(outG), applyGamma13(outB));
+  setRGBFloat(outR, outG, outB);
 }
 
 // Write gamma-corrected duty with hardware min floor
 void writeAmbientOutput(float rLin, float gLin, float bLin) {
+  if (calibration.active) return;
+  // Preserve Fireplace's tuned colors while retaining gamma and the dimming floor.
+  if (currentAmbientEffect != AMBIENT_FIRE) calibration.correct(rLin, gLin, bLin);
   uint32_t dR = applyGamma13(rLin);
   uint32_t dG = applyGamma13(gLin);
   uint32_t dB = applyGamma13(bLin);
@@ -2333,6 +2349,7 @@ void processSerialCommand(String cmd) {
     wifiManager.resetSettings();
     LittleFS.remove("/config.json");
     LittleFS.remove("/state.json");
+    profileStore.reset();
     rtcBootMarker = 0;
     delay(500);
     ESP.restart();
