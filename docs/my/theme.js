@@ -99,8 +99,8 @@ const Appearance = (() => {
             button.addEventListener("click", () => {
                 const onLampPage = button.closest(".app-header") && document.querySelector("#view-partner.active");
                 shapeField.hidden = !lampUid || !onLampPage;
-                document.getElementById("calibrationLink").hidden = !button.closest(".app-header") ||
-                    !!document.querySelector("#view-groups.active") || !calibrationAvailable(lampUid);
+                document.getElementById("calibrationLink").hidden = !lampUid || !button.closest(".app-header") ||
+                    !!document.querySelector("#view-groups.active");
                 dialog.showModal();
             });
         });

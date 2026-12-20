@@ -1164,10 +1164,6 @@ function toggleLampTouch(lampId, lampName) {
         showToast("Not connected to the lamp network.", "error");
         return;
     }
-    if (mySettings.fwVersion && compareVersions(mySettings.fwVersion, "1.0.7") < 0) {
-        showToast("Update your lamp firmware in Settings to use this button.", "error");
-        return;
-    }
     if (isSecondary ? !mySupLampOnline : myLampOnline !== true) {
         showToast(`${name} is offline.`, "error");
         return;
@@ -1242,10 +1238,6 @@ function turnOffMyLamps() {
     const client = mqttClient;
     if (!client?.connected) {
         showToast("Not connected to the lamp network.", "error");
-        return;
-    }
-    if (mySettings.fwVersion && compareVersions(mySettings.fwVersion, "1.0.7") < 0) {
-        showToast("Update your lamp firmware in Settings to use this button.", "error");
         return;
     }
     if (myLampOnline === false && !mySupLampOnline) {
@@ -1708,20 +1700,7 @@ function firmwareChannel(uid) {
     return { isBetaTester, targetVersion };
 }
 
-function calibrationAvailable(uid) {
-    return firmwareAvailable(uid, "1.0.8-beta.1");
-}
-
-function firmwareAvailable(uid, minimum) {
-    if (!uid) return false;
-    const installed = backgroundMqttClients[uid]?.fwVersion || localStorage.getItem("ll_fw_version_" + uid);
-    return compareVersions(installed, minimum) >= 0 ||
-        compareVersions(firmwareChannel(uid).targetVersion, minimum) >= 0;
-}
-
 function updateFirmwareUI() {
-    const breatheButton = document.querySelector('#connectionsGrid [data-id="breathe"]');
-    if (breatheButton) breatheButton.hidden = !firmwareAvailable(localStorage.getItem("ll_uid"), "1.0.8-beta.2");
     const { isBetaTester, targetVersion } = firmwareChannel(localStorage.getItem("ll_uid"));
     const initToggle = document.getElementById("betaTesterInitToggle");
     if (initToggle) initToggle.checked = isBetaTester;
@@ -2099,13 +2078,7 @@ function initAmbientToggle() {
 
 function updateSkySaveState() {
     if (!skyEditor) return;
-    // City search and preview run locally. Only applying the effect requires
-    // compatible firmware. The reported version can change while editing.
-    const needsUpdate = mySettings.fwVersion && compareVersions(mySettings.fwVersion, "1.0.6") < 0;
-    document.getElementById("saveAmbient").disabled = !skyDraft || needsUpdate;
-    document.getElementById("ambientModeDesc").textContent = needsUpdate
-        ? "You can preview any location. Update your lamp to firmware 1.0.6 or later to save Living Sky."
-        : AMBIENT_MODES.SKY.desc;
+    document.getElementById("saveAmbient").disabled = !skyDraft;
 }
 
 async function selectAmbientMode(code) {
@@ -2645,7 +2618,6 @@ function renderConnections() {
         btn.className = "preset-btn connection-btn";
         btn.style.setProperty("--preset-color", conn.color);
         btn.dataset.id = conn.id;
-        if (conn.id === "breathe") btn.hidden = !firmwareAvailable(localStorage.getItem("ll_uid"), "1.0.8-beta.2");
 
         const nameSpan = document.createElement("span");
         nameSpan.className = "preset-name";

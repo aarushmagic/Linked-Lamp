@@ -1,5 +1,5 @@
 import { colorField, fitProfile, hex, tests } from "./color-profile.js?v=4";
-import { CalibrationLink } from "./calibration-link.js?v=2";
+import { CalibrationLink } from "./calibration-link.js?v=3";
 
 const el = id => document.getElementById("cal" + id);
 const page = document.getElementById("calibration");
@@ -23,7 +23,7 @@ function offerPending() {
 }
 
 function offer(uid) {
-    if (!calibrationAvailable(uid)) return;
+    if (!uid) return;
     const decoded = decodeUID(uid);
     if (!decoded || !loadAccounts()?.some(a => a.uid === uid)) return;
     const key = "ll_calibration_offered_" + JSON.stringify([decoded.s, decoded.u, decoded.id.toUpperCase()]);

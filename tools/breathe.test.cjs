@@ -11,13 +11,14 @@ const scripts = ["script.js", "breathe.js"].map(file => new vm.Script(read(file)
 
 function phone(delimiter = "/", device = "A") {
     const noop = () => {};
-    const elements = new Map(), storage = new Map(), events = {}, timers = new Map();
+    const elements = new Map(), storage = new Map(), timers = new Map();
     let time = start;
     function element(key) {
         if (!elements.has(key)) {
             const children = [];
             elements.set(key, {
-                style: {}, children, setAttribute: noop, getClientRects: () => [],
+                style: { setProperty: noop }, dataset: {}, children, setAttribute: noop, getClientRects: () => [],
+                appendChild: child => children.push(child),
                 classList: { contains: () => false, toggle: noop }, append: child => children.push(child),
                 querySelector: selector => element(key + selector),
                 querySelectorAll: () => [element(key + "-"), element(key + "+")],
@@ -33,7 +34,7 @@ function phone(delimiter = "/", device = "A") {
     };
     const ctx = vm.createContext({
         window: {
-            addEventListener(key, fn) { events[key] = fn; },
+            addEventListener: noop,
             AudioContext: class {
                 state = "running";
                 get currentTime() { return (time - start) / 1000; }
@@ -44,7 +45,8 @@ function phone(delimiter = "/", device = "A") {
                 }
             }
         },
-        document: { getElementById: element, createElement: () => element("node" + elements.size), addEventListener: noop },
+        // Simulate the deployed loader running after DOMContentLoaded.
+        document: { readyState: "complete", getElementById: element, createElement: () => element("node" + elements.size), addEventListener: noop },
         navigator: {}, crypto, delimiter, device, atob, btoa, mqtt: { connect: () => client },
         performance: { now: () => time - start }, Date: { now: () => time },
         localStorage: { getItem: key => storage.get(key), setItem: (key, v) => storage.set(key, v) },
@@ -64,7 +66,6 @@ function phone(delimiter = "/", device = "A") {
         state.myLampOnline = state.partnerLampOnline = true;
         state.mySupLampOnline = state.partnerSupLampOnline = true;
     `);
-    events.DOMContentLoaded();
     return { run, element, sent, sounds, api: run("CoBreathe"),
         deliver: payload => handlers.message(run('connectionsTopic(delimiter,"pair")'), payload),
         advance(ms) { time += ms; },
@@ -73,6 +74,28 @@ function phone(delimiter = "/", device = "A") {
         }
     };
 }
+
+test("a late-loaded Co-Breathe button opens the setup for any reported version", () => {
+    for (const version of ["1.0.8-beta.2", "1.0.0", null]) {
+        const p = phone();
+        p.run(`mySettings.fwVersion = state.fwVersion = ${JSON.stringify(version)}; renderConnections()`);
+        const button = p.element("connectionsGrid").children.find(b => b.dataset.id === "breathe");
+        assert.ok(button && !button.hidden && !button.disabled);
+        button.onclick();
+        assert.equal(p.element("breathSetup").open, true);
+        assert.equal(p.element("breathPresets").children.length, 4);
+        assert.equal(p.element("breathSteps").children.length, 4);
+        assert.equal(typeof p.element("startBreath").onclick, "function");
+    }
+});
+
+test("Living Sky requires a location even when the reported version is stale", () => {
+    const p = phone();
+    p.run('mySettings.fwVersion = "1.0.0"; skyEditor = {}; updateSkySaveState()');
+    assert.equal(p.element("saveAmbient").disabled, true);
+    p.run('skyDraft = { skyLatitude: 42, skyLongitude: -74 }; updateSkySaveState()');
+    assert.equal(p.element("saveAmbient").disabled, false);
+});
 
 test("phase boundaries, late joins, optional holds, expiry and payload validation", () => {
     const { api } = phone();
@@ -140,7 +163,7 @@ test("a missing supplementary, invalid clock, offline partner or night mode prev
     for (const lamp of ["A", "B", "B2"]) p.deliver(`BCLK!:${id}:${lamp}:${start}`);
     p.timers(3500);
     await pending;
-    assert.match(p.element("breathError").textContent, /firmware/);
+    assert.match(p.element("breathError").textContent, /No clock reply from A2/);
     const waiting = p.element("startBreath").onclick();
     p.deliver(`BCLK!:${p.sent[1].payload.split(":")[1]}:A:0`);
     await waiting;

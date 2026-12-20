@@ -1,7 +1,7 @@
 // One outstanding command. Receiving the matching lamp reply (rather than
 // the broker's echo of our own publish) allows the wizard to advance.
 const transient = { qos: 0, retain: false };
-const noReply = "No reply from the lamp. Check that it’s online, has firmware 1.0.8-beta.1 or later, and can use the calibration topic.";
+const noReply = "No reply from the lamp. Check that it’s online and can use the calibration topic.";
 
 export class CalibrationLink {
     constructor(client, topic, lamp) {

@@ -51,13 +51,12 @@ for (const [delimiter, topicA, topicB] of [
     });
 }
 
-test("no queued command when disconnected, offline, or on known older firmware", () => {
+test("no queued off command when disconnected or offline", () => {
     const { run, sent, errors } = dashboard();
     run("client.connected = false; turnOffMyLamps()");
     run("client.connected = true; myLampOnline = mySupLampOnline = false; turnOffMyLamps()");
-    run('myLampOnline = true; mySettings.fwVersion = "1.0.6"; turnOffMyLamps()');
     assert.deepEqual(sent, []);
-    assert.equal(errors.length, 3);
+    assert.equal(errors.length, 2);
 });
 
 for (const [delimiter, topicA, topicB] of [
@@ -83,12 +82,18 @@ for (const [delimiter, topicA, topicB] of [
     });
 }
 
-test("touch toggle guards disconnected, offline target, and older firmware", () => {
+test("touch toggle guards disconnected and offline targets", () => {
     const { run, sent, errors } = dashboard();
     run('myDeviceId = "A"; client.connected = false; toggleLampTouch("primary", "My Lamp")');
     run('client.connected = true; myLampOnline = false; mySupLampOnline = true; toggleLampTouch("primary", "My Lamp")');
     run('myLampOnline = true; mySupLampOnline = false; toggleLampTouch("secondary", "My Second Lamp")');
-    run('myLampOnline = true; mySettings.fwVersion = "1.0.6"; toggleLampTouch("primary", "My Lamp")');
     assert.deepEqual(sent, []);
-    assert.equal(errors.length, 4);
+    assert.equal(errors.length, 3);
+});
+
+test("a stale firmware report does not block power or touch commands", () => {
+    const { run, sent } = dashboard();
+    run('myDeviceId = "A"; myLampOnline = true; mySettings.fwVersion = "1.0.0"');
+    run('turnOffMyLamps(); toggleLampTouch("primary", "My Lamp")');
+    assert.deepEqual(sent.map(packet => packet.payload), ["OFF:A", "TOUCH:A"]);
 });

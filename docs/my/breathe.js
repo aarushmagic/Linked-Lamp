@@ -43,7 +43,7 @@ const CoBreathe = (() => {
         }
     }
 
-    // Check the clocks and firmware of both sides and any online second lamps.
+    // Check the clocks of both sides and any online second lamps.
     // Only the session itself is retained. Joining PWAs can sample A separately.
     function checkClocks(state, all) {
         const targets = new Set(["A"]);
@@ -56,7 +56,10 @@ const CoBreathe = (() => {
         return new Promise((resolve, reject) => {
             const start = Date.now();
             const offsets = [];
-            const timer = setTimeout(() => finish("Check that all online lamps have firmware 1.0.8-beta.2 or later and try again."), 3500);
+            const timer = setTimeout(() => {
+                const missing = [...targets].join(", ");
+                finish(`No clock reply from ${missing}. Check the lamp connection and try again.`);
+            }, 3500);
             function finish(error) {
                 clearTimeout(timer);
                 if (state.breathCheck?.id === id) state.breathCheck = null;
@@ -371,6 +374,8 @@ const CoBreathe = (() => {
         });
     }
 
-    window.addEventListener("DOMContentLoaded", init);
+    // This script follows the dialog markup. A deferred script loader can run
+    // it after DOMContentLoaded, so build the controls as soon as it runs.
+    init();
     return { open, close, activate, deactivate, stop, parse, frame, now, sync, receiveClock, groupLabel };
 })();
