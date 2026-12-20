@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; worker-src blob:; form-action 'none'; base-uri 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="x-dns-prefetch-control" content="off">
+    <meta name="description" content="Design a Linked Lamp diffuser and base for PCB or NeoPixel hardware. Preview patterns and lettering in 3D and download printable files.">
+    <title>Parametric lamp designer | Linked Lamp</title>
+    <link rel="icon" type="image/png" href="images/logo.png">
+    <link rel="stylesheet" href="landing.css">
+    <link rel="stylesheet" href="design-tools.css">
+    <link rel="stylesheet" href="lithophane/editor.css">
+    <link rel="stylesheet" href="designer/editor.css">
+    <script src="site.js" defer></script>
+    <script src="lithophane/bases.js" defer></script>
+    <script src="designer/geometry.js" defer></script>
+    <script src="lithophane/archive.js" defer></script>
+    <script src="designer/bases.js" defer></script>
+    <script src="designer/base.js" defer></script>
+    <script src="designer/print.js" defer></script>
+    <script src="designer/preview.js" defer></script>
+    <script src="designer/editor.js" defer></script>
+</head>
+<body>
+    <a href="#main" class="skip">Skip to content</a>
+    <nav class="site-nav" aria-label="Main">
+        <div class="wrap">
+            <a class="brand" href="index.html"><img src="images/logo.png" width="38" height="38" alt="">Linked Lamp</a>
+            <button class="menu-toggle" aria-controls="menu" aria-expanded="false" aria-label="Menu"><span></span></button>
+            <div class="menu" id="menu">
+                <a href="setup.html">Build guide</a>
+                <a href="usage.html">How to use</a>
+                <details class="tool-menu">
+                    <summary>Tools <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <div>
+                        <a href="setup-software.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg> Web flasher</a>
+                        <a href="serial.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM7 9l3 3-3 3m6 0h4"/></svg> Serial monitor</a>
+                        <a href="wifi-tool.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8a15 15 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0M12 20v.1"/></svg> Wi-Fi tool</a>
+                    </div>
+                </details>
+                <a href="faq.html">FAQ</a>
+            </div>
+            <a class="dashboard" href="my/">Dashboard <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        </div>
+    </nav>
+
+    <main class="wrap" id="main">
+        <a class="text-link" id="back" href="designs.html#parametric"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Lamp designs</a>
+        <header class="design-intro">
+            <h1>Lamp designer</h1>
+            <p>Shape your diffuser and base in 3D. The electronics, ports and mounting heights stay fixed.</p>
+        </header>
+        <noscript>Enable JavaScript to design a lamp.</noscript>
+        <div class="workspace">
+            <div class="visual">
+                <section class="stage" id="lamp" aria-label="3D preview">
+                    <div class="bar">
+                        <div class="choices views" role="group" aria-label="Preview parts">
+                            <button data-view="assembly" aria-pressed="true">Assembly</button>
+                            <button data-view="diffuser" aria-pressed="false">Diffuser</button>
+                            <button data-view="base" aria-pressed="false">Base</button>
+                        </div>
+                        <button id="light" class="lamp-switch" aria-pressed="true" title="Toggle preview lighting"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 4-4 7z"/></svg><span>Light on</span></button>
+                    </div>
+                    <canvas id="preview" tabindex="0" aria-label="3D model. Drag or use arrow keys to rotate, plus or minus to zoom and Home to reset."></canvas>
+                    <div class="bar camera">
+                        <span id="measure"></span>
+                        <span class="drag"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 17c-4-.6-7-2.4-7-5 0-3 4.5-5 10-5s10 2 10 5c0 2-2 4-7 5m3-4-4 4 4 3"/></svg> Drag to rotate</span>
+                        <div>
+                            <button id="plus" aria-label="Zoom in" title="Zoom in"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+                            <button id="minus" aria-label="Zoom out" title="Zoom out"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+                            <button id="home" aria-label="Reset view" title="Reset view"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5m6-3a3 3 0 1 1 6 0 3 3 0 1 1-6 0"/></svg></button>
+                        </div>
+                    </div>
+                </section>
+                <section class="presets" aria-label="Diffuser presets">
+                    <h2>Diffuser presets</h2>
+                    <div id="presets"></div>
+                </section>
+            </div>
+            <div class="controls">
+                <div class="bar">
+                    <h2>Your lamp</h2>
+                    <div class="history">
+                        <button id="undo" title="Undo" aria-label="Undo" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M5 10h9a6 6 0 0 1 6 6v2"/></svg></button>
+                        <button id="redo" title="Redo" aria-label="Redo" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5 5 5-5 5m4-5h-9a6 6 0 0 0-6 6v2"/></svg></button>
+                        <button id="reset" class="link" title="Reset design" aria-label="Reset design"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11A9 9 0 1 1 5 18M3 5v6h6"/></svg><span>Reset</span></button>
+                    </div>
+                </div>
+                <div class="bar">
+                    <div class="tabs choices" role="group" aria-label="Edit">
+                        <button data-tab="shape" aria-pressed="true">Shape</button>
+                        <button data-tab="pattern" aria-pressed="false">Pattern</button>
+                        <button data-tab="type" aria-pressed="false">Text</button>
+                        <button data-tab="pedestal" aria-pressed="false">Base</button>
+                    </div>
+                    <button class="link" id="open" title="Open Design.json from an exported ZIP">Open design</button>
+                    <input type="file" accept=".json,application/json" id="file" hidden>
+                </div>
+                <p id="notice" role="alert"></p>
+                <div class="settings" id="shape">
+                    <div class="bar">
+                        <h3>Profile</h3>
+                        <div class="choices" role="group" aria-label="Profile">
+                            <button data-shape="Cylinder">Cylinder</button>
+                            <button data-shape="Polygon">Polygon</button>
+                        </div>
+                    </div>
+                    <div id="dimensions"></div>
+                    <p class="hint" id="symmetry" hidden>Add ribs or a texture to see the twist on a smooth cylinder.</p>
+                </div>
+                <div class="settings" id="pattern" hidden>
+                    <div id="decorations"></div>
+                    <div class="bar"><label for="texture">Surface texture</label>
+                        <div class="picker"><select id="texture"></select><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+                    </div>
+                    <p class="hint">At 0° twist, ribs run vertically. Spiral turns are independent. Set any pattern count to zero to remove it.</p>
+                </div>
+                <div class="settings" id="type" hidden>
+                    <label for="text">Text or monogram</label>
+                    <input type="text" id="text" maxlength="10" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Your initials" aria-describedby="alphabet">
+                    <p class="hint" id="alphabet">Use up to 10 English letters, numbers, spaces or standard keyboard symbols. Long text shrinks to fit above the touch mark.</p>
+                    <p id="text-error" role="alert"></p>
+                    <div id="lettering"></div>
+                    <button class="link" id="front"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 12h8m-4-4v8"/></svg>Face text forward</button>
+                </div>
+                <div class="settings" id="pedestal" hidden>
+                    <div class="bar">
+                        <label for="finish">Side profile</label>
+                        <div class="picker"><select id="finish"></select><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+                    </div>
+                    <p>Shape the four side panels. The touch and USB-C faces, floor, socket and internal mounts stay fixed.</p>
+                    <div id="base-settings"></div>
+                    <p class="hint" id="base-hint">Choose a profile above to add raised detail to the Standard base.</p>
+                    <button class="link" id="side">View side</button>
+                </div>
+                <div class="info">
+                    <p class="caption">Diffuser <span id="footprint"></span></p>
+                    <p class="caption" id="slope" hidden>Steep details softened for printing. A taller shade or shallower pattern can help.</p>
+                </div>
+                <section class="export" aria-label="Download">
+                    <div class="bar">
+                        <div class="base">
+                            <label for="hardware">Hardware</label>
+                            <div class="picker">
+                                <select id="hardware">
+                                    <option value="pcb">100 mm PCB</option>
+                                    <option value="neopixel">67 mm NeoPixel</option>
+                                </select>
+                                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                            </div>
+                        </div>
+                        <button class="btn primary-btn" id="zip"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg> Download ZIP</button>
+                    </div>
+                    <p id="status" role="status"></p>
+                    <p class="caption">Your design stays on this device. The ZIP includes the <span id="base-file">base (STEP)</span>, diffuser (STL), print guide and Design.json. Reopen the JSON file to edit your lamp, including its lettering.</p>
+                    <div class="individual">
+                        <button class="link" id="stl">Diffuser STL only</button>
+                        <button class="link" id="base-stl">Base STL only</button>
+                    </div>
+                    <details class="print-help">
+                        <summary>Fit and print settings</summary>
+                        <p>Import both parts in millimeters at 100% scale. Print separately. Diameter sets the starting profile. The socket, shape and patterns determine the final size.</p>
+                        <h3>1. Print the diffuser</h3>
+                        <p>Use translucent white filament. Keep the closed end down, the open hex up and vase mode off. Use variable-width walls, a 0.40 mm line, 100% infill and a solid first 1 mm.</p>
+                        <h3>2. Print the base</h3>
+                        <p>Print the base floor down. Check the bridge over the USB-C opening in your slicer. Pick Standard to download the original STEP in the ZIP. Custom sides use an STL.</p>
+                        <h3>3. Fit the parts together</h3>
+                        <p>The 4 mm hex socket stays fixed through every edit. Its 89.003 mm opening fits the 3 mm lip on the supplied <span id="mount"></span>. Older oversized NeoPixel bases use a different opening.</p>
+                        <p>Nominal clearance is 0.267 mm per flat. To check your printer’s tolerances, print just the 4 mm ring at 100% with the diffuser settings. Let it cool before trying it on the base.</p>
+                        <button class="link" id="ring">Download fit test ring (STL)</button>
+                    </details>
+                </section>
+            </div>
+        </div>
+    </main>
+    <footer class="site-footer">
+        <div class="wrap">
+            <p>© 2026 Aarush Magic</p>
+            <a href="privacy.html">Privacy</a>
+            <a href="terms.html">Terms</a>
+            <a href="https://github.com/aarushmagic/Linked-Lamp">GitHub ↗</a>
+        </div>
+    </footer>
+
+</body>
+</html>

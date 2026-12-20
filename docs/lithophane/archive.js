@@ -43,6 +43,13 @@ around the opening for this fit.
 Use white light to view the photos. Contrast depends on the filament
 and LEDs. The flat top shows fewer shades than the upright walls.
 `);
+    return enclosureArchive(base, 'Linked Lamp - Lithophane.stl', stl, notes);
+}
+
+// Standard STEP data is precompressed by tools/build_designs.py. A custom
+// base arrives as raw STL bytes and uses a stored ZIP entry.
+async function enclosureArchive(base, filename, stl, notes, settings) {
+    const encoder = new TextEncoder();
     const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
         for (let k = 0; k < 8; k++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
         return value;
@@ -52,7 +59,7 @@ and LEDs. The flat top shows fewer shades than the upright walls.
         for (let i = 0; i < data.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ data[i]) & 255];
         return { name, data, size: data.length, crc: ~crc, method: 0 };
     }
-    const shade = entry('Linked Lamp - Lithophane.stl', stl);
+    const shade = entry(filename, stl);
     if (typeof CompressionStream !== 'undefined') {
         const stream = new Blob([stl]).stream().pipeThrough(new CompressionStream('deflate'));
         const compressed = await new Response(stream).arrayBuffer();
@@ -61,9 +68,12 @@ and LEDs. The flat top shows fewer shades than the upright walls.
         shade.method = 8;
     }
     const entries = [
-        { ...base, method: 8, data: Uint8Array.from(atob(base.data), c => c.charCodeAt(0)) },
+        typeof base.data === 'string'
+            ? { ...base, method: 8, data: Uint8Array.from(atob(base.data), c => c.charCodeAt(0)) }
+            : entry(base.name, base.data),
         shade, entry('Printing.txt', notes)
     ];
+    if (settings) entries.push(entry('Design.json', encoder.encode(JSON.stringify(settings, null, 2))));
     const files = [], directory = [];
     let offset = 0, directorySize = 0;
     for (const file of entries) {
@@ -97,4 +107,7 @@ and LEDs. The flat top shows fewer shades than the upright walls.
     return new Blob([...files, ...directory, end], { type: 'application/zip' });
 }
 
-if (typeof module !== 'undefined') module.exports = lampArchive;
+if (typeof module !== 'undefined') {
+    module.exports = lampArchive;
+    module.exports.enclosureArchive = enclosureArchive;
+}

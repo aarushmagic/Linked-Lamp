@@ -62,7 +62,7 @@ def lithophane_bases():
         f'const standardBases = {json.dumps(bases, indent=4)};\n', encoding='ascii', newline='\n')
 
 
-def triangles(path):
+def triangles(path, deflection=0.025, angle=0.1):
     from OCP.BRep import BRep_Tool
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.STEPControl import STEPControl_Reader
@@ -76,7 +76,7 @@ def triangles(path):
     if not reader.TransferRoots():
         raise ValueError(f"Could not load {path}")
     shape = reader.OneShape()
-    BRepMesh_IncrementalMesh(shape, 0.025, False, 0.1, True)
+    BRepMesh_IncrementalMesh(shape, deflection, False, angle, True)
     faces = TopExp_Explorer(shape, TopAbs_FACE)
     result = []
     while faces.More():

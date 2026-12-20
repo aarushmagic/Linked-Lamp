@@ -1,0 +1,76 @@
+/* Use the same workspace, preview, controls and print guide as the photo editor. */
+.visual, .controls { min-width: 0; }
+.visual .stage { position: static; }
+.stage #preview { aspect-ratio: 1; }
+.camera, .drag, .camera div, .history, .history button, .individual, .line, .value {
+    display: flex;
+    align-items: center;
+}
+.camera, .line { justify-content: space-between; }
+.camera, .drag, .history button { gap: 7px; }
+.stage .camera { color: var(--text-dim); font-size: .87rem; font-weight: 500; }
+.camera button, .history button { min-width: 36px; height: 40px; }
+.camera button, .history button:not(.link) { display: grid; place-items: center; }
+.history button:disabled { opacity: .35; }
+.history .icon { width: 18px; }
+.history .link { margin-left: 10px; }
+.presets, .settings { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
+.presets h2 { margin-block: 4px 14px; }
+#presets { display: grid; grid-template-columns: repeat(6,1fr); gap: 9px; }
+#presets button { color: var(--text-dim); border-bottom: 2px solid transparent; padding-block: 2px 8px; font-size: .87rem; font-weight: 560; }
+#presets button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+#presets canvas { width: 100%; display: block; margin-bottom: 4px; }
+#presets button:hover, .camera button:hover, .history button:enabled:hover, .picker select, #status { color: var(--accent); }
+.tabs .invalid::after { content: " !"; color: var(--danger); }
+.field { margin-top: 10px; }
+.line { gap: 6px; }
+.value { color: var(--accent); font-weight: 600; font-size: .88rem; gap: 4px; }
+.value input {
+    width: 56px;
+    padding: 3px 0;
+    text-align: right;
+    background: transparent;
+    appearance: textfield;
+    border: none;
+    border-bottom: 1px solid var(--line);
+    font-variant-numeric: tabular-nums;
+}
+.value input:hover { border-color: var(--accent); }
+.value input::-webkit-inner-spin-button, .value input::-webkit-outer-spin-button { appearance: none; }
+#text { display: block; width: 100%; padding: 10px; border: 1px solid var(--control); border-radius: 8px; margin-block: 9px; background: var(--panel); }
+#notice:not(:empty), #text-error:not(:empty), .field-error { color: var(--danger); margin-block: 6px; }
+#status:not(:empty), .info, .hint, #slope { margin-top: 10px; }
+#slope { color: var(--warning); }
+.individual { gap: 24px; flex-wrap: wrap; }
+.export details { margin-top: 6px; }
+.export .base { gap: 12px; }
+@media (min-width:801px) {
+    .visual { position: sticky; top: calc(var(--nav-height) + 12px); }
+}
+@media (max-width:800px) {
+    .visual { display: contents; }
+    .presets { grid-row: 3; margin-top: 0; }
+    .workspace .controls { scroll-margin-top: 40vh; }
+    .value input { font-size: 1rem; }
+    .settings, .line, #text { scroll-margin-top: min(45vh, 420px); }
+    .workspace { gap: 12px; }
+    .stage .camera { min-height: 34px; }
+}
+@media (max-width:800px) and (min-height:650px) {
+    .visual .stage { position: sticky; top: var(--nav-height); background: var(--bg); z-index: 2; }
+}
+@media (max-width:490px), (min-width:801px) and (max-width:1020px) {
+    .choices { gap: 12px; }
+    .workspace .choices button, .workspace .lamp-switch, .workspace .link { font-size: .85rem; }
+    .drag { font-size: 0; gap: 0; }
+    #presets { gap: 5px; }
+    #presets button { font-size: .8rem; }
+    #zip { width: 100%; }
+}
+@media (max-width:380px) {
+    #light .icon { display: none; }
+    .views { gap: 8px; }
+    .workspace .views button { font-size: .8rem; }
+    .individual { gap: 16px; }
+    #presets { grid-template-columns: repeat(3,1fr); }
+}

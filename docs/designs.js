@@ -62,13 +62,16 @@ const categories = [
     {
         name: 'Custom', keywords: 'personalized personalised customize editor make your own',
         items: [
-            { name: 'Lithophane', editor: true, height: 108.44, keywords: 'pictures images memories',
-                description: 'Light up your photos on the six sides and top of the standard lamp.' }
+            { name: 'Lithophane', editor: 'lithophane', action: 'Design with photos', height: 108.44, keywords: 'pictures images memories',
+                description: 'Light up your photos on the six sides and top of the standard lamp.' },
+            { name: 'Parametric', editor: 'designer', action: 'Design a lamp', height: '91–211',
+                keywords: '3d printable shape diffuser ribs twist spiral waves text monogram cylinder polygon pattern texture',
+                description: 'Shape the base and diffuser, twist the ribs and add raised lettering.' }
         ]
     }
 ];
 
-// The photo editor generates its own model and has no fixed mesh to preview.
+// Custom designs have no fixed mesh to preview in the catalog or AR.
 const designs = categories.flatMap(category => category.items).filter(design => !design.editor);
 
 function searchTerms(text) {
@@ -81,14 +84,18 @@ function searchIndex(category, design) {
     return searchTerms(words.filter(Boolean).join(' '));
 }
 
-const preferredHardware = new URLSearchParams(location.search).get('hw') === 'neopixel' ? 'neopixel' : 'pcb';
-const editor = 'lithophane.html?hw=' + preferredHardware;
+// The designer passes the hardware choice in the local fragment. Preserve
+// existing query links from the parts guide and AR previews.
+const preferredHardware = (new URLSearchParams(location.search).get('hw') ??
+    new URLSearchParams(location.hash.slice(1)).get('hw')) === 'neopixel' ? 'neopixel' : 'pcb';
+const editorLink = name => name + '.html' + (name === 'designer' ? '#' : '?') + 'hw=' + preferredHardware;
 const searchInput = document.querySelector('#design-search');
 const clearSearch = document.querySelector('#clear-search');
 const searchStatus = document.querySelector('#search-status');
 const results = document.querySelector('#catalog-results');
 document.querySelector('#back').href = 'setup-parts.html?hw=' + preferredHardware;
-document.querySelector('#customize').href = editor;
+document.querySelector('#customize').href = editorLink('lithophane');
+document.querySelector('#designer-link').href = editorLink('designer');
 document.querySelector('#count').textContent = designs.length;
 
 function downloadLink(design, slug, hardware) {
@@ -102,11 +109,12 @@ function downloadLink(design, slug, hardware) {
 
 function designCard(design) {
     const slug = designSlug(design);
+    const editor = design.editor && editorLink(design.editor);
     const row = document.createElement('article');
     row.id = slug;
     const image = `<img src="designs/${slug}.webp" loading="lazy" alt="" width="480" height="480">`;
     const preview = design.editor
-        ? `<a class="preview" href="${editor}" aria-label="Customize the Lithophane lamp">
+        ? `<a class="preview" href="${editor}" aria-label="Customize the ${design.name} lamp">
                 ${image} ${design.name}
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l5 5M4 20l5-1L21 7a2 2 0 0 0-3 0L5 15z"/></svg>
             </a>`
@@ -115,7 +123,7 @@ function designCard(design) {
                 <svg class="icon" aria-hidden="true"><use href="#rotate"/></svg>
             </button>`;
     const downloads = design.editor
-        ? `<a href="${editor}">Design with photos
+        ? `<a href="${editor}">${design.action}
                 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
             </a>`
         : downloadLink(design, slug, 'PCB') + downloadLink(design, slug, 'NeoPixel');
@@ -124,7 +132,7 @@ function designCard(design) {
         <p>${design.description}</p>
         <div class="specs">
             <span>${design.height} mm</span>
-            <span>${design.editor ? 'STEP + STL' : (slug === 'stack' ? 3 : 2) + ' STEP files'}</span>
+            <span>${design.editor === 'designer' ? 'STL or STEP + STL' : design.editor ? 'STEP + STL' : (slug === 'stack' ? 3 : 2) + ' STEP files'}</span>
             ${design.easy ? '<span>Easy print</span>' : ''}
             ${design.editor ? '<span class="experimental">Experimental</span>' : ''}
             ${slug === 'peacock' ? '<span class="experimental">Base needs supports</span>' : ''}
@@ -178,6 +186,7 @@ clearSearch.addEventListener('click', () => {
     searchInput.focus();
 });
 filterCatalog();
+if (location.hash.startsWith('#parametric&')) document.getElementById('parametric').scrollIntoView();
 
 function designSlug(design) {
     return design.name.toLowerCase().replaceAll(' ', '-');

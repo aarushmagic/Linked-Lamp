@@ -30,6 +30,7 @@
 - **Web App** — Installable PWA with Light/Dark/System themes, QR code login, multi-group & supplementary lamp support, settings, and OTA update checks
 - **Preset Signals** — Quick-send "I Love You", "I Miss You", or custom messages, optionally shared and synced with your partner
 - **3D Enclosures & Tabletop AR** — 17 printable STEP designs with interactive 3D and 1:1 scale AR previews
+- **[Parametric lamp designer](docs/designer.html)** — Shape a custom diffuser and base, add patterns and raised lettering, and export print files for either hardware version.
 - **Lithophane Designer** — Browser-based photo diffuser generator (up to 7 photos, 100% local, exports base STEP + custom STL ZIP)
 - **Ambient Mode** — Optional low-power glow (10% of daytime brightness) in your chosen color or animated effect when the lamp is inactive
 - **Living Sky** — Follow the clear sky over any city or coordinates, from peach sunrise through sky blue daylight and coral sunset to midnight blue
@@ -48,6 +49,14 @@ You'll need an **ESP32-WROOM** dev board, a **TTP223** touch sensor, and a 3D-pr
 | **Brightness** | Standard | Slightly brighter |
 
 Both options produce nearly identical lamps. Any Linked Lamp can connect to any other Linked Lamp regardless of which method was used.
+
+### Design a custom lamp
+
+In **Lamp designs → Design your own lamp**, start with Helix for a 135° twist and 24 ribs. Adjust the profile, surface and text. In **Base**, shape the four side panels while the hardware mounts, USB-C and touch sensor stay fixed. Select the 100 mm PCB or 67 mm NeoPixel version and choose **Download ZIP**. All editing happens locally in your browser. Open the extracted `Design.json` to resume later.
+
+The ZIP includes a diffuser STL, matching base, settings and printing instructions. Standard bases use the original M2.5 or Spokes STEP. Customized bases use STL. The fixed 4 mm hex socket matches the current Standard bases. Check the layer preview and test the fit on your printer before assembly. See the [design plan, fit dimensions and review](PARAMETRIC-LAMP.md).
+
+GitHub Pages serves the designer directly from `docs/`. After the page loads, editing and downloads work offline in the open tab. The browser uses the committed JavaScript and model files. The Python scripts in `tools/` are for maintainers regenerating those files when the CAD changes. Publishing the existing designer requires no Python or backend service.
 
 ### Preview a lamp on your table
 
