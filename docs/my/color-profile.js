@@ -22,48 +22,29 @@ function hueOf([r, g, b]) {
     return (sector * 60 + 360) % 360;
 }
 
-// Keep the match in row four. At either saturation limit, alternate the
-// remaining shades above and below it instead of clipping rows to duplicates.
-function fineRows(saturation) {
-    const neighbors = [];
-    for (let i = 1; i <= 6; i++) {
-        const lighter = saturation - i * .025, richer = saturation + i * .025;
-        if (lighter >= .01) neighbors.push(lighter);
-        if (richer <= 1) neighbors.push(richer);
-    }
-    const [a,b,c,d,e,f] = neighbors;
-    return [e,c,a,saturation,b,d,f];
-}
-
-export function paletteColors(center, kind) {
-    if (kind === "wide") {
-        const wheel = Array.from({ length: 48 }, (_, i) => shade(i * 360 / 48, 1));
-        wheel.splice(24, 0, [1, 1, 1]);
-        return wheel;
-    }
-    const hue = hueOf(center), sat = 1 - Math.min(...center);
-    const fine = kind === "fine";
-    if (sat === 0) {
-        // From pure white, move left for warmth, right for blue, up for
-        // green and down for magenta. Tint increases with distance.
-        return Array.from({ length: 49 }, (_, i) => {
-            const x = i % 7 - 3, y = Math.floor(i / 7) - 3;
+// Both axes run from -1 to 1, with the lamp's intended color at (0, 0).
+// Fine-tune samples the same surface at 2.5x around the selected point.
+export function colorField(center, focus) {
+    const hue = hueOf(center), saturation = 1 - Math.min(...center);
+    const scale = .4, pale = .08;
+    return (x, y) => {
+        if (focus) {
+            x = focus.x + scale * x;
+            y = focus.y + scale * y;
+        }
+        if (x === 0 && y === 0) return center;
+        if (saturation === 0) {
+            // Warm to cool horizontally, green to magenta vertically.
             const angle = 210 + Math.atan2(y, x) * 180 / Math.PI;
-            return shade(angle, (x*x + y*y) * (fine ? .01 : .035));
-        });
-    }
-    const rows = fine ? fineRows(sat) : sat === 1
-        ? [.08, .5, .85, 1, .95, .7, .25]
-        : [.08, .2, .35, sat, .65, .85, 1];
-    const colors = rows.flatMap(s => {
-        // Pale tints need wider hue steps to stay distinct in 8-bit sRGB.
-        const step = Math.max(3, 120 / (255 * s));
-        const offsets = fine
-            ? [-3,-2,-1,0,1,2,3].map(i => i * step) : [-60,-30,-15,0,15,30,60];
-        return offsets.map(offset => shade(hue + offset, s));
-    });
-    colors[24] = center;
-    return colors;
+            return shade(angle, .4 * Math.hypot(x, y));
+        }
+        const h = hue + 60 * x;
+        // Extend the lightest tints up to white when zooming at the top edge.
+        if (y < -1) return shade(h, pale * Math.max(0, 1 + (y + 1) / scale));
+        if (y < 0) return shade(h, saturation + y * (saturation - pale));
+        // Moving down enriches pastels, then softens fully saturated colors.
+        return shade(h, 1 - Math.abs(1 - saturation - .5 * y));
+    };
 }
 
 // Walk the color wheel, then the softer tints. Pure LED colors are anchors.

@@ -2,10 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { tests, fitProfile, hex, paletteColors, shade } from "../docs/my/color-profile.js";
+import { tests, fitProfile, hex, colorField, shade } from "../docs/my/color-profile.js";
 import { CalibrationLink } from "../docs/my/calibration-link.js";
 
-const rgbHex = rgb => hex(rgb);
 const values = data => data.match(/....../g).map(rgb => rgb.match(/../g).map(c => parseInt(c,16) / 255));
 const normalize = rgb => rgb.map(c => c / Math.max(...rgb));
 const sorted = tests.slice(0,16).sort((a,b) => a.index - b.index);
@@ -19,51 +18,97 @@ test("all 16 mixed nodes at both brightnesses with a direct match in the picker"
         for (const sample of plane) {
             assert.ok(sample.rgb.filter(Boolean).length >= 2);
             assert.equal(sample.value, hex(sample.rgb, level));
-            const swatches = paletteColors(sample.rgb, "near").map(rgbHex);
-            assert.equal(swatches.length, 49);
-            assert.equal(new Set(swatches).size, 49);
-            assert.equal(swatches[24], hex(sample.rgb));
+            const center = colorField(sample.rgb)(0, 0);
+            assert.deepEqual(center, sample.rgb);
+            assert.equal(hex(center, level), sample.value);
         }
     }
-    assert.equal(fitProfile(tests.map(t => t.rgb)), expected.repeat(2));
+    const unchanged = tests.map(t => colorField(t.rgb, { x: 0, y: 0 })(0, 0));
+    assert.equal(fitProfile(unchanged), expected.repeat(2));
     assert.throws(() => fitProfile([]));
 });
 
 test("white sits at the center of progressively stronger directional tints", () => {
     const white = [1,1,1];
-    const near = paletteColors(white, "near"), fine = paletteColors(white, "fine");
-    for (const grid of [near, fine]) {
-        assert.deepEqual(grid[24], white);
-        assert.equal(new Set(grid.map(rgbHex)).size, 49);
-        assert.ok(grid[21][0] > grid[21][2] && grid[27][2] > grid[27][0]);
-        assert.ok(grid[3][1] > grid[3][0] && grid[45][1] < grid[45][0]);
-        for (const direction of [-8,-7,-6,-1,1,6,7,8]) {
-            for (let i = 1; i <= 3; i++)
-                assert.ok(Math.min(...grid[24+i*direction]) < Math.min(...grid[24+(i-1)*direction]));
+    const near = colorField(white), fine = colorField(white, { x: 0, y: 0 });
+    for (const field of [near, fine]) {
+        assert.deepEqual(field(0, 0), white);
+        assert.ok(field(-1, 0)[0] > field(-1, 0)[2] && field(1, 0)[2] > field(1, 0)[0]);
+        assert.ok(field(0, -1)[1] > field(0, -1)[0] && field(0, 1)[1] < field(0, 1)[0]);
+        for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1]]) {
+            let previous = 1;
+            for (let i = 1; i <= 32; i++) {
+                const min = Math.min(...field(dx*i/32, dy*i/32));
+                assert.ok(min < previous);
+                previous = min;
+            }
         }
     }
-    assert.ok(Math.min(...fine[0]) > Math.min(...near[0]));
+    assert.ok(Math.min(...fine(1, 0)) > Math.min(...near(1, 0)));
+    assert.ok(Math.min(...fine(1, 0)) < .9);
 });
 
-test("fine-tuning centers each nearby choice, including pale tints", () => {
+test("fine-tuning zooms the same surface around any pick, including edges and white", () => {
     for (const {rgb} of sorted) {
-        for (const choice of paletteColors(rgb, "near")) {
-            const fine = paletteColors(choice, "fine").map(rgbHex);
-            assert.equal(new Set(fine).size, 49, hex(choice));
-            assert.equal(fine[24], hex(choice));
+        const near = colorField(rgb);
+        for (const x of [-1,-.37,0,.51,1]) for (const y of [-1,-.7,0,.32,1]) {
+            const fine = colorField(rgb, { x, y });
+            assert.deepEqual(fine(0,0), near(x,y));
+            for (const u of [-1,0,1]) for (const v of [-1,0,1]) {
+                const sample = fine(u,v);
+                assert.deepEqual(sample, near(x + .4*u, y + .4*v));
+                assert.equal(Math.max(...sample), 1);
+                assert.ok(Math.min(...sample) >= 0);
+            }
         }
     }
 });
 
-test("orange includes red, pink and orange, and the whole hue wheel is reachable", () => {
+test("orange reaches red and pink, and fine-tuning keeps a visible range of hues", () => {
     const orange = shade(30,1);
-    const near = paletteColors(orange,"near").map(rgbHex);
-    for (const color of ["ff0000","ff8000","ff0080","ff80bf","ffff00"]) assert.ok(near.includes(color), color);
-    const wide = paletteColors(orange,"wide").map(rgbHex);
-    assert.equal(new Set(wide).size,49);
-    assert.equal(wide[24],"ffffff");
-    assert.deepEqual(wide.filter(c => c !== "ffffff").filter((_,i) => i%8 === 0),
-        ["ff0000","ffff00","00ff00","00ffff","0000ff","ff00ff"]);
+    const near = colorField(orange);
+    assert.equal(hex(near(-1,0)), "ff0080");
+    assert.equal(hex(near(-1,1)), "ff80bf");
+    assert.equal(hex(near(-.5,0)), "ff0000");
+    assert.equal(hex(near(0,0)), "ff8000");
+    assert.equal(hex(near(.5,0)), "ffff00");
+    const fine = colorField(orange, { x: 0, y: 0 });
+    assert.equal(hex(fine(-1,0)), hex(shade(6,1)));
+    assert.equal(hex(fine(1,0)), hex(shade(54,1)));
+    for (const field of [near, fine]) {
+        const colors = new Set();
+        for (let i = -160; i <= 160; i++) colors.add(hex(field(i/160,0)));
+        assert.ok(colors.size > 190);
+    }
+});
+
+test("no visible jumps while dragging across a hue boundary or zoomed edge", () => {
+    for (const {rgb} of sorted) {
+        for (const focus of [null, {x:-1,y:-1}, {x:1,y:1}]) {
+            const field = colorField(rgb,focus);
+            for (const axis of [0,1]) {
+                let previous;
+                for (let i = -160; i <= 160; i++) {
+                    const color = axis ? field(.07,i/160) : field(i/160,-.07);
+                    if (previous) assert.ok(color.every((c,j) => Math.abs(c - previous[j]) < .01));
+                    previous = color;
+                }
+            }
+        }
+    }
+});
+
+test("fine-tuning a pale orange fades to white without crossing into blue", () => {
+    for (const saturation of [.5, 1]) {
+        const field = colorField(shade(30, saturation), { x: 0, y: -1 });
+        assert.equal(hex(field(0,-1)), "ffffff");
+        let last = 1;
+        for (let i = -9; i <= 10; i++) {
+            const [r,g,b] = field(0,i/10);
+            assert.ok(r > g && g > b && b < last);
+            last = b;
+        }
+    }
 });
 
 test("inverse correction reduces simulated channel imbalance and keeps the two levels independent", () => {

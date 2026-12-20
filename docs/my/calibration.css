@@ -38,7 +38,7 @@
     background: linear-gradient(90deg, #f26c52, #ffc44d, #b6d477, #54cbce, #85a4fc, #d791ec, #ff7893);
     margin: 14px 0 26px;
 }
-.cal-row, .cal-actions, .cal-tabs { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cal-row, .cal-tabs { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cal-tabs { border-bottom: 1px solid var(--border); margin-bottom: 18px; }
 .cal-tabs button { flex: 1; min-height: 44px; font-size: .94rem; border-bottom: 2px solid transparent; color: var(--text-dim); }
 .cal-tabs [aria-pressed="true"] { border-color: var(--accent); color: var(--text); }
@@ -48,14 +48,31 @@
     width: 100%;
     height: 4px;
     border: none;
-    margin: 8px 0 18px;
+    margin: 8px 0;
     background: var(--track);
     accent-color: var(--accent);
 }
 #calMatch progress::-webkit-progress-bar { background: var(--track); }
 #calMatch progress::-webkit-progress-value { background: var(--accent); }
+#calPicker {
+    position: relative;
+    height: clamp(170px, 100dvh - 368px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 410px);
+    margin-bottom: 18px;
+    cursor: crosshair;
+    touch-action: none;
+}
+#calPicker canvas { display: block; width: 100%; height: 100%; border-radius: 6px; }
+#calMarker {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 2px #202020, 0 2px 6px #0005;
+    pointer-events: none;
+}
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-#calGrid button { height: clamp(32px, 6dvh, 60px); }
 .cal-grid button {
     position: relative;
     min-width: 0;
@@ -83,7 +100,6 @@
     font-weight: 600;
     border-radius: 6px;
 }
-#calPrev { width: 39%; }
 #calReview .cal-row { margin: 8px 0; flex-wrap: wrap; }
 #calReview label { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text-dim); font-size: .88rem; }
 #calReview select { background: var(--bg); color: var(--text); border: 0; padding: 9px 0; }
@@ -96,7 +112,7 @@
     .cal-page h3 { font-size: 1.08rem; }
     #calChoice { margin-block: 9px; }
     .cal-grid button { height: 38px; }
-    #calGrid button { height: clamp(32px, calc((100dvh - 350px) / 7), 42px); }
+    #calPicker { height: clamp(150px, 100dvh - 318px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 350px); }
 }
 @media (max-width: 355px) {
     .cal-page { padding-inline: 14px; }

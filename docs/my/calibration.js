@@ -1,11 +1,12 @@
-import { fitProfile, hex, paletteColors, tests } from "./color-profile.js?v=3";
+import { colorField, fitProfile, hex, tests } from "./color-profile.js?v=4";
 import { CalibrationLink } from "./calibration-link.js?v=2";
 
 const el = id => document.getElementById("cal" + id);
 const page = document.getElementById("calibration");
 const pendingKey = "ll_calibration_pending";
 let account, link, target, phase, busy, retry, saved, idleTimer;
-let matches, step, choice, nearbyCenter, mode, profile;
+let matches, step, fine, field, position, mode, profile;
+const picker = el("Picker");
 const examples = ["ff9140", "ffd65a", "b4ff4c", "46ff97", "26d5ff", "636aff", "ad56ff",
     "ff3794", "ff635a", "ffb89b", "fdf0c9", "9fffea", "caaeff", "ffffff"];
 
@@ -51,8 +52,8 @@ function controls() {
     el("Back").disabled = busy && (phase === "Review" || !el("Delete").hidden && phase === "Intro");
     el("Retry").hidden = !retry;
     if (phase === "Match") {
-        el("Next").disabled ||= !choice;
-        el("Prev").disabled ||= step === 0;
+        picker.setAttribute("aria-disabled", busy || !!retry);
+        picker.tabIndex = busy || retry ? -1 : 0;
     }
 }
 
@@ -228,67 +229,103 @@ function displayColor(element, rgb) {
     element.textContent = "#" + rgb.toUpperCase();
 }
 
-function choose(rgb) {
-    choice = rgb;
-    if (choice) displayColor(el("Choice"), hex(choice));
-    else {
-        el("Choice").removeAttribute("style");
-        el("Choice").textContent = "Select a shade";
+// Paint once per view. Dragging only moves the marker and updates the swatch.
+function paintField() {
+    const canvas = picker.querySelector("canvas");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const { width, height } = canvas;
+    const image = ctx.createImageData(width, height);
+    let offset = 0;
+    for (let row = 0; row < height; row++) {
+        const y = 2 * row / (height - 1) - 1;
+        for (let col = 0; col < width; col++) {
+            const rgb = field(2 * col / (width - 1) - 1, y);
+            for (let c = 0; c < 3; c++) image.data[offset++] = Math.round(255 * rgb[c]);
+            image.data[offset++] = 255;
+        }
     }
-    for (const button of el("Grid").children)
-        button.setAttribute("aria-pressed", !!choice && button.getAttribute("aria-label") === "#" + hex(choice).toUpperCase());
-    el("Next").disabled = !choice || busy || !!retry;
+    ctx.putImageData(image, 0, 0);
 }
 
-// Nearby covers 120 degrees including pink, red and yellow for orange.
-// The full wheel can move the center anywhere, then refine repeatedly.
-function grid(kind, center = choice || tests[step].rgb) {
-    if (kind === "near") nearbyCenter = center;
-    const wide = kind === "wide", fine = kind === "fine";
-    const buttons = paletteColors(center, kind).map(rgb => swatch(hex(rgb), false, () => {
-        // Keep the fine grid still while comparing individual shades.
-        if (fine) return choose(rgb);
-        choice = rgb;
-        grid(wide ? "near" : "fine");
-    }));
-    el("Grid").replaceChildren(...buttons);
-    el("Question").textContent = fine ? "Fine-tune your match" : "Which color matches the lamp?";
-    el("Wide").hidden = wide;
-    el("Nearby").hidden = kind === "near";
-    el("Fine").textContent = fine ? "Recenter" : "Fine-tune";
-    choose(choice);
+const clamp = value => Math.max(-1, Math.min(1, value));
+
+function choose(x, y) {
+    x = clamp(x);
+    y = clamp(y);
+    position = { x, y };
+    el("Marker").style.left = (x + 1) * 50 + "%";
+    el("Marker").style.top = (y + 1) * 50 + "%";
+    displayColor(el("Choice"), hex(field(x, y)));
 }
 
-function match(index) {
+function drag(event) {
+    if (busy || retry || !picker.hasPointerCapture(event.pointerId)) return;
+    const rect = picker.getBoundingClientRect();
+    choose(2 * (event.clientX - rect.left) / rect.width - 1,
+           2 * (event.clientY - rect.top) / rect.height - 1);
+}
+
+picker.onpointerdown = event => {
+    if (busy || retry || !event.isPrimary || event.button !== 0) return;
+    picker.setPointerCapture(event.pointerId);
+    drag(event);
+};
+picker.onpointermove = drag;
+picker.onkeydown = event => {
+    if (busy || retry) return;
+    const { x, y } = position;
+    const delta = event.shiftKey ? .1 : .01;
+    switch (event.key) {
+        case "ArrowLeft": choose(x - delta, y); break;
+        case "ArrowRight": choose(x + delta, y); break;
+        case "ArrowUp": choose(x, y - delta); break;
+        case "ArrowDown": choose(x, y + delta); break;
+        case "Home": choose(0, 0); break;
+        default: return;
+    }
+    event.preventDefault();
+};
+el("Reset").onclick = () => choose(0, 0);
+
+function match(index, focus = null) {
     step = index;
-    choice = matches[index] || null;
+    fine = !!focus;
+    field = colorField(tests[index].rgb, focus);
     el("Count").textContent = "Color " + (index + 1) + " of " + tests.length;
     el("Level").textContent = tests[index].peak === 90 ? "35% brightness" : "Full brightness";
     el("Progress").max = tests.length;
     el("Progress").value = index + 1;
-    el("Next").textContent = index + 1 === tests.length ? "Preview" : "Next";
-    grid("near", tests[index].rgb);
+    el("Question").textContent = fine ? "Fine-tune" : "Nearby";
+    el("Hint").textContent = fine ? "Adjust your match or keep it as is." : "Drag until the swatch matches your lamp.";
+    el("Next").textContent = fine && index + 1 === tests.length ? "Preview" : "Next";
+    paintField();
+    choose(0, 0);
     show("Match");
+    controls();
 }
 
 function testColor(index) {
     run(async current => {
+        if (index === 0) {
+            // Show only the status while waiting for the selected lamp.
+            show("Starting");
+            notice("Starting calibration…");
+        }
         await current.send("T", tests[index].value);
-        if (current === link) match(index);
+        if (current !== link) return;
+        notice();
+        match(index);
     });
 }
 
-el("Wide").onclick = () => grid("wide");
-el("Nearby").onclick = () => grid("near", nearbyCenter);
-el("Fine").onclick = () => grid("fine");
 el("Start").onclick = () => {
     matches = [];
     profile = null;
     testColor(0);
 };
-el("Prev").onclick = () => testColor(step - 1);
 el("Next").onclick = () => {
-    matches[step] = choice;
+    if (!fine) return match(step, position);
+    matches[step] = field(position.x, position.y);
     if (step + 1 < tests.length) return testColor(step + 1);
     profile = fitProfile(matches);
     mode = "V";
@@ -331,10 +368,6 @@ for (const button of el("Compare").children) {
     };
 }
 el("Custom").onchange = el("Brightness").onchange = () => run(c => preview(c), resume);
-el("Edit").onclick = () => {
-    profile = null;
-    testColor(tests.length - 1);
-};
 el("Ignore").onclick = () => run(async current => {
     await current.send("X");
     if (current === link) intro(saved ? "Previous calibration kept." : "Factory colors kept.");

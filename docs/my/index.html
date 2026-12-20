@@ -25,7 +25,7 @@
     <link rel="icon" type="image/png" href="../images/logo.png">
 
     <link rel="stylesheet" href="style.css?v=21">
-    <link rel="stylesheet" href="calibration.css?v=2">
+    <link rel="stylesheet" href="calibration.css?v=4">
     <script src="theme.js?v=10"></script>
 
     <!-- Google Fonts -->
@@ -603,20 +603,21 @@
                 </button>
                 <h2 id="calTitle">Color calibration</h2>
             </header>
-            <div class="cal-tabs" id="calTargets" role="group" aria-label="Lamp" hidden>
-                <button aria-pressed="true">Primary</button>
-                <button aria-pressed="false">Secondary</button>
-            </div>
             <div id="calNotice" role="status" class="desc" hidden></div>
             <button id="calRetry" class="action-btn secondary-btn" hidden>Try again</button>
             <section id="calIntro">
+                <div class="cal-tabs" id="calTargets" role="group" aria-label="Lamp" hidden>
+                    <button aria-pressed="true">Primary</button>
+                    <button aria-pressed="false">Secondary</button>
+                </div>
                 <div class="cal-spectrum" aria-hidden="true"></div>
                 <h3>Match the glow</h3>
                 <p class="desc mt-1">32 matches · About 4–6 minutes</p>
                 <ol>
                     <li>Put the shade on your lamp and sit beside it in steady, dim light.</li>
                     <li>Keep screen brightness fixed. Turn off automatic brightness, True Tone and night filters.</li>
-                    <li>Pick the closest shade. The center square shows the intended color. Ignore brightness differences as the lamp switches from 35% to full brightness halfway through.</li>
+                    <li>Drag to match the lamp, then tap Next to fine-tune your pick. If the color already matches, just tap Next.</li>
+                    <li>Focus on color. The lamp switches from 35% to full brightness halfway through.</li>
                 </ol>
                 <p class="desc" id="calSaved"></p>
                 <button id="calStart" class="action-btn primary-btn mt-3" disabled>Start calibration</button>
@@ -625,18 +626,19 @@
             <section id="calMatch" hidden>
                 <div class="cal-row desc" aria-live="polite"><span id="calCount"></span><span id="calLevel"></span></div>
                 <progress id="calProgress" aria-label="Color matches"></progress>
-                <h3 id="calQuestion" aria-live="polite">Which color matches the lamp?</h3>
                 <div class="cal-row">
-                    <button class="cal-text" id="calWide">All hues</button>
-                    <button class="cal-text" id="calNearby" hidden>Nearby</button>
-                    <button class="cal-text" id="calFine">Fine-tune</button>
+                    <h3 id="calQuestion" aria-live="polite">Nearby</h3>
+                    <button class="cal-text" id="calReset">Reset to center</button>
                 </div>
-                <div id="calGrid" class="cal-grid" role="group" aria-label="Color choices"></div>
-                <div id="calChoice" aria-live="polite">Select a shade</div>
-                <div class="cal-actions">
-                    <button class="action-btn secondary-btn" id="calPrev">Previous</button>
-                    <button class="action-btn primary-btn" id="calNext">Next</button>
+                <p class="desc" id="calHint"></p>
+                <div id="calChoice" aria-live="polite"></div>
+                <div id="calPicker" tabindex="0" role="group" aria-label="Color picker"
+                    aria-describedby="calHint calKeys" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home">
+                    <canvas width="321" height="321" aria-hidden="true"></canvas>
+                    <span id="calMarker" aria-hidden="true"></span>
                 </div>
+                <span id="calKeys" hidden>Use the arrow keys to adjust the color. Press Home to return to the center.</span>
+                <button class="action-btn primary-btn" id="calNext">Next</button>
             </section>
             <section id="calReview" hidden>
                 <h3>Check the match</h3>
@@ -660,7 +662,6 @@
                 </div>
                 <button class="action-btn primary-btn mt-4" id="calSave">Save calibration</button>
                 <button class="action-btn" id="calIgnore">Discard changes</button>
-                <button class="action-btn cal-text" id="calEdit">Revisit matches</button>
             </section>
         </div>
     </dialog>
@@ -1074,7 +1075,7 @@
     <script src="preset-sharing.js?v=2"></script>
     <script src="lamp-scenes.js?v=3"></script>
     <script src="script.js?v=22"></script>
-    <script type="module" src="calibration.js?v=4"></script>
+    <script type="module" src="calibration.js?v=6"></script>
 </body>
 
 </html>
