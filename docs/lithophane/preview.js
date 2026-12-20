@@ -89,8 +89,15 @@ function lampPreview(canvas, select) {
             path.rect(-half-.06, 0, 2*half+.12, height);
             hits.push({ path, matrix: ctx.getTransform(), index: i });
             ctx.fillStyle = lit ? '#fff3d9' : '#fff';
-            ctx.fill(path);
-            ctx.drawImage(texture(i), -half, roof, 2*half, height - rim - roof);
+            const bleed = faces[i]?.wrap ? half / columns : 0;
+            if (bleed) {
+                // The first and last samples sit on the edges. Extend their
+                // half pixels past the join so no bright backing shows through.
+                // Overlap the texture vertically to cover antialiased edges.
+                ctx.fillRect(-half-.06, 0, 2*half+.12, roof+.3);
+                ctx.fillRect(-half-.06, height-rim-.3, 2*half+.12, rim+.3);
+            } else ctx.fill(path);
+            ctx.drawImage(texture(i), -half-bleed, roof, 2*(half+bleed), height - rim - roof);
             const gradient = ctx.createLinearGradient(0, 0, 0, height);
             gradient.addColorStop(0, 'rgba(24,19,16,' + (1-shade)*.65 + ')');
             gradient.addColorStop(1, 'rgba(24,19,16,' + (1-shade)*.95 + ')');
@@ -159,9 +166,12 @@ function lampPreview(canvas, select) {
         update(next, index) {
             faces = next;
             if (index == null) textures.fill(null);
+            else if (next[index]?.wrap) textures.fill(null, 0, 6);
             else textures[index] = null;
             redraw();
         },
+        // Half steps centre a corner. Wall centres are 0 through 5, and
+        // -0.5 and 5.5 both look at the join between walls 6 and 1.
         focus(i) {
             yaw = i === 6 ? 0 : step*i;
             pitch = i === 6 ? Math.PI/2 : .26;
@@ -176,9 +186,9 @@ function lampPreview(canvas, select) {
 }
 
 // A built-in illustration lets visitors explore the editor without a file.
-function landscape() {
+function landscape(panoramic = false) {
     const canvas = document.createElement('canvas');
-    canvas.width = 1440;
+    const width = canvas.width = panoramic ? 3285 : 1440;
     canvas.height = 700;
     const ctx = canvas.getContext('2d');
     const sky = ctx.createLinearGradient(0, 0, 0, 700);
@@ -186,10 +196,10 @@ function landscape() {
     sky.addColorStop(.49, '#f8f8f8');
     sky.addColorStop(1, '#898989');
     ctx.fillStyle = sky;
-    ctx.fillRect(0,0,1440,700);
+    ctx.fillRect(0,0,width,700);
     ctx.fillStyle = '#fff';
     ctx.beginPath();
-    ctx.arc(774, 185, 86, 0, 2*Math.PI);
+    ctx.arc(panoramic ? 370 : 774, 185, 86, 0, 2*Math.PI);
     ctx.fill();
     function tree(x, y, h) {
         ctx.fillRect(x-h*.018, y-h*.7, h*.036, h*.72);
@@ -202,15 +212,28 @@ function landscape() {
             ctx.fill();
         }
     }
+    // Whole cycles across the panorama join the ridges at the seam.
+    const wave = frequency => panoramic ? Math.round(width * frequency / (2*Math.PI)) * (2*Math.PI) / width : frequency;
+    const [a,b,c,d] = [.012, .021, .077, .21].map(wave);
     for (let layer = 0; layer < 5; layer++) {
         ctx.fillStyle = ['#aaaaaa','#878787','#565656','#323232','#101010'][layer];
-        for (let x = 0; x < 1440; x++) {
+        for (let x = 0; x < width; x++) {
             const t = x + layer*315;
-            const y = 277 + layer*89 + Math.sin(t*.012)*49 + Math.sin(t*.021)*28 +
-                Math.sin(t*.077)*6 + Math.sin(t*.21)*3;
+            const y = 277 + layer*89 + Math.sin(t*a)*49 + Math.sin(t*b)*28 +
+                Math.sin(t*c)*6 + Math.sin(t*d)*3;
             ctx.fillRect(x, y, 1, 700-y);
-            if (layer >= 2 && x % 9 === 0) tree(x, y+9, (layer-1)*(21+14*Math.sin(t*5)));
+            if (layer >= 2 && x % 9 === 0) {
+                const h = (layer-1)*(21+14*Math.sin(t*5));
+                tree(x, y+9, h);
+                if (panoramic && x === 0) tree(width, y+9, h);
+            }
         }
+    }
+    if (panoramic) {
+        tree(93, 680, 294);
+        tree(1660, 687, 230);
+        tree(2130, 690, 391);
+        tree(2900, 660, 293);
     }
     tree(570, 680, 317);
     tree(901, 708, 215);

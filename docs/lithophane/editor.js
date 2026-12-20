@@ -3,9 +3,27 @@
     const crop = byId('crop'), files = byId('files'), hardware = byId('hardware');
     const editor = document.querySelector('.editor'), library = byId('library');
     const preview = lampPreview(byId('preview'), select);
-    const photos = [], faces = Array(7).fill(null);
+    const photos = [], individual = Array(7).fill(null);
+    const walls = byId('walls'), rotation = byId('rotation'), seam = byId('seam');
     const controls = ['zoom', 'brightness', 'contrast', 'intensity'];
     let active = 0, loading = false, saving = false, drag;
+    let panoramic = false, panorama, stripDrag, moved;
+
+    // The top and library are common to both layouts. Editing a panorama
+    // never overwrites the six individual crops.
+    const wrapping = () => panoramic && active < 6;
+    const current = () => wrapping() ? panorama : individual[active];
+    function assign(face) {
+        if (wrapping()) panorama = face;
+        else individual[active] = face;
+    }
+    function layout(wrap = panorama) {
+        if (!panoramic) return individual;
+        const panels = wrap ? wrap.panels.map(photo => ({
+            photo, wrap: true, image: wrap.image, intensity: wrap.intensity, outside: wrap.outside
+        })) : Array(6).fill(null);
+        return [...panels, individual[6]];
+    }
 
     function updateHardware() {
         byId('back').href = 'designs.html?hw=' + hardware.value + '#lithophane';
@@ -26,17 +44,21 @@
 
     function blank(image) {
         return { image, zoom: 100, x: 0, y: 0, turns: 0, brightness: 0, contrast: 0,
-            intensity: .8, outside: false };
+            intensity: .8, outside: false, rotation: 0, blend: false };
     }
 
     // Store only the crop pixels needed for printing, always viewed from
     // outside. Changing the relief side never reflects text or faces.
-    function develop(face, top) {
+    function develop(face, top, wrap = false) {
         const size = top ? Lithophane.topSize : Lithophane.wallSize;
-        const height = top ? 480 : 400, width = Math.round(height * size[0] / size[1]);
+        const normalHeight = top ? 480 : 400;
+        const [width, height] = wrap ? Panorama.frame(Lithophane.wrapSize, face.blend) :
+            [Math.round(normalHeight * size[0] / size[1]), normalHeight];
         const source = face.image, rotated = face.turns % 2;
         const w = rotated ? source.height : source.width, h = rotated ? source.width : source.height;
-        const scale = Math.max(width/w, height/h) * face.zoom/100;
+        // At 100% include both ends of a timeline or letter, even when
+        // the photo is wider than the lamp. Only zoom in from there.
+        const scale = (wrap ? width/w : Math.max(width/w, height/h)) * face.zoom/100;
         const bound = (position, ratio) => {
             const limit = Math.abs(ratio - 1) / 2;
             return Math.max(-limit, Math.min(limit, position));
@@ -54,22 +76,29 @@
         ctx.scale(scale, scale);
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(source, -source.width/2, -source.height/2);
-        const picture = ctx.getImageData(0,0,width,height);
-        const rgb = picture.data, pixels = new Uint8ClampedArray(width*height);
+        const rgb = ctx.getImageData(0,0,width,height).data, pixels = new Uint8ClampedArray(width*height);
         const contrast = Math.pow(3, face.contrast/100);
         for (let p = 0; p < pixels.length; p++) {
             const i = 4*p;
             const gray = .2126*rgb[i] + .7152*rgb[i+1] + .0722*rgb[i+2];
             pixels[p] = (gray - 127.5)*contrast + 127.5 + face.brightness*2.55;
-            rgb[i] = rgb[i+1] = rgb[i+2] = pixels[p];
         }
-        face.photo = { width, height, pixels };
-        ctx.putImageData(picture, 0, 0);
-        face.surface = surface;
+        const photo = { width, height, pixels };
+        if (wrap) {
+            face.isWide = w / h > width / height + .01;
+            face.strip = Panorama.loop(photo);
+            face.cropSpan = 6 * width / face.strip.width;
+            face.panels = Panorama.panels(face.strip, face.rotation);
+        } else face.photo = photo;
     }
 
     function example() {
-        const image = landscape();
+        const image = landscape(panoramic);
+        if (panoramic) {
+            const sample = blank(image);
+            develop(sample, false, true);
+            return sample;
+        }
         return Array.from({ length: 7 }, (_, i) => {
             if (i === 6) return null;
             const face = blank(image);
@@ -80,7 +109,7 @@
     }
 
     function faceName(i) { return i === 6 ? 'Top' : 'Wall ' + (i+1); }
-    const buttons = faces.map((_, i) => {
+    const buttons = individual.map((_, i) => {
         const button = document.createElement('button');
         // Seen from above, wall 1 faces the viewer and wall 2 is to its right.
         button.innerHTML = `
@@ -90,25 +119,42 @@
                 ${i < 6 ? `<path d="M13 41h22" transform="rotate(${-60*i} 24 22)"/>` : ''}
             </svg>
             <span>${i === 6 ? 'Top' : i+1}</span>`;
-        button.onclick = () => select(i);
-        byId('faces').append(button);
+        button.onclick = event => {
+            if (i < 6 && moved && event.detail) return;
+            select(i);
+        };
+        (i < 6 ? walls : byId('faces')).append(button);
         return button;
     });
 
-    function copy(source, destination) {
-        destination.width = source.width;
-        destination.height = source.height;
-        destination.getContext('2d').drawImage(source, 0, 0);
+    for (let i = 0; i < 6; i++) {
+        const button = document.createElement('button');
+        button.textContent = (i+1) + '–' + ((i+1)%6+1);
+        button.setAttribute('aria-label', 'View corner between walls ' + (i+1) + ' and ' + ((i+1)%6+1));
+        button.onclick = () => preview.focus(i + .5);
+        byId('corners').append(button);
     }
 
-    function updateCrop(i, changed = false) {
-        const face = faces[i], thumb = buttons[i].firstElementChild;
+    function updateCrop(face, i) {
+        const thumb = buttons[i].firstElementChild;
         thumb.hidden = !face;
         if (face) {
-            if (changed || !face.surface) develop(face, i === 6);
-            copy(face.surface, thumb);
+            if (!face.photo) develop(face, i === 6);
+            const { width, height, pixels } = face.photo;
+            thumb.width = width;
+            thumb.height = height;
+            const context = thumb.getContext('2d');
+            const picture = context.createImageData(width, height);
+            for (let p = 0; p < pixels.length; p++) {
+                const j = 4*p;
+                picture.data[j] = picture.data[j+1] = picture.data[j+2] = pixels[p];
+                picture.data[j+3] = 255;
+            }
+            context.putImageData(picture, 0, 0);
             if (active === i) {
-                copy(face.surface, crop);
+                crop.width = width;
+                crop.height = height;
+                crop.getContext('2d').drawImage(thumb, 0, 0);
                 crop.classList.toggle('hex', i === 6);
             }
         } else {
@@ -118,6 +164,7 @@
     }
 
     function select(index) {
+        if (loading) return;
         active = index;
         drag = null;
         preview.focus(index);
@@ -125,8 +172,24 @@
     }
 
     function updateControls() {
-        const face = faces[active];
+        const face = current();
+        byId('wrap-controls').hidden = !wrapping() || !face;
+        byId('seam-marker').hidden = !panoramic || !panorama;
+        if (panoramic && panorama) {
+            const angle = panorama.rotation;
+            rotation.value = angle;
+            document.querySelector('output[for="rotation"]').textContent = angle + '°';
+            byId('seam-marker').style.left = angle / 360 * 100 + '%';
+            byId('free-seam').textContent = 'On wall ' + (Math.floor(angle % 360 / 60) + 1);
+            seam.value = angle % 60 ? '' : angle % 360;
+            rotation.setAttribute('aria-valuetext', angle + '°, seam ' + seam.selectedOptions[0].textContent.toLowerCase());
+            byId('blend').checked = panorama.blend;
+        }
         if (!face) return;
+        byId('crop-tip').textContent = wrapping() ? faceName(active) + ' · Drag to crop' : 'Drag to position';
+        byId('reset').textContent = wrapping() ? 'Reset wrap' : 'Reset';
+        byId('zoom').min = wrapping() ? 100 : 20;
+        byId('width-tip').hidden = !wrapping() || !face.isWide;
         byId('placement').hidden = active === 6;
         byId('locked').hidden = active !== 6;
         byId('inside').setAttribute('aria-pressed', !face.outside);
@@ -142,37 +205,67 @@
     }
 
     function updateDownload() {
-        byId('download').disabled = !faces.some(Boolean) || saving || loading;
+        const ready = panoramic ? panorama || individual[6] : individual.some(Boolean);
+        byId('download').disabled = !ready || saving || loading;
         byId('download').lastChild.textContent = saving ? 'Building ZIP…' : 'Download ZIP';
     }
 
     function updateEditor() {
-        const current = faces[active];
+        if (panoramic && panorama && !panorama.panels) develop(panorama, false, true);
+        const faces = layout();
+        const face = current();
+        files.multiple = !panoramic;
+        byId('individual').setAttribute('aria-pressed', !panoramic);
+        byId('panorama').setAttribute('aria-pressed', panoramic);
+        byId('panorama-tip').hidden = !panoramic || !!panorama;
+        byId('choose-label').textContent = !panoramic ? 'Choose photos' : wrapping() ? 'Choose panorama' : 'Choose top photo';
+        byId('add').textContent = !panoramic ? '+ Add photos' : wrapping() ? '+ Add panorama' : '+ Add photo';
+        library.setAttribute('aria-label', wrapping() ? 'Choose a panorama' : 'Choose a photo for the selected face');
+        byId('corners').hidden = !panoramic || (!panorama && !!photos.length);
+        walls.classList.toggle('strip', panoramic && !!panorama);
         byId('count').textContent = photos.length + ' / 7';
         byId('start').hidden = byId('example').hidden = !!photos.length;
         byId('add').hidden = !photos.length || photos.length === 7;
         byId('preview-name').textContent = photos.length ? '3D preview' : 'Example lamp';
         byId('face-name').textContent = faceName(active);
         byId('top-tip').hidden = active !== 6;
-        byId('clear').hidden = byId('adjust').hidden = !current;
-        byId('hint').textContent = photos.length ? 'Choose a photo above to use on this face. You can reuse photos.' :
+        byId('clear').hidden = byId('adjust').hidden = !face;
+        byId('clear').textContent = wrapping() ? 'Clear panorama' : 'Clear face';
+        let hint = photos.length ? 'Choose a photo above to use on this face. You can reuse photos.' :
             'Choose a face for your first photo. The rest fill empty faces in order.';
+        if (panoramic) {
+            if (!wrapping()) hint = 'Choose a photo for the top. Wall settings stay the same.';
+            else if (panorama) hint = 'Drag the strip to rotate. The marker shows where the ends meet. Edits apply to all six walls.';
+            else hint = 'Select any wall for the panorama or choose Top for a separate photo.';
+        }
+        byId('hint').textContent = hint;
         buttons.forEach((button, i) => {
             button.setAttribute('aria-pressed', i === active);
             button.setAttribute('aria-label', faceName(i) + (faces[i] ? ', photo ' +
                 (photos.indexOf(faces[i].image)+1) : ', empty'));
-            updateCrop(i);
+            updateCrop(faces[i], i);
         });
         library.querySelectorAll('.thumb').forEach((thumb, i) => {
-            thumb.setAttribute('aria-pressed', current?.image === photos[i]);
+            thumb.setAttribute('aria-pressed', face?.image === photos[i]);
         });
         updateControls();
         updateDownload();
-        preview.update(photos.length ? faces : example());
+        if (photos.length) preview.update(faces);
+        else {
+            const sample = example();
+            preview.update(panoramic ? layout(sample) : sample);
+        }
     }
 
-    function change(recrop = true) {
-        if (recrop) updateCrop(active, true);
+    function change(kind = 'crop') {
+        if (kind === 'crop') develop(current(), active === 6, wrapping());
+        if (kind === 'rotation') panorama.panels = Panorama.panels(panorama.strip, panorama.rotation);
+        const faces = layout();
+        if (kind !== 'relief') {
+            if (wrapping()) {
+                for (let i = 0; i < 6; i++) updateCrop(faces[i], i);
+            } else updateCrop(faces[active], active);
+        }
         updateControls();
         preview.update(faces, active);
     }
@@ -185,23 +278,24 @@
             thumb.className = 'thumb';
             thumb.setAttribute('aria-label', 'Use photo ' + (i+1));
             const small = document.createElement('canvas');
-            const ratio = 140/Math.max(image.width, image.height);
-            small.width = Math.max(1, Math.round(image.width * ratio));
-            small.height = Math.max(1, Math.round(image.height * ratio));
-            small.getContext('2d').drawImage(image,0,0,small.width,small.height);
+            // Crop before downsampling so a long strip still has a sharp thumbnail.
+            const side = Math.min(image.width, image.height);
+            small.width = small.height = 140;
+            small.getContext('2d').drawImage(image, (image.width-side)/2, (image.height-side)/2, side, side, 0, 0, 140, 140);
             thumb.append(small);
             thumb.onclick = () => {
-                if (faces[active]?.image === image) return;
-                faces[active] = blank(image);
+                if (current()?.image === image) return;
+                assign(blank(image));
                 preview.focus(active);
                 updateEditor();
             };
             remove.className = 'remove';
             remove.textContent = '×';
-            remove.title = 'Remove photo ' + (i+1) + ' from all faces';
+            remove.title = 'Remove photo ' + (i+1) + ' from both layouts';
             remove.setAttribute('aria-label', remove.title);
             remove.onclick = () => {
-                faces.forEach((face, j) => { if (face?.image === image) faces[j] = null; });
+                individual.forEach((face, j) => { if (face?.image === image) individual[j] = null; });
+                if (panorama?.image === image) panorama = null;
                 photos.splice(i,1);
                 image.width = 0;
                 byId('message').textContent = '';
@@ -240,16 +334,22 @@
         let skipped = false, full = false, firstPlaced;
         try {
             for (const file of list) {
+                if (panoramic && firstPlaced !== undefined) break;
                 if (photos.length === 7) { full = true; break; }
                 message.textContent = 'Reading photos on this device…';
                 let image;
                 try { image = await decode(file); }
                 catch { skipped = true; continue; }
                 photos.push(image);
+                if (panoramic) {
+                    assign(blank(image));
+                    firstPlaced = first;
+                    continue;
+                }
                 for (let j = 0; j < 7; j++) {
                     const index = (first+j) % 7;
-                    if (faces[index]) continue;
-                    faces[index] = blank(image);
+                    if (individual[index]) continue;
+                    individual[index] = blank(image);
                     firstPlaced ??= index;
                     break;
                 }
@@ -257,6 +357,7 @@
         } finally {
             message.textContent = [
                 full ? 'Seven photos maximum. Remove a photo to add another.' : '',
+                panoramic && list.length > 1 && firstPlaced !== undefined ? 'Used the first readable photo. Add one image at a time in Panorama.' : '',
                 skipped ? 'Some files could not be read. Choose JPG, PNG or WebP images.' : ''
             ].filter(Boolean).join(' ');
             loading = editor.inert = false;
@@ -284,51 +385,108 @@
         editor.classList.remove('over');
         addPhotos(Array.from(event.dataTransfer.files));
     };
+    function switchLayout(next) {
+        if (panoramic === next) return;
+        stripDrag = null;
+        panoramic = next;
+        if (active === 6) active = 0;
+        // Only seed an unused layout. Clearing a panorama sets it to null.
+        if (panoramic && panorama === undefined) {
+            const source = individual[active] || individual.slice(0, 6).find(Boolean);
+            if (source) panorama = blank(source.image);
+        }
+        byId('message').textContent = '';
+        select(active);
+    }
+    byId('individual').onclick = () => switchLayout(false);
+    byId('panorama').onclick = () => switchLayout(true);
     byId('example').onclick = () => {
         const sample = example();
-        photos.push(sample[0].image);
-        faces.splice(0,7,...sample);
+        if (panoramic) panorama = sample;
+        else individual.splice(0,7,...sample);
+        photos.push(panoramic ? sample.image : sample[0].image);
         active = 0;
         preview.focus(active);
         updateLibrary();
     };
-    byId('clear').onclick = () => { faces[active] = null; updateEditor(); };
-    byId('reset').onclick = () => { faces[active] = blank(faces[active].image); change(); };
+    byId('clear').onclick = () => { assign(null); updateEditor(); };
+    byId('reset').onclick = () => { assign(blank(current().image)); change(); };
     byId('rotate').onclick = () => {
-        const face = faces[active];
+        const face = current();
         face.turns = (face.turns + 1) % 4;
         face.x = face.y = 0;
         change();
     };
     for (const id of ['inside','outside']) {
         byId(id).onclick = () => {
-            faces[active].outside = active !== 6 && id === 'outside';
-            change(false);
+            current().outside = active !== 6 && id === 'outside';
+            change('relief');
         };
     }
     for (const name of controls) {
         byId(name).oninput = event => {
-            faces[active][name] = Number(event.target.value) / (name === 'intensity' ? 100 : 1);
-            change(name !== 'intensity');
+            current()[name] = Number(event.target.value) / (name === 'intensity' ? 100 : 1);
+            change(name === 'intensity' ? 'relief' : 'crop');
         };
     }
+
+    function rotatePanorama(degrees) {
+        panorama.rotation = degrees;
+        change('rotation');
+    }
+    rotation.oninput = () => rotatePanorama(Number(rotation.value));
+    seam.onchange = () => {
+        rotatePanorama(Number(seam.value));
+        preview.focus(panorama.rotation / 60 - .5);
+    };
+    byId('view-seam').onclick = () => {
+        preview.focus(panorama.rotation / 60 - .5);
+        if (matchMedia('(max-width: 800px)').matches) byId('lamp').scrollIntoView({ block: 'start' });
+    };
+    byId('blend').onchange = event => {
+        panorama.blend = event.target.checked;
+        change();
+    };
+    walls.onpointerdown = event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        moved = false;
+        if (!panoramic || !panorama) return;
+        const target = event.target.closest('button');
+        if (!target) return;
+        target.setPointerCapture(event.pointerId);
+        stripDrag = { x: event.clientX, angle: panorama.rotation, index: buttons.indexOf(target) };
+    };
+    walls.onpointermove = event => {
+        if (!stripDrag || !event.isPrimary) return;
+        const dx = event.clientX - stripDrag.x;
+        if (Math.abs(dx) < 4 && !moved) return;
+        if (!moved && !wrapping()) select(stripDrag.index);
+        moved = true;
+        const angle = stripDrag.angle + Math.round(dx * 360 / walls.clientWidth);
+        rotatePanorama((angle % 360 + 360) % 360);
+    };
+    walls.onlostpointercapture = () => stripDrag = null;
+
+    // The crop canvas displays one wall, while the stored horizontal
+    // translation is a fraction of the entire source crop.
+    const cropSpan = () => wrapping() ? panorama.cropSpan : 1;
     crop.onpointerdown = event => {
         if (!event.isPrimary || event.button !== 0) return;
         crop.setPointerCapture(event.pointerId);
-        drag = { x: event.clientX, y: event.clientY, left: faces[active].x, top: faces[active].y };
+        drag = { x: event.clientX, y: event.clientY, left: current().x, top: current().y };
     };
     crop.onpointermove = event => {
         if (!drag || !crop.hasPointerCapture(event.pointerId)) return;
-        faces[active].x = drag.left + (event.clientX - drag.x)/crop.clientWidth;
-        faces[active].y = drag.top + (event.clientY - drag.y)/crop.clientHeight;
+        current().x = drag.left + (event.clientX - drag.x)/crop.clientWidth/cropSpan();
+        current().y = drag.top + (event.clientY - drag.y)/crop.clientHeight;
         change();
     };
     crop.onlostpointercapture = () => drag = null;
     crop.onkeydown = event => {
-        const face = faces[active];
+        const face = current();
         switch (event.key) {
-            case 'ArrowLeft': face.x -= .02; break;
-            case 'ArrowRight': face.x += .02; break;
+            case 'ArrowLeft': face.x -= .02 / cropSpan(); break;
+            case 'ArrowRight': face.x += .02 / cropSpan(); break;
             case 'ArrowUp': face.y -= .02; break;
             case 'ArrowDown': face.y += .02; break;
             default: return;
@@ -350,7 +508,9 @@
         const status = byId('save-status');
         status.textContent = '';
         const variant = hardware.value;
-        const snapshot = faces.map(face => face && { photo: face.photo, intensity: face.intensity, outside: face.outside });
+        const snapshot = layout().map(face => face && {
+            photo: face.photo, wrap: face.wrap, intensity: face.intensity, outside: face.outside
+        });
         try {
             await new Promise(resolve => setTimeout(resolve, 30));
             const blob = await lampArchive(standardBases[variant], Lithophane.stl(snapshot));

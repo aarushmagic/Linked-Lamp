@@ -15,6 +15,7 @@
     <script src="site.js" defer></script>
     <script src="lithophane/bases.js" defer></script>
     <script src="lithophane/geometry.js" defer></script>
+    <script src="lithophane/panorama.js" defer></script>
     <script src="lithophane/archive.js" defer></script>
     <script src="lithophane/preview.js" defer></script>
     <script src="lithophane/editor.js" defer></script>
@@ -46,7 +47,7 @@
         <a class="text-link" id="back" href="designs.html#lithophane"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Lamp designs</a>
         <header class="design-intro">
             <h1>Lithophane designer</h1>
-            <p>Make a diffuser that reveals up to seven photos when the lamp is on.</p>
+            <p>Light up individual photos or wrap one panorama around all six walls.</p>
         </header>
         <noscript>Enable JavaScript to design and save a diffuser in your browser.</noscript>
         <div class="workspace">
@@ -57,6 +58,9 @@
                 </div>
                 <canvas width="900" height="900" id="preview" tabindex="0" aria-label="Lamp preview. Drag or use the arrow keys to rotate. Select a face to edit it."></canvas>
                 <p><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c-4-.6-7-2.4-7-5 0-3 4.5-5 10-5s10 2 10 5c0 2.4-2.8 4.3-7 5m3-4-4 4 4 3"/></svg>Drag to rotate. Select a face to edit.</p>
+                <div id="corners" role="group" aria-label="Preview a corner" hidden>
+                    <span>View corner</span>
+                </div>
             </section>
             <div class="controls">
                 <section class="editor" aria-label="Photo editor">
@@ -65,11 +69,16 @@
                         <button id="example" class="link">Use example</button>
                         <button id="add" class="link" hidden>+ Add photos</button>
                     </div>
+                    <div id="layout" class="choices" role="group" aria-label="Wall layout">
+                        <button id="individual" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h8v14H2zM14 5h8v14h-8z"/></svg>Individual photos</button>
+                        <button id="panorama" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5q10 3 20 0v14q-10-3-20 0zM2 15l5-4 5 4 5-5 5 4"/></svg>Panorama</button>
+                    </div>
+                    <p id="panorama-tip" hidden>Choose one wide image for the six walls. A 4.7:1 crop fits best. The top takes a separate photo.</p>
                     <input type="file" id="files" multiple accept="image/jpeg,image/png,image/webp" hidden>
                     <div id="start">
                         <button id="drop" class="btn primary-btn">
                             <svg viewBox="0 0 24 24" class="icon" aria-hidden="true"><path d="M3 15v5h18v-5M12 3v12M6 9l6-6 6 6"/></svg>
-                            Choose photos
+                            <span id="choose-label">Choose photos</span>
                         </button>
                         <p>or drop JPG, PNG or WebP files</p>
                     </div>
@@ -80,21 +89,47 @@
                         <h2>Lamp faces <span id="face-name">Wall 1</span></h2>
                         <button class="link" id="clear" hidden>Clear face</button>
                     </div>
-                    <div id="faces" role="group" aria-label="Diffuser faces"></div>
+                    <div id="faces" role="group" aria-label="Diffuser faces">
+                        <div id="walls"><span id="seam-marker" aria-hidden="true" hidden></span></div>
+                    </div>
                     <p id="hint"></p>
                     <p id="top-tip" hidden>The top prints flat and shows fewer shades than the walls. Choose a simple photo with strong contrast.</p>
                     <div id="adjust" hidden>
+                        <div id="wrap-controls" hidden>
+                            <label for="rotation">Rotate panorama <output for="rotation"></output><input id="rotation" type="range" min="0" max="360" value="0"></label>
+                            <div class="bar">
+                                <div class="base">
+                                    <label for="seam">Seam</label>
+                                    <div class="picker">
+                                        <select id="seam" aria-label="Position the seam">
+                                            <option value="0">Walls 6–1</option>
+                                            <option value="60">Walls 1–2</option>
+                                            <option value="120">Walls 2–3</option>
+                                            <option value="180">Walls 3–4</option>
+                                            <option value="240">Walls 4–5</option>
+                                            <option value="300">Walls 5–6</option>
+                                            <option id="free-seam" value="" disabled hidden></option>
+                                        </select>
+                                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                                    </div>
+                                </div>
+                                <button id="view-seam" class="link">View seam</button>
+                            </div>
+                            <label class="blend"><input type="checkbox" id="blend">Blend image edges</label>
+                            <p class="caption">Fade the ends together over 12°. Leave off for text.</p>
+                        </div>
                         <div class="crop-edit">
                             <div>
                                 <div class="mat"><canvas id="crop" tabindex="0" aria-label="Crop photo. Drag or use arrow keys to position."></canvas></div>
-                                <p class="caption">Drag to position</p>
+                                <p class="caption" id="crop-tip">Drag to position</p>
                             </div>
                             <div class="sliders">
                                 <div class="bar">
-                                    <button class="link" id="rotate"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 0-2 8M21 4v6h-6"/></svg>Rotate</button>
+                                    <button class="link" id="rotate"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 0-2 8M21 4v6h-6"/></svg>Turn 90°</button>
                                     <button class="link" id="reset">Reset</button>
                                 </div>
-                                <label>Zoom <output for="zoom"></output><input id="zoom" type="range" min="20" max="400" value="100"></label>
+                                <label for="zoom">Zoom <output for="zoom"></output><input id="zoom" type="range" min="20" max="400" value="100"></label>
+                                <p id="width-tip" class="caption" hidden>100% fits the full width. Zoom in to fill the height.</p>
                                 <label>Brightness <output for="brightness"></output><input id="brightness" type="range" min="-100" max="100" value="0"></label>
                                 <label>Contrast <output for="contrast"></output><input id="contrast" type="range" min="-100" max="100" value="0"></label>
                             </div>

@@ -6,6 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { inflateRawSync, crc32 } = require('node:zlib');
 const model = require('../docs/lithophane/geometry.js');
+const panorama = require('../docs/lithophane/panorama.js');
 const archive = require('../docs/lithophane/archive.js');
 const { columns, rows } = model;
 const black = { width: 1, height: 1, pixels: [0] };
@@ -33,9 +34,45 @@ test('darker pixels add material in the same viewing direction on either surface
     close(model.topThickness(face(black),0,0), 3);
 });
 
-test('mixed, maximum relief forms a closed oriented STL with a flat bed and unmodified 4 mm rim', () => {
-    const stripes = { width: 1, height: 120, pixels: Array.from({length:120}, (_,i) => i%2*255) };
-    const faces = [face(black), face(black,true), face(stripes), face(stripes,true), null, null, face(black,true)];
+test('one continuous strip follows the wall order and rotates through the closing edge', () => {
+    const width = 360, height = 2;
+    const pixels = Uint8ClampedArray.from({ length: width * height }, (_, i) => i % 251);
+    const strip = { width, height, pixels };
+    const original = panorama.panels(strip, 0);
+    assert.deepEqual(panorama.panels(strip, 360), original);
+    assert.deepEqual(panorama.panels(strip, 60), [original[5], ...original.slice(0,5)]);
+    for (const angle of [0, 1, 37, 113, 180, 301, 359]) {
+        const panels = panorama.panels(strip, angle);
+        for (const [side, panel] of panels.entries()) {
+            assert.equal(panel.width, 61);
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x <= 60; x++) {
+                    const column = (side * 60 + x + width - angle) % width;
+                    assert.equal(panel.pixels[y * panel.width + x], pixels[y * width + column]);
+                }
+            }
+        }
+    }
+});
+
+test('optional seam blend crossfades the two ends without touching the centre', () => {
+    const [width, height] = panorama.frame(model.wrapSize, true);
+    const [normal, normalHeight] = panorama.frame(model.wrapSize, false);
+    assert.equal(height, normalHeight);
+    assert.equal(width - normal, normal * 12 / 360);
+    const pixels = new Uint8ClampedArray(width * 2);
+    pixels.fill(255, width/2, width);
+    pixels.fill(100, width);
+    const strip = panorama.loop({ width, height: 2, pixels });
+    assert.equal(strip.width, normal);
+    assert.ok(Math.abs(strip.pixels[0] - 128) < 5);
+    assert.ok(Math.abs(strip.pixels[0] - strip.pixels[normal - 1]) < 10);
+    assert.deepEqual(strip.pixels.slice(30, normal - 30), pixels.slice(60, width - 60));
+    assert.ok(strip.pixels.slice(normal).every(value => value === 100));
+    assert.equal(panorama.loop(strip), strip);
+});
+
+function checkMesh(faces) {
     const data = Buffer.from(model.stl(faces).buffer);
     assert.equal(data.length, 84 + 50*data.readUInt32LE(80));
     const open = new Set();
@@ -78,7 +115,30 @@ test('mixed, maximum relief forms a closed oriented STL with a flat bed and unmo
     close(high,77.2);
     assert.ok(Math.abs(bedArea - 2*Math.sqrt(3)*model.outer**2) < .01);
     assert.ok(Math.abs(rimArea - 2*Math.sqrt(3)*(model.outer**2-model.inner**2)) < .01);
+}
+
+test('mixed, maximum relief forms a closed oriented STL with a flat bed and unmodified 4 mm rim', () => {
+    const stripes = { width: 1, height: 120, pixels: Array.from({length:120}, (_,i) => i%2*255) };
+    checkMesh([face(black), face(black,true), face(stripes), face(stripes,true), null, null, face(black,true)]);
 });
+
+for (const outside of [false, true]) {
+    test('panorama has continuous ' + (outside ? 'outer' : 'inner') + ' corners and a closed printable mesh', () => {
+        const [width, height] = panorama.frame(model.wrapSize, false);
+        const pixels = Uint8ClampedArray.from({ length: width * height },
+            (_, i) => ((i % width) + 13 * Math.floor(i / width)) % 101 < 50 ? 255 : 0);
+        const walls = panorama.panels({ width, height, pixels }, 47).map(photo => ({ ...face(photo, outside), wrap: true }));
+        const fields = walls.map(model.relief);
+        for (let i = 0; i < 6; i++) {
+            const right = fields[i].slice(columns * (rows + 1));
+            assert.deepEqual(right, fields[(i+1)%6].slice(0, rows+1));
+            assert.ok(right.slice(16, -16).every(extra => extra >= .3999));
+            assert.ok(Math.max(...right) > 2.5);
+        }
+        assert.throws(() => model.stl(walls.slice(1)), /six walls/);
+        checkMesh([...walls, outside ? null : face(black)]);
+    });
+}
 
 test('ZIP files contain only the original hardware STEP, the generated STL and printing notes', async () => {
     const source = fs.readFileSync(path.join(__dirname,'../docs/lithophane/bases.js'),'utf8');

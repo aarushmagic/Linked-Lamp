@@ -31,7 +31,7 @@
 - **Preset Signals** — Quick-send "I Love You", "I Miss You", or custom messages, optionally shared and synced with your partner
 - **3D Enclosures & Tabletop AR** — 17 printable STEP designs with interactive 3D and 1:1 scale AR previews
 - **[Parametric lamp designer](docs/designer.html)** — Shape a custom diffuser and base, add patterns and raised lettering, and export print files for either hardware version.
-- **Lithophane Designer** — Browser-based photo diffuser generator (up to 7 photos, 100% local, exports base STEP + custom STL ZIP)
+- **Lithophane Designer** — Use up to 7 photos or wrap a panorama around six walls. Edit locally in the browser and download the base STEP and custom STL in a ZIP.
 - **Ambient Mode** — Optional low-power glow (10% of daytime brightness) in your chosen color or animated effect when the lamp is inactive
 - **Living Sky** — Follow the clear sky over any city or coordinates, from peach sunrise through sky blue daylight and coral sunset to midnight blue
 - **OTA Updates** — On-demand wireless firmware updates with HTTPS host validation and automatic rollback protection (firmware is only marked valid after MQTT connects)

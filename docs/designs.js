@@ -62,8 +62,8 @@ const categories = [
     {
         name: 'Custom', keywords: 'personalized personalised customize editor make your own',
         items: [
-            { name: 'Lithophane', editor: 'lithophane', action: 'Design with photos', height: 108.44, keywords: 'pictures images memories',
-                description: 'Light up your photos on the six sides and top of the standard lamp.' },
+            { name: 'Lithophane', editor: 'lithophane', action: 'Design with photos', height: 108.44, keywords: 'pictures images memories panoramic continuous wrap',
+                description: 'Light up individual photos or wrap a panorama around all six sides.' },
             { name: 'Parametric', editor: 'designer', action: 'Design a lamp', height: '91–211',
                 keywords: '3d printable shape diffuser ribs twist spiral waves text monogram cylinder polygon pattern texture',
                 description: 'Shape the base and diffuser, twist the ribs and add raised lettering.' }

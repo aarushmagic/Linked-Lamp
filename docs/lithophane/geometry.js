@@ -7,6 +7,11 @@ const Lithophane = (() => {
     const padding = 3, slope = .94;
     const half = inner / Math.sqrt(3);
     const wallSize = [2 * (half - padding), stop - roof - 2 * padding];
+    // A wrapped wall extends to both corners. Moving a hexagon's apothem
+    // by 1 mm moves its corners by 2/sqrt(3) mm, so allow for that travel
+    // in both the vertical slope limit and the two end ramps.
+    const wrapPadding = 3.2, wrapSlope = .85;
+    const wrapSize = [2 * half, stop - roof - 2 * wrapPadding];
     // A flat border separates the top relief from the thickest possible wall.
     const topRadius = inner - padding;
     const topSize = [4 * topRadius / Math.sqrt(3), 2 * topRadius];
@@ -33,33 +38,36 @@ const Lithophane = (() => {
         return roof + weight * (thickness(face, .5 + y / topSize[0], .5 + x / topSize[1]) - roof);
     }
 
-    // Additional material beyond the Standard 0.40 mm skin. Both ends of
-    // every row and column meet the original hexagon exactly. Even adjacent
-    // maximum-depth inner faces stay clear of one another at the corners.
+    // Independent photos taper to the Standard 0.40 mm skin on all sides.
+    // In a panorama the first and last columns are shared with neighbours.
     function relief(face) {
         const field = new Float32Array((columns + 1) * (rows + 1));
         if (!face) return field;
         const span = (face.outside ? outer : inner) / Math.sqrt(3);
+        const ramp = face.wrap ? wrapPadding : padding;
+        const rise = (face.wrap ? wrapSlope : slope) * dz;
+        const photoHeight = face.wrap ? wrapSize[1] : wallSize[1];
         const backward = new Float32Array(rows + 1);
-        for (let i = 1; i < columns; i++) {
+        for (let i = 0; i <= columns; i++) {
             const x = span * (2 * i / columns - 1);
-            const u = .5 + x / wallSize[0];
-            const edge = clamp((span - Math.abs(x)) / padding);
+            const u = face.wrap ? i / columns : .5 + x / wallSize[0];
+            const edge = face.wrap ? 1 : clamp((span - Math.abs(x)) / padding);
+            if (!edge) continue;
             const start = i * (rows + 1);
             for (let j = 1; j < rows; j++) {
-                const v = .5 + (j - rows / 2) * dz / wallSize[1];
-                const fade = Math.min(edge, j * dz / padding, (rows - j) * dz / padding);
+                const v = .5 + (j - rows / 2) * dz / photoHeight;
+                const fade = Math.min(edge, j * dz / ramp, (rows - j) * dz / ramp);
                 field[start + j] = (thickness(face, u, v) - skin) * fade;
             }
             // Bound expansion in the print direction only. Average two
             // admissible profiles so a sharp dark edge isn't simply erased.
-            // The 3 mm ramps already respect this bound at both endpoints.
+            // The ramps already respect this bound at both endpoints.
             for (let j = rows - 1; j >= 0; j--) {
-                backward[j] = Math.max(field[start + j], backward[j + 1] - slope * dz);
+                backward[j] = Math.max(field[start + j], backward[j + 1] - rise);
             }
             let forward = 0;
             for (let j = 1; j < rows; j++) {
-                forward = Math.min(field[start + j], forward + slope * dz);
+                forward = Math.min(field[start + j], forward + rise);
                 field[start + j] = (forward + backward[j]) / 2;
             }
         }
@@ -79,6 +87,13 @@ const Lithophane = (() => {
     // Emit binary STL directly, retaining only two strips of vertices at once.
     // Flat faces need only a fan with the same boundary as their neighbours.
     function stl(faces) {
+        if (faces.some(face => face?.wrap)) {
+            for (let i = 0; i < 6; i++) {
+                if (!faces[i]?.wrap || faces[i].outside !== faces[0].outside) {
+                    throw new Error('A panorama needs six walls on the same surface');
+                }
+            }
+        }
         const last = rows + 1;
         let count = 6 * columns * 3; // bed and annular open rim
         count += faces[6] ? 6 * columns ** 2 : 6 * columns;
@@ -125,7 +140,11 @@ const Lithophane = (() => {
                 // are sampled there, even when relief is on the exterior.
                 const z = j < 0 ? 0 : j === last ? height : roof + j * dz;
                 const extra = field && j > 0 && j < rows ? field[i * (rows + 1) + j] : 0;
-                return edge(side, i, columns, radius, z, outside ? extra : -extra);
+                const depth = outside ? extra : -extra;
+                // Scale along rays from the centre so both walls meet on
+                // the corner bisector even as their shared thickness varies.
+                if (field && faces[side].wrap) return edge(side, i, columns, radius + depth, z);
+                return edge(side, i, columns, radius, z, depth);
             }
             if (!field) {
                 const center = point(columns / 2, rows / 2);
@@ -185,7 +204,7 @@ const Lithophane = (() => {
         return data;
     }
 
-    return { outer, inner, skin, height, rim, roof, columns, rows, wallSize, topSize,
+    return { outer, inner, skin, height, rim, roof, columns, rows, wallSize, wrapSize, topSize,
         relief, topThickness, stl };
 })();
 
