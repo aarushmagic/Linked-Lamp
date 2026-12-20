@@ -4,6 +4,6 @@
 #define FIRMWARE_VERSION_MAJOR 1
 #define FIRMWARE_VERSION_MINOR 0
 #define FIRMWARE_VERSION_PATCH 8
-#define FIRMWARE_VERSION_STR   "1.0.8-beta.2"
+#define FIRMWARE_VERSION_STR   "1.0.8-beta.3"
 #define FIRMWARE_IS_BETA       true
-#define FIRMWARE_BETA_NUM      2
+#define FIRMWARE_BETA_NUM      3

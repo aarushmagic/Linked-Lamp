@@ -1,10 +1,45 @@
 // Build with a C++11 host compiler. The vectors match tools/breathe.test.cjs.
 #include "../firmware/connections.h"
 #include <assert.h>
+#include <initializer_list>
 #include <stdio.h>
 
 int main() {
   const uint64_t start = 1800000000000ULL;
+  const char *timing = "BTIME:1800000000000:1800000003000:1799999998800:4294967295:10:600:60:430";
+  const uint32_t delayMs[] = {10, 600, 60, 430};
+  for (unsigned i = 0; i < 4; ++i) {
+    const uint32_t sent = 0xffffff00U; // Simulate a millis() rollover during the countdown.
+    const uint32_t arrival = sent + delayMs[i];
+    const auto clock = BreathClock::parse(timing, i, arrival);
+    assert(clock.matches(start + 3000, arrival + 25));
+    assert(!clock.matches(start + 3001, arrival + 25));
+    assert(!clock.matches(start + 3000, arrival + 10000));
+    assert(clock.now(0, sent + 3000) == start + 3000);
+    assert(clock.now(start - 50000, sent + 3000) == start + 3000);
+    assert(clock.now(start + 80000, sent + 3000) == start + 3000);
+    assert(clock.now(start + 3050, sent + 3000) == start + 3050);
+    assert(clock.now(0, sent + 1800000) == start + 1800000);
+    // Each probe takes a different path. BTIME itself arrives 900 ms later
+    // than expected, but even a lamp without NTP starts on the same frame.
+    const auto late = BreathClock::parse(timing, i, arrival + 900, UINT32_MAX, arrival - 1200);
+    assert(late.now(0, sent + 3000) == start + 3000);
+    assert(late.now(start + 3000, sent + 3000) == start + 3000);
+    const auto other = BreathClock::parse(timing, i, arrival, 99, arrival - 4000);
+    assert(other.now(0, sent + 3000) == start + 3000);
+  }
+  assert(BreathClock().now(start, 42) == start);
+  assert(!BreathClock::parse(timing, 4, 0).start);
+  for (auto msg : {"BTIME:0:3000:0:0:0:0:0:0",
+                   "BTIME:1800000000000:1800000003001:1800000000000:1:0:0:0:0",
+                   "BTIME:1800000000000:1800000003000:1800000000001:1:0:0:0:0",
+                   "BTIME:1800000000000:1800000003000:1800000000000:4294967296:0:0:0:0",
+                   "BTIME:1800000000000:1800000003000:1800000000000:1:0:0:0",
+                   "BTIME:1800000000000:1800000003000:1800000000000:1:0:0:0:0:",
+                   "BTIME:1800000000000:1800000003000:1800000000000:1:0:-1:0:0",
+                   "BTIME:1800000000000:1800000003000:1800000000000:1:0:0:0:1501"})
+    assert(!BreathClock::parse(msg, 0, 42).start);
+
   const auto box = LampConnection::parse("BREATHE:1800000000000:3:4:4:4:4");
   assert(box.mode == LampConnection::Breathe && box.cycleMs() == 16000);
   assert(box.breathLevel(start - 3000) == 0.4f);

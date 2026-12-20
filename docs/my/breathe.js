@@ -1,4 +1,4 @@
-// Co-Breathe uses the same absolute phase boundaries for the circle, timers,
+// Co-Breathe uses the same absolute phase boundaries for the petals, timers,
 // and voice. The lamps independently evaluate the same curve in connections.h.
 const CoBreathe = (() => {
     const el = id => document.getElementById(id);
@@ -43,8 +43,13 @@ const CoBreathe = (() => {
         }
     }
 
-    // Check the clocks of both sides and any online second lamps.
-    // Only the session itself is retained. Joining PWAs can sample A separately.
+    const lampOrder = ["A", "B", "A2", "B2"];
+    function transient(state, message) {
+        state.client.publish(connectionsTopic(state.delim, state.mqttUser), message, { retain: false, qos: 0 });
+    }
+
+    // Estimate each lamp's one-way delivery time separately. Compare offsets
+    // at the midpoint of each round trip, never raw timestamps across regions.
     function checkClocks(state, all) {
         const targets = new Set(["A"]);
         if (all) {
@@ -53,42 +58,52 @@ const CoBreathe = (() => {
             if (state.partnerSupLampOnline) targets.add(state.partnerDeviceId + "2");
         }
         const id = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, "0");
-        return new Promise((resolve, reject) => {
+        return new Promise(resolve => {
             const start = Date.now();
+            const expected = targets.size;
             const offsets = [];
-            const timer = setTimeout(() => {
-                const missing = [...targets].join(", ");
-                finish(`No clock reply from ${missing}. Check the lamp connection and try again.`);
-            }, 3500);
-            function finish(error) {
+            const delays = {};
+            const timer = setTimeout(finish, 1500);
+            function finish() {
                 clearTimeout(timer);
                 if (state.breathCheck?.id === id) state.breathCheck = null;
-                if (error) reject(new Error(error));
-                else resolve();
+                offsets.sort((a, b) => a - b);
+                const count = offsets.length;
+                const agree = count && offsets[count - 1] - offsets[0] <= 250;
+                const median = agree ? Math.round((offsets[(count - 1) >> 1] + offsets[count >> 1]) / 2) : 0;
+                resolve({ probe: parseInt(id, 16), start, delays, retry: !agree || count !== expected, offset: median });
             }
             state.breathCheck = { id, receive(lamp, timestamp) {
                 if (!targets.delete(lamp)) return;
-                if (!timestamp) return finish("A lamp is still setting its clock. Try again in a moment.");
                 const received = Date.now();
-                if (received - start > 1000) return finish("The connection is too slow to sync. Please try again.");
-                const offset = Math.round(timestamp - (start + received) / 2);
-                offsets.push(offset);
-                if (lamp === "A") state.breathOffset = offset;
-                if (targets.size) return;
-                if (Math.max(...offsets) - Math.min(...offsets) > 250) {
-                    return finish("The lamp clocks are out of sync. Wait a moment and try again.");
+                const trip = received - start;
+                if (trip >= 0 && trip <= 1500) {
+                    delays[lamp] = Math.round(trip / 2);
+                    if (timestamp) offsets.push(Math.round(timestamp - (start + received) / 2));
                 }
-                state.breathCheckedAt = Date.now();
-                finish();
+                if (!targets.size) finish();
             }};
-            state.client.publish(connectionsTopic(state.delim, state.mqttUser), `BCLK?:${id}:${all ? "*" : "A"}`,
-                { retain: false, qos: 0 });
+            transient(state, `BCLK?:${id}:${all ? "*" : "A"}`);
         });
     }
 
     function receiveClock(state, payload) {
         const m = /^BCLK!:([a-f0-9]{8}):([AB]2?):(0|[1-9]\d{12})$/.exec(payload);
         if (m && state.breathCheck?.id === m[1]) state.breathCheck.receive(m[2], Number(m[3]));
+    }
+
+    async function prepareClocks(state, key) {
+        const first = await checkClocks(state, true);
+        if (!first.retry || key !== attempt) return first;
+        ready(state);
+        transient(state, "BNTP");
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        if (key !== attempt) return first;
+        ready(state);
+        const second = await checkClocks(state, true);
+        // Never block a start on clock quality. Fall back to the phone's UTC
+        // if the refresh didn't converge. Keep delay estimates from either pass.
+        return { ...second, offset: second.retry ? 0 : second.offset, delays: { ...first.delays, ...second.delays } };
     }
 
     // Setup uses whole cycles so a session never cuts off the final exhale.
@@ -154,10 +169,20 @@ const CoBreathe = (() => {
         setBusy(true);
         try {
             ready(state);
-            await Promise.all([voice && prepareVoice(), checkClocks(state, true)]);
+            const [clock] = await Promise.all([prepareClocks(state, key), voice && prepareVoice()]);
             if (key !== attempt || !el("breathSetup").open || !isActiveAccountUid(uid)) return;
             ready(state);
-            const payload = ["BREATHE", now(state) + 3000, rounds, ...steps].join(":");
+            state.breathOffset = clock.offset;
+            state.breathCheckedAt = Date.now();
+            const sent = now(state);
+            const epoch = sent + 3000;
+            // Bind this live timing sample to one start. Keeping it separate
+            // preserves the retained BREATHE format for reconnects and beta.2.
+            // The probe gives each lamp a local time reference even when the
+            // start command spends longer in transit than the clock check did.
+            transient(state, ["BTIME", sent, epoch, clock.start + clock.offset, clock.probe,
+                ...lampOrder.map(id => clock.delays[id] ?? 0)].join(":"));
+            const payload = ["BREATHE", epoch, rounds, ...steps].join(":");
             if (!publishConnection(uid, payload)) throw new Error("Reconnect to the lamp network and try again.");
             try {
                 localStorage.setItem("ll_breathe_prefs", JSON.stringify({ steps, minutes: Number(el("breathMinutes").value), voice }));
@@ -313,8 +338,10 @@ const CoBreathe = (() => {
         const session = state.breath;
         const previous = state.breathOffset;
         try {
-            await checkClocks(state, false);
-            if (state.breath !== session) return;
+            const sample = await checkClocks(state, false);
+            if (state.breath !== session || sample.retry) return;
+            state.breathOffset = sample.offset;
+            state.breathCheckedAt = Date.now();
             if (current === state && Math.abs(state.breathOffset - previous) > 30) {
                 clearVoice();
                 scheduleVoice();

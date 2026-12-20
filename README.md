@@ -147,11 +147,15 @@ Timestamps are Unix milliseconds. Each new session replaces the previous one. Re
 
 Run `node --test tests/connections.test.cjs` to exercise both topic formats with simulated clients.
 
-#### Co-Breathe in 1.0.8-beta.2
+#### Co-Breathe in 1.0.8-beta.3
 
 Update both primary lamps and all supplementary lamps, then refresh the app on each phone. Choose **Send → Connections → Co-Breathe**. The session length rounds to whole breaths. The light fades between 40% and 100% of the session brightness, with a steady bright hold after inhaling and a steady dim hold after exhaling.
 
-Before starting, the app checks both primary lamps and any online supplementary lamps using non-retained `BCLK?` requests and `BCLK!` replies on the existing connections topic. Each lamp needs network time. After a three-second countdown, the lamps and web app calculate each phase from the same start timestamp. A phone joining mid-session can check lamp A's clock independently.
+Before starting, the app checks both primary lamps and any online supplementary lamps with `BCLK?` and `BCLK!` on the existing connections topic. It estimates each lamp's delivery delay from half the round trip. If any clock is unavailable or the adjusted readings differ by more than 250 ms, the app requests an NTP refresh (`BNTP`), waits 1.5 seconds and checks once more. Each check takes up to 1.5 seconds. If the clocks still disagree, the session starts using the phone's time.
+
+The phone sends the current Unix time in milliseconds, a start time three seconds ahead, the last clock check and each lamp's estimated delay in a live `BTIME` message. A lamp with a missing or inaccurate clock uses the time elapsed since it answered that check, or the phone's send time if it missed the check. This only affects the breathing session. Each lamp keeps its own system clock and Night Mode schedule.
+
+Only the `BREATHE` session is retained. All lamps and phones calculate the phases from the same start time across time zones. A phone joining mid-session can check lamp A's session clock independently.
 
 Each person can enable **Voice guidance** locally. Keep the app visible for audio. The three short clips in `docs/my/audio/` were generated locally with Kokoro-82M v1.0 (`af_nicole`) and trimmed to fit the shortest phases. The app schedules those files with Web Audio. No voice service runs during a session.
 

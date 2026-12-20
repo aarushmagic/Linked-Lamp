@@ -1530,8 +1530,8 @@ void handleLEDs() {
 
   // Cold boots can receive a retained snapshot before NTP is ready.
   // Never display the first focus phase while waiting for the wall clock.
-  if ((isBonfireActive || isPomodoroActive || breathing()) && getEpochMs() < 1000000000000ULL) return;
   if (breathing()) return renderBreath();
+  if ((isBonfireActive || isPomodoroActive) && getEpochMs() < 1000000000000ULL) return;
 
   if (isBonfireActive) {
     if (nightModeEnabled && isNighttime()) {

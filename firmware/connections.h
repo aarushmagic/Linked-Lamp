@@ -4,6 +4,56 @@
 #include <string.h>
 #include <math.h>
 
+// BTIME is sent just before the retained BREATHE command. Only a matching
+// live start may use it. Never set the system (or Night Mode) clock from MQTT.
+struct BreathClock {
+  uint64_t start = 0, received = 0;
+  uint32_t tick = 0;
+
+  // BTIME:<sentMs>:<startMs>:<probeSentMs>:<probeId>:<A>:<B>:<A2>:<B2>
+  static BreathClock parse(const char *text, unsigned lamp, uint32_t tick,
+                           uint64_t probeId = UINT64_MAX, uint32_t probeTick = 0) {
+    BreathClock clock;
+    if (lamp >= 4 || strncmp(text, "BTIME:", 6)) return clock;
+    text += 6;
+    uint64_t fields[8] = {};
+    for (int i = 0; i < 8; ++i) {
+      const char *begin = text;
+      while (*text >= '0' && *text <= '9') {
+        if (text - begin >= (i < 3 ? 13 : i == 3 ? 10 : 4)) return clock;
+        fields[i] = fields[i] * 10 + (*text++ - '0');
+      }
+      if (text == begin || *text != (i == 7 ? '\0' : ':')) return clock;
+      if (i >= 4 && fields[i] > 1500) return clock;
+      ++text;
+    }
+    if (fields[0] < 1000000000000ULL || fields[1] != fields[0] + 3000 ||
+        fields[2] < 1000000000000ULL || fields[2] > fields[0] || fields[3] > UINT32_MAX) return clock;
+    clock.start = fields[1];
+    const uint64_t delayMs = fields[4 + lamp];
+    clock.received = fields[0] + delayMs;
+    // Time elapsed on this lamp since answering the probe includes any extra
+    // delivery delay of BTIME. A missed probe falls back to the live send time.
+    const uint32_t sinceProbe = tick - probeTick;
+    if (fields[3] == probeId && sinceProbe < 10000 && fields[0] - fields[2] < 10000)
+      clock.received = fields[2] + delayMs + sinceProbe;
+    clock.tick = tick;
+    return clock;
+  }
+
+  bool matches(uint64_t epoch, uint32_t at) const {
+    return start && start == epoch && at - tick < 10000;
+  }
+
+  uint64_t now(uint64_t wall, uint32_t at) const {
+    if (!start) return wall;
+    const uint64_t phone = received + uint32_t(at - tick);
+    // Keep accurate NTP clocks independent of network jitter. If NTP is
+    // missing or still far off, advance from the delay-adjusted phone time.
+    return (wall + 125 < phone || phone + 125 < wall) ? phone : wall;
+  }
+};
+
 // One retained snapshot per pair. Timestamps are Unix milliseconds, including
 // for logs added less than a second apart. See docs/my/script.js.
 struct LampConnection {

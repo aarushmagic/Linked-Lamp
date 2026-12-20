@@ -137,44 +137,123 @@ for (const [device, delimiter, topic] of [["A", "/", "linkedlamp/connections"], 
         p.deliver(`BCLK!:${id}:A2:${start + 350}`);
         await starting;
         const payload = `BREATHE:${start + 3350}:11:5:4:4:4`;
-        assert.deepEqual(p.sent[1], { topic, payload, qos: 1, retain: true });
+        const timing = `BTIME:${start + 350}:${start + 3350}:${start + 350}:${parseInt(id, 16)}:0:0:0:0`;
+        assert.deepEqual(p.sent[1], { topic, payload: timing, qos: 0, retain: false });
+        assert.deepEqual(p.sent[2], { topic, payload, qos: 1, retain: true });
         const session = p.run("activeBreath");
         p.deliver(payload);
         assert.equal(p.run("activeBreath"), session);
         p.run('sendSignal("#00ff00"); handleGroupTileTap(uid); handleGroupPresetTap(uid, {})');
-        assert.equal(p.sent.length, 2);
+        assert.equal(p.sent.length, 3);
         for (let t = 300; t < 19500; t += 300) { p.advance(300); p.timers(300); }
         assert.deepEqual(p.sounds.map(s => [s.buffer, s.at]), [
             ["audio/in.wav", 3], ["audio/hold.wav", 8], ["audio/out.wav", 12],
             ["audio/hold.wav", 16], ["audio/in.wav", 20]
         ]);
         p.run("CoBreathe.stop(uid)");
-        assert.equal(p.sent[2].payload, "OFF");
+        assert.equal(p.sent[3].payload, "OFF");
         assert.equal(p.run("activeBreath"), null);
         assert.ok(p.sounds.every(s => s.stopped));
     });
 }
 
-test("a missing supplementary, invalid clock, offline partner or night mode prevents starting", async () => {
+function probeId(packet) {
+    return parseInt(packet.payload.split(":")[1], 16);
+}
+
+function reply(p, readings) {
+    const [command, id, target] = p.sent.at(-1).payload.split(":");
+    assert.equal(command, "BCLK?");
+    assert.equal(target, "*");
+    for (const [lamp, value] of Object.entries(readings)) p.deliver(`BCLK!:${id}:${lamp}:${value}`);
+}
+
+async function waitForClock(p) {
+    p.advance(1500);
+    p.timers(1500);
+    await new Promise(setImmediate);
+}
+
+for (const corrected of [false, true]) {
+    test("a 293 ms spread requests one NTP refresh and starts with " + (corrected ? "corrected clocks" : "persistent skew"), async () => {
+        const p = phone();
+        p.run("state.partnerSupLampOnline = false");
+        p.api.open();
+        const pending = p.element("startBreath").onclick();
+        reply(p, { B: start, A: start + 293, A2: start + 197 });
+        await new Promise(setImmediate);
+        assert.equal(p.sent[1].payload, "BNTP");
+        await waitForClock(p);
+        const now = start + 1500;
+        reply(p, corrected ? { B: now + 355, A: now + 350, A2: now + 349 } :
+            { B: now, A: now + 292, A2: now + 320 });
+        await pending;
+        const sent = now + (corrected ? 350 : 0);
+        assert.equal(p.sent[3].payload, `BTIME:${sent}:${sent + 3000}:${sent}:${probeId(p.sent[2])}:0:0:0:0`);
+        assert.equal(p.sent[4].payload, `BREATHE:${sent + 3000}:18:4:0:6:0`);
+        assert.deepEqual(p.sent.map(packet => packet.retain), [false, false, false, false, true]);
+        assert.equal(p.run("activeBreath.epoch"), sent + 3000);
+        assert.equal(p.element("breathError").hidden, true);
+    });
+}
+
+test("distant lamps get individual delay estimates and the same future start", async () => {
     const p = phone();
     p.api.open();
     const pending = p.element("startBreath").onclick();
-    const id = p.sent[0].payload.split(":")[1];
-    for (const lamp of ["A", "B", "B2"]) p.deliver(`BCLK!:${id}:${lamp}:${start}`);
-    p.timers(3500);
+    let elapsed = 0;
+    for (const [lamp, trip] of [["A", 20], ["A2", 120], ["B2", 860], ["B", 1200]]) {
+        p.advance(trip - elapsed);
+        elapsed = trip;
+        reply(p, { [lamp]: start + trip / 2 });
+    }
     await pending;
-    assert.match(p.element("breathError").textContent, /No clock reply from A2/);
-    const waiting = p.element("startBreath").onclick();
-    p.deliver(`BCLK!:${p.sent[1].payload.split(":")[1]}:A:0`);
-    await waiting;
-    assert.match(p.element("breathError").textContent, /clock/);
+    assert.equal(p.sent[1].payload, `BTIME:${start + 1200}:${start + 4200}:${start}:${probeId(p.sent[0])}:10:600:60:430`);
+    assert.equal(p.sent[2].payload, `BREATHE:${start + 4200}:18:4:0:6:0`);
+    assert.equal(p.run("activeBreath.epoch"), start + 4200);
+});
+
+test("missing or unset clocks cannot block a start, even if the second check times out", async () => {
+    const p = phone();
+    p.api.open();
+    const pending = p.element("startBreath").onclick();
+    p.advance(100);
+    reply(p, { A: 0, B: start + 500 });
+    p.advance(1400);
+    p.timers(1500);
+    await new Promise(setImmediate);
+    assert.equal(p.sent[1].payload, "BNTP");
+    await waitForClock(p);
+    await waitForClock(p);
+    await pending;
+    assert.equal(p.sent[3].payload, `BTIME:${start + 4500}:${start + 7500}:${start + 3000}:${probeId(p.sent[2])}:50:50:0:0`);
+    assert.equal(p.run("activeBreath.epoch"), start + 7500);
+});
+
+test("closing setup while NTP is refreshing cancels the start", async () => {
+    const p = phone();
+    p.api.open();
+    const pending = p.element("startBreath").onclick();
+    reply(p, { A: 0, B: 0, A2: 0, B2: 0 });
+    await new Promise(setImmediate);
+    assert.equal(p.sent[1].payload, "BNTP");
+    p.api.close();
+    await waitForClock(p);
+    await pending;
+    assert.equal(p.sent.length, 2);
+    assert.equal(p.run("activeBreath"), null);
+});
+
+test("offline partner or night mode still prevents starting", async () => {
+    const p = phone();
+    p.api.open();
     p.run("state.partnerLampOnline = false");
     await p.element("startBreath").onclick();
+    assert.match(p.element("breathError").textContent, /online/);
     p.run("state.partnerLampOnline = true; isLampInNightMode = () => true");
     await p.element("startBreath").onclick();
     assert.match(p.element("breathError").textContent, /Night Mode/);
-    assert.equal(p.sent.length, 2);
-    assert.ok(p.sent.every(packet => !packet.retain));
+    assert.equal(p.sent.length, 0);
 });
 
 test("rejoining stays silent, replacement, night stop and natural expiry are local", () => {
