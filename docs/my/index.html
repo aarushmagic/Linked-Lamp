@@ -24,7 +24,7 @@
     <link rel="apple-touch-icon" href="../images/pwa-icon-dark.png">
     <link rel="icon" type="image/png" href="../images/logo.png">
 
-    <link rel="stylesheet" href="style.css?v=21">
+    <link rel="stylesheet" href="style.css?v=22">
     <link rel="stylesheet" href="calibration.css?v=4">
     <script src="theme.js?v=10"></script>
 
@@ -43,7 +43,7 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
 
     <!-- Firmware Version Manifest -->
-    <script src="../flash/version.js?v=1.0.8-beta.1"></script>
+    <script src="../flash/version.js?v=1.0.8-beta.2"></script>
 </head>
 
 <body>
@@ -339,6 +339,28 @@
                         </button>
                     </div>
                     <p class="desc pomodoro-hint">Double-tap either lamp or tap End session to stop.</p>
+                </div>
+
+                <div id="partnerBreatheContainer" class="pomodoro-view-container" hidden>
+                    <canvas id="breathScene" width="800" height="520" aria-hidden="true"></canvas>
+                    <h3 class="pomodoro-heading">
+                        <span id="breathInstruction" aria-live="polite">Get ready</span>
+                        <span id="breathSeconds" aria-hidden="true"></span>
+                    </h3>
+                    <p id="breathProgress" class="pomodoro-status-line"></p>
+                    <label class="breath-voice">Voice guidance
+                        <span class="toggle-switch">
+                            <input type="checkbox" id="breathAudio" role="switch">
+                            <span class="toggle-slider"></span>
+                        </span>
+                    </label>
+                    <div class="pomodoro-actions-row">
+                        <button type="button" class="action-btn secondary-btn" id="stopBreath">
+                            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-stop_circle"/></svg>
+                            End session
+                        </button>
+                    </div>
+                    <p class="desc pomodoro-hint">You can also double-tap either lamp to stop.</p>
                 </div>
             </div>
 
@@ -1072,9 +1094,44 @@
         </div>
     </div>
 
+    <dialog id="breathSetup" class="timepicker-modal pomodoro-setup-modal" aria-labelledby="breathTitle">
+        <div class="pomo-modal-header">
+            <h2 id="breathTitle">Co-Breathe</h2>
+            <button type="button" class="icon-btn" aria-label="Close" onclick="this.closest('dialog').close()">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <p class="desc pomo-modal-desc">Follow the light together. Signals pause while you breathe.</p>
+        <fieldset id="breathOptions">
+            <div id="breathPresets" class="pomo-preset-chips" role="group" aria-label="Breathing patterns"></div>
+            <div id="breathSteps"></div>
+            <div class="pomo-control-header">
+                <label for="breathMinutes">Session length</label>
+                <output for="breathMinutes" id="breathLength"></output>
+            </div>
+            <input type="range" id="breathMinutes" class="custom-slider" min="1" max="30" value="3">
+            <p id="breathSummary" class="desc" aria-live="polite"></p>
+            <label class="breath-voice">Voice guidance on this device
+                <span class="toggle-switch">
+                    <input type="checkbox" role="switch" id="breathVoicePref">
+                    <span class="toggle-slider"></span>
+                </span>
+            </label>
+        </fieldset>
+        <p id="breathError" class="desc" role="alert" hidden></p>
+        <div class="pomo-modal-actions">
+            <button type="button" class="action-btn secondary-btn" onclick="this.closest('dialog').close()">Cancel</button>
+            <button type="button" class="action-btn primary-btn" id="startBreath">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-play_arrow"/></svg>
+                <span>Start</span>
+            </button>
+        </div>
+    </dialog>
+
     <script src="preset-sharing.js?v=2"></script>
-    <script src="lamp-scenes.js?v=3"></script>
-    <script src="script.js?v=22"></script>
+    <script src="lamp-scenes.js?v=4"></script>
+    <script src="script.js?v=23"></script>
+    <script src="breathe.js?v=1"></script>
     <script type="module" src="calibration.js?v=6"></script>
 </body>
 

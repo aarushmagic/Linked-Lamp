@@ -341,6 +341,18 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         <strong>double-tapping</strong> their lamp.
                     </div>
                 </details>
+                <details id="faq-breathe">
+                    <summary>How do I breathe together with my partner?</summary>
+                    <div class="answer">
+                        Update all lamps, including any second lamps, to <strong>1.0.8-beta.2</strong> or later.
+                        Open <strong>Connections → Co-Breathe</strong>, choose a pattern and tap <strong>Start</strong>.
+                        Inhale as the teal light brightens and exhale as it dims. The light stays bright while you hold
+                        after inhaling and dim while you hold after exhaling. Set a hold to zero to skip it.
+                        <br><br>
+                        Turn on <strong>Voice guidance</strong> separately on each phone and keep the app visible.
+                        If you join midway, the app picks up the current breath and the voice starts at the next phase.
+                    </div>
+                </details>
                 <details id="faq-multi-lamp">
                     <summary>Can I manage multiple lamp pairs or add a second lamp for myself?</summary>
                     <div class="answer">
@@ -381,7 +393,7 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         <br><br>
                         This means <strong>Nighttime Mode is timezone-aware</strong> — if you set night mode from 10 PM to 8 AM,
                             the lamp uses your local time, not UTC. Two lamps in different time zones will each respect their own
-                            local schedule, while synchronized Virtual Bonfire and Co-Pomodoro sessions use UTC Unix timestamps so
+                            local schedule, while shared sessions use UTC Unix timestamps so
                             both lamps stay aligned regardless of time zone.
                     </div>
                 </details>
@@ -430,7 +442,7 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         regular Upload to push <code>data/config.json</code> into the ESP32's storage, then restart the lamp.
                         <br><br>
                         <strong>2. Shared session active:</strong><br>
-                        While a <strong>Virtual Bonfire</strong> or <strong>Co-Pomodoro</strong> session is running, single taps
+                        While a shared session is running, single taps
                         are paused. Double-tap the lamp (or end the session in the web app) to return to normal mode.
                         <br><br>
                         <strong>3. Touch sensor disabled in software:</strong><br>

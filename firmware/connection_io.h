@@ -1,0 +1,82 @@
+#pragma once
+
+// Both hardware variants use the same retained state, clock and brightness.
+// Keep a validated snapshot through a software restart without writing flash.
+static RTC_NOINIT_ATTR char rtcBreath[44];
+static LampConnection breath;
+static uint32_t lastBreathFrame;
+
+static void writeBreathColor(float r, float g, float b);
+static bool breathing() { return breath.mode == LampConnection::Breathe; }
+
+static void startBreath(const LampConnection &session, const char *payload) {
+  extinguishBonfire(false, "breathe_override");
+  stopPomodoro(false, "breathe_override");
+  breath = session;
+  if (payload != rtcBreath) strlcpy(rtcBreath, payload, sizeof(rtcBreath));
+  isLampOn = true;
+  isPulsing = isTransitioning = isColorCycling = false;
+  isSendFlashing = isColorPickFlashing = false;
+  longPressTriggered = isCyclingColors = false;
+  lastBreathFrame = 0;
+}
+
+static void stopBreath(const char *publish = nullptr) {
+  if (!breathing()) return;
+  breath = LampConnection();
+  rtcBreath[0] = 0;
+  isLampOn = false;
+  setRGB(0, 0, 0);
+  if (publish && mqttClient.connected()) mqttClient.publish(connectionsTopic.c_str(), publish, true);
+}
+
+static void renderBreath() {
+  const uint32_t tick = millis();
+  if (lastBreathFrame && tick - lastBreathFrame < 20) return;
+  lastBreathFrame = tick;
+  const uint64_t now = getEpochMs();
+  if (breath.expired(now)) return stopBreath();
+  if (nightModeEnabled && isNighttime()) return stopBreath("OFF:NIGHT");
+
+  // #5BB8A6 through the same calibration and gamma as a normal signal.
+  const float scale = breath.breathLevel(now) * dayMaxBrightness / (255.0f * 255.0f);
+  writeBreathColor(91 * scale, 184 * scale, 166 * scale);
+}
+
+static void connectionMessage(const String &msg) {
+  const uint64_t now = getEpochMs();
+  // A transient clock check never replaces the retained session. All online
+  // lamps answer before start. A joining phone only needs the A clock.
+  if (msg.startsWith("BCLK?:")) {
+    if (msg.length() != 16 || msg[14] != ':' ||
+        (msg[15] != '*' && !(msg[15] == 'A' && device_id == "A" && !isSupplementary))) return;
+    for (int i = 6; i < 14; ++i) if (!isxdigit(msg[i])) return;
+    String reply = "BCLK!:" + msg.substring(6, 14) + ":" + device_id +
+                   (isSupplementary ? "2:" : ":") + String(now >= 1000000000000ULL ? now : 0ULL);
+    mqttClient.publish(connectionsTopic.c_str(), reply.c_str(), false);
+    return;
+  }
+  const LampConnection session = LampConnection::parse(msg.c_str());
+  if (session.mode == LampConnection::Invalid) return;
+  if (session.mode == LampConnection::Idle || session.expired(now)) {
+    // A lamp may have missed an entire intervening mode while offline.
+    stopBreath();
+    extinguishBonfire(false, "connections_idle");
+    stopPomodoro(false, "connections_idle");
+  } else if (now >= 1000000000000ULL && nightModeEnabled && isNighttime()) {
+    stopBreath();
+    extinguishBonfire(false, "night");
+    stopPomodoro(false, "night");
+    mqttClient.publish(connectionsTopic.c_str(), "OFF:NIGHT", true);
+  } else if (session.mode == LampConnection::Breathe) {
+    if (!breathing() || msg != rtcBreath) startBreath(session, msg.c_str());
+  } else {
+    stopBreath();
+    if (session.mode == LampConnection::Bonfire) {
+      if (!isBonfireActive || lastBonfireLogEpoch != session.epoch) startBonfire(session.epoch);
+    } else if (!isPomodoroActive || pomoStartEpoch != session.epoch ||
+               pomoTotalMin != session.total || pomoWorkMin != session.work || pomoBreakMin != session.rest) {
+      startPomodoro(session.epoch, session.total, session.work, session.rest);
+    }
+  }
+}

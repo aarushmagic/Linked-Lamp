@@ -25,6 +25,7 @@
 - **Color Cycle Presets** — Send multi-color animated sequences from the web app with configurable hold and transition times
 - **Virtual Bonfire Mode** — Share a synchronized, organic flickering campfire with your partner from the web app, stoked by adding logs
 - **Co-Pomodoro** — Share a focus timer with sapphire lighting for work, gently pulsing peach for breaks, and a golden completion glow
+- **Co-Breathe (beta)** — Follow a shared seafoam glow with four breathing presets, custom timing and optional spoken cues on each phone
 - **Customizable** — Set your default color, lamp-on duration (1–30 min), and max brightness
 - **Nighttime Mode** — Schedule quiet hours with timezone-aware NTP-based timing; reduce brightness or keep the lamp fully off
 - **Web App** — Installable PWA with Light/Dark/System themes, QR code login, multi-group & supplementary lamp support, settings, and OTA update checks
@@ -129,7 +130,7 @@ The location name and coordinates are saved on the lamp and in its existing reta
 
 City search loads a static index by initial only when you type. The index uses [GeoNames](https://www.geonames.org/) data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filtered, rounded and grouped for local search. To regenerate it, download `cities1000.zip`, `admin1CodesASCII.txt` and `countryInfo.txt` from the [GeoNames dump](https://download.geonames.org/export/dump/) into one folder, then run `python tools/build_sky_cities.py <folder>`. The solar model follows the [US Naval Observatory's solar coordinate equations](https://aa.usno.navy.mil/faq/sun_approx).
 
-### Shared connections in 1.0.5
+### Shared connections
 
 Update both lamps, any supplementary lamps, and all copies of the web app together. End any active session before upgrading. Earlier firmware uses separate topics and cannot join a 1.0.5 session.
 
@@ -139,11 +140,22 @@ Both sides of a pair need read and write access to one retained MQTT topic, `lin
 | --- | --- |
 | `BONFIRE:<lastLogMs>` | Start the fire or add a log. The fire expires after an hour. |
 | `POMO:<startMs>:<totalMin>:<workMin>:<breakMin>` | Start or resume the same timer on both lamps and every connected app. |
+| `BREATHE:<startMs>:<rounds>:<in>:<full>:<out>:<empty>` | Follow complete breaths. Inhale and exhale last 2–15 seconds each. Each hold lasts 0–15 seconds. The session can last up to 30 minutes. |
 | `OFF` or `OFF:NIGHT` | End the active session manually or for night mode. |
 
 Timestamps are Unix milliseconds. Each new session replaces the previous one. Reconnecting clients calculate the current phase from the retained timestamp and ignore expired sessions. Recovery after power loss requires broker retention and a synchronized lamp clock.
 
 Run `node --test tests/connections.test.cjs` to exercise both topic formats with simulated clients.
+
+#### Co-Breathe in 1.0.8-beta.2
+
+Update both primary lamps and all supplementary lamps, then refresh the app on each phone. Choose **Send → Connections → Co-Breathe**. The session length rounds to whole breaths. The light fades between 40% and 100% of the session brightness, with a steady bright hold after inhaling and a steady dim hold after exhaling.
+
+Before starting, the app checks both primary lamps and any online supplementary lamps using non-retained `BCLK?` requests and `BCLK!` replies on the existing connections topic. Each lamp needs network time. After a three-second countdown, the lamps and web app calculate each phase from the same start timestamp. A phone joining mid-session can check lamp A's clock independently.
+
+Each person can enable **Voice guidance** locally. Keep the app visible for audio. The three short clips in `docs/my/audio/` were generated locally with Kokoro-82M v1.0 (`af_nicole`) and trimmed to fit the shortest phases. The app schedules those files with Web Audio. No voice service runs during a session.
+
+Run `node --test tools/breathe.test.cjs` for the PWA and compile `tools/breathe_test.cpp` with a C++11 compiler to check the firmware timing.
 
 ### Preset sync
 

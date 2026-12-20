@@ -152,7 +152,10 @@ let pomodoroState = {
 let pomodoroCountdownInterval = null;
 let pomodoroCanvasAnimId = null;
 
+let activeBreath = null;
+
 function getPartnerPageTitle() {
+    if (activeBreath) return "Co-Breathe";
     if (bonfireState.active) return "Virtual Bonfire";
     if (pomodoroState.active) return "Co-Pomodoro";
     return "Linked Lamp";
@@ -672,6 +675,9 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         sentStatusTimeout: null,
         bonfireActive: false,
         lastBonfireLogEpoch: 0,
+        breath: null,
+        breathOffset: 0,
+        breathCheckedAt: 0,
         pomoActive: false,
         pomoStartEpoch: 0,
         pomoTotalMin: 60,
@@ -898,7 +904,8 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
             }
 
         } else if (topic === connectionsTopic(delim, decoded.u)) {
-            applyConnection(state, msg);
+            if (msg.startsWith("BCLK!:")) CoBreathe.receiveClock(state, msg);
+            else applyConnection(state, msg);
         }
     });
 
@@ -1256,9 +1263,9 @@ function turnOffMyLamps() {
 }
 
 function sendSignal(hexColorOrPreset) {
-    // If Co-Pomodoro is active, block signals so focus isn't interrupted!
-    if (pomodoroState.active) {
-        showToast("Signals are paused while Co-Pomodoro is running.");
+    // Pause ordinary signals during timed sessions.
+    if (activeBreath || pomodoroState.active) {
+        showToast(activeBreath ? "Signals are paused while you breathe." : "Signals are paused while Co-Pomodoro is running.");
         return;
     }
 
@@ -1702,14 +1709,19 @@ function firmwareChannel(uid) {
 }
 
 function calibrationAvailable(uid) {
+    return firmwareAvailable(uid, "1.0.8-beta.1");
+}
+
+function firmwareAvailable(uid, minimum) {
     if (!uid) return false;
-    const minimum = "1.0.8-beta.1";
     const installed = backgroundMqttClients[uid]?.fwVersion || localStorage.getItem("ll_fw_version_" + uid);
     return compareVersions(installed, minimum) >= 0 ||
         compareVersions(firmwareChannel(uid).targetVersion, minimum) >= 0;
 }
 
 function updateFirmwareUI() {
+    const breatheButton = document.querySelector('#connectionsGrid [data-id="breathe"]');
+    if (breatheButton) breatheButton.hidden = !firmwareAvailable(localStorage.getItem("ll_uid"), "1.0.8-beta.2");
     const { isBetaTester, targetVersion } = firmwareChannel(localStorage.getItem("ll_uid"));
     const initToggle = document.getElementById("betaTesterInitToggle");
     if (initToggle) initToggle.checked = isBetaTester;
@@ -2602,6 +2614,13 @@ const HARDCODED_CONNECTIONS = [
         color: "var(--focus)",
         icon: "timer",
         action: () => triggerPomodoroConnection()
+    },
+    {
+        id: "breathe",
+        name: "Co-Breathe",
+        color: "var(--breathe)",
+        icon: "air",
+        action: () => CoBreathe.open()
     }
 ];
 
@@ -2626,6 +2645,7 @@ function renderConnections() {
         btn.className = "preset-btn connection-btn";
         btn.style.setProperty("--preset-color", conn.color);
         btn.dataset.id = conn.id;
+        if (conn.id === "breathe") btn.hidden = !firmwareAvailable(localStorage.getItem("ll_uid"), "1.0.8-beta.2");
 
         const nameSpan = document.createElement("span");
         nameSpan.className = "preset-name";
@@ -3498,6 +3518,8 @@ function switchToAccount(index) {
     Appearance.setLamp(target.uid);
 
     // Cancel any in-progress bonfire overlays and reset active connection UIs before attaching new account
+    CoBreathe.close();
+    CoBreathe.deactivate();
     cancelBonfireOverlays();
     deactivateBonfire(false);
     closePomodoroSetupModal();
@@ -3510,9 +3532,12 @@ function switchToAccount(index) {
     // Reuse existing pooled MQTT connection (or connect once if not yet pooled)
     connectMQTT();
 
-    // Restore active bonfire or Co-Pomodoro if the target account already has one running in the pool
+    // Restore the shared session for the selected account.
     const activeState = backgroundMqttClients[target.uid];
-    if (activeState && activeState.bonfireActive && activeState.lastBonfireLogEpoch > 0) {
+    if (activeState?.breath) {
+        if (activeState.breath.end > CoBreathe.now(activeState)) CoBreathe.activate(activeState);
+        else activeState.breath = null;
+    } else if (activeState && activeState.bonfireActive && activeState.lastBonfireLogEpoch > 0) {
         if (Date.now() - activeState.lastBonfireLogEpoch < 60 * 60 * 1000) {
             activateBonfire(activeState.lastBonfireLogEpoch, Date.now() - activeState.lastBonfireLogEpoch < 15000, false);
         } else {
@@ -3993,6 +4018,17 @@ function renderGroupsPage() {
                     </button>
                 </div>
             `;
+        } else if (bgState?.breath) {
+            circleHtml = `<button class="group-pomo-circle breathe" onclick="if(!isGroupsEditMode) openGroupSession('${acct.uid}', event)" title="Co-Breathe">${uiIcon("air")}</button>`;
+            presetsHtml = `
+                <div class="group-presets-row">
+                    <button class="group-preset-btn group-pomo-view-btn breathe" onclick="openGroupSession('${acct.uid}', event)">
+                        ${uiIcon("air")}<span>${CoBreathe.groupLabel(bgState)}</span>
+                    </button>
+                    <button class="group-preset-btn group-pomo-stop-btn" onclick="CoBreathe.stop('${acct.uid}', event)">
+                        ${uiIcon("stop_circle")}<span>End session</span>
+                    </button>
+                </div>`;
         } else if (hasPomo) {
             const pSrc = (isCurrentActive && pomodoroState.active) ? pomodoroState : {
                 startEpoch: bgState.pomoStartEpoch,
@@ -4004,13 +4040,13 @@ function renderGroupsPage() {
             const isBreak = !pMetrics.isWork && !pMetrics.isComplete;
             const phaseLabel = pMetrics.isComplete ? "Done" : (isBreak ? "Break" : "Focus");
             circleHtml = `
-                <button class="group-pomo-circle${isBreak ? ' break-phase' : ''}" onclick="if(!isGroupsEditMode) handleGroupPomodoroTap('${acct.uid}')" title="Co-Pomodoro Active">
+                <button class="group-pomo-circle${isBreak ? ' break-phase' : ''}" onclick="if(!isGroupsEditMode) openGroupSession('${acct.uid}', event)" title="Co-Pomodoro Active">
                     <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${isBreak ? 'coffee' : 'timer'}"/></svg>
                 </button>
             `;
             presetsHtml = `
                 <div class="group-presets-row">
-                    <button class="group-preset-btn group-pomo-view-btn${isBreak ? ' break-phase' : ''}" onclick="handleGroupPomodoroOpen('${acct.uid}', event)">
+                    <button class="group-preset-btn group-pomo-view-btn${isBreak ? ' break-phase' : ''}" onclick="openGroupSession('${acct.uid}', event)">
                         <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-${isBreak ? 'coffee' : 'timer'}"/></svg>
                         <span>${phaseLabel} · ${formatMinSec(pMetrics.phaseRemainingMs)}</span>
                     </button>
@@ -4395,9 +4431,8 @@ function handleGroupTileTap(uid) {
         return;
     }
 
-    // Intercept if Co-Pomodoro is active for this group: signals are paused!
-    if (state.pomoActive) {
-        showToast("Signals are paused while Co-Pomodoro is running.");
+    if (state.breath || state.pomoActive) {
+        showToast(state.breath ? "Signals are paused while you breathe." : "Signals are paused while Co-Pomodoro is running.");
         return;
     }
 
@@ -4638,9 +4673,8 @@ function handleGroupPresetTap(uid, preset, event) {
         return;
     }
 
-    // Intercept if Co-Pomodoro is active for this group: signals are paused!
-    if (state.pomoActive) {
-        showToast("Signals are paused while Co-Pomodoro is running.");
+    if (state.breath || state.pomoActive) {
+        showToast(state.breath ? "Signals are paused while you breathe." : "Signals are paused while Co-Pomodoro is running.");
         return;
     }
 
@@ -4687,7 +4721,7 @@ function presetSwatchBackground(p) {
 function updateGroupTilePresets(uid, presetsList) {
     const bgState = backgroundMqttClients[uid];
     const isCurrentActive = uid === localStorage.getItem("ll_uid");
-    if ((isCurrentActive && (bonfireState.active || pomodoroState.active)) || (bgState && (bgState.bonfireActive || bgState.pomoActive))) {
+    if (bgState?.breath || (isCurrentActive && (bonfireState.active || pomodoroState.active)) || (bgState && (bgState.bonfireActive || bgState.pomoActive))) {
         return;
     }
 
@@ -4774,12 +4808,13 @@ window.toggleDefaultGroup = function (uid, event) {
 };
 
 // Each pair owns one retained snapshot. Millisecond timestamps distinguish
-// rapid log additions and keep all displays on the same Pomodoro phase.
+// rapid log additions and keep all displays on the same session phase.
 function connectionsTopic(delim, user) {
     return delim === "_" ? user + "/f/ll_connections" : "linkedlamp/connections";
 }
 
 function parseConnection(message, now = Date.now()) {
+    if (message.startsWith("BREATHE:")) return CoBreathe.parse(message, now);
     if (message === "OFF" || message === "OFF:NIGHT") return { mode: "idle" };
     const fire = /^BONFIRE:([1-9]\d{12})$/.exec(message);
     if (fire) {
@@ -4806,9 +4841,11 @@ function publishConnection(uid, payload) {
 }
 
 function applyConnection(state, payload) {
-    const session = parseConnection(payload);
+    const session = parseConnection(payload, payload.startsWith("BREATHE:") ? CoBreathe.now(state) : Date.now());
     if (!session) return;
     const { mode, epoch, total, work, rest } = session;
+    const sameBreath = mode === "breathe" && state.breath?.payload === payload;
+    if (!sameBreath) state.breath = mode === "breathe" ? session : null;
     state.bonfireActive = mode === "fire";
     state.lastBonfireLogEpoch = state.bonfireActive ? epoch : 0;
     state.pomoActive = mode === "pomo";
@@ -4823,7 +4860,17 @@ function applyConnection(state, payload) {
     // and repeated retained packets must not restart the animation or timer.
     if (isActiveAccountUid(state.uid)) {
         if (isIgnitingBonfire && mode !== "idle") cancelBonfireOverlays();
-        if (state.bonfireActive) {
+        if (activeBreath && activeBreath !== state.breath) {
+            CoBreathe.deactivate();
+            if (payload === "OFF:NIGHT") showToast("Co-Breathe ended for Night Mode.");
+        }
+        if (mode !== "idle" && document.getElementById("breathSetup")?.open) CoBreathe.close();
+        if (state.breath) {
+            if (bonfireState.active) deactivateBonfire(false);
+            if (pomodoroState.active) deactivatePomodoro(false);
+            closePomodoroSetupModal();
+            if (activeBreath !== state.breath) CoBreathe.activate(state);
+        } else if (state.bonfireActive) {
             if (!bonfireState.active) {
                 activateBonfire(epoch, Date.now() - epoch < 15000, false);
             } else if (bonfireState.lastLogEpoch !== epoch) {
@@ -4846,6 +4893,7 @@ function applyConnection(state, payload) {
             }
         }
     }
+    if (state.breath) CoBreathe.sync(state);
     if (document.getElementById("view-groups")?.classList.contains("active")) renderGroupsPage();
     scheduleGroupTimer(state);
 }
@@ -4854,6 +4902,20 @@ function applyConnection(state, payload) {
 // without overwriting a newer retained session on the broker.
 function scheduleGroupTimer(state) {
     clearTimeout(state.connectionTimer);
+    if (state.breath) {
+        const left = state.breath.end - CoBreathe.now(state);
+        if (left <= 0) {
+            applyConnection(state, "OFF");
+            return;
+        }
+        if (document.getElementById("view-groups")?.classList.contains("active")) {
+            const label = document.querySelector(`.group-card[data-uid="${state.uid}"] .group-pomo-view-btn.breathe span`);
+            if (label) label.textContent = CoBreathe.groupLabel(state);
+        }
+        // Every phase ends on a whole second relative to the session end.
+        state.connectionTimer = setTimeout(() => scheduleGroupTimer(state), (left - 1) % 1000 + 1);
+        return;
+    }
     if (!state.pomoActive && !state.bonfireActive) return;
     const end = state.pomoActive
         ? state.pomoStartEpoch + state.pomoTotalMin * 60000 + 5000
@@ -5926,7 +5988,8 @@ function handleStopPomodoroFromUI() {
 /**
  * Groups Page Co-Pomodoro Actions & Synchronization
  */
-function handleGroupPomodoroTap(uid) {
+function openGroupSession(uid, event) {
+    event?.stopPropagation();
     const accounts = loadAccounts() || [];
     const idx = accounts.findIndex(a => a.uid === uid);
     if (idx >= 0) {
@@ -5935,11 +5998,6 @@ function handleGroupPomodoroTap(uid) {
         }
         switchTab("partner");
     }
-}
-
-function handleGroupPomodoroOpen(uid, event) {
-    if (event) event.stopPropagation();
-    handleGroupPomodoroTap(uid);
 }
 
 function handleGroupStopPomodoro(uid, event) {

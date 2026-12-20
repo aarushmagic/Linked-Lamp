@@ -312,7 +312,25 @@ void resolveAmbientEffect();
 void renderAmbientFrame();
 void writeAmbientOutput(float rLin, float gLin, float bLin);
 
+#include "../../connection_io.h"
 #include "../../calibration_io.h"
+
+static void writeBreathColor(float r, float g, float b) {
+  if (calibration.active) return;
+  calibration.correct(r, g, b);
+  // Below one 8-bit count, rounding the whole ring at once can turn a dim
+  // hold completely off. Spread fractional counts over opposite pixels.
+  // The pattern is fixed, so neither hold shimmers.
+  static const uint8_t order[] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15};
+  const float red = srgbToLinear(r) * 255;
+  const float green = srgbToLinear(g) * 255;
+  const float blue = srgbToLinear(b) * 255;
+  for (int i = 0; i < NEOPIXEL_COUNT; ++i) {
+    const float bias = (order[i % 16] + 0.5f) / 16;
+    strip.setPixelColor(i, strip.Color(uint8_t(red + bias), uint8_t(green + bias), uint8_t(blue + bias)));
+  }
+  strip.show();
+}
 
 // =============================================================================
 // Setup
@@ -328,6 +346,7 @@ void setup() {
   if (rtcBootMarker != BOOT_MARKER_VALUE) {
     isColdBoot = true;
     rtcBootMarker = BOOT_MARKER_VALUE;
+    rtcBreath[0] = 0;
     rtcLastKnownIsNight = false; // Default to day on cold boot
     rtcBonfireActive = false;
     rtcLastBonfireLogEpoch = 0;
@@ -340,7 +359,11 @@ void setup() {
   } else {
     isColdBoot = false;
     Serial.println("Software restart detected.");
-    if (rtcBonfireActive && rtcLastBonfireLogEpoch > 0) {
+    rtcBreath[sizeof(rtcBreath) - 1] = 0;
+    const auto restored = LampConnection::parse(rtcBreath);
+    if (restored.mode == LampConnection::Breathe) {
+      startBreath(restored, rtcBreath);
+    } else if (rtcBonfireActive && rtcLastBonfireLogEpoch > 0) {
       isBonfireActive = true;
       lastBonfireLogEpoch = rtcLastBonfireLogEpoch;
       flareStartEpoch = lastBonfireLogEpoch;
@@ -831,25 +854,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   Serial.println("MQTT [" + topicStr + "] " + msg);
 
   if (topicStr == connectionsTopic) {
-    const uint64_t now = getEpochMs();
-    const LampConnection session = LampConnection::parse(msg.c_str());
-    if (session.mode == LampConnection::Invalid) return;
-    if (session.mode == LampConnection::Idle || session.expired(now)) {
-      // A lamp may have missed an entire intervening mode while offline.
-      extinguishBonfire(false, "connections_idle");
-      stopPomodoro(false, "connections_idle");
-    } else if (now >= 1000000000000ULL && nightModeEnabled && isNighttime()) {
-      extinguishBonfire(false, "night");
-      stopPomodoro(false, "night");
-      mqttClient.publish(connectionsTopic.c_str(), "OFF:NIGHT", true);
-    } else if (session.mode == LampConnection::Bonfire) {
-      if (!isBonfireActive || lastBonfireLogEpoch != session.epoch) {
-        startBonfire(session.epoch);
-      }
-    } else if (!isPomodoroActive || pomoStartEpoch != session.epoch ||
-               pomoTotalMin != session.total || pomoWorkMin != session.work || pomoBreakMin != session.rest) {
-      startPomodoro(session.epoch, session.total, session.work, session.rest);
-    }
+    connectionMessage(msg);
     return;
   }
 
@@ -893,7 +898,8 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     }
 
     // Do not interpret obsolete connection commands as hex colors or taps.
-    if (msg.startsWith("BONFIRE:") || msg.startsWith("POMO:")) return;
+    if (msg.startsWith("BONFIRE:") || msg.startsWith("POMO:") || msg.startsWith("BREATHE:")) return;
+    if (breathing()) return;
 
     // If Co-Pomodoro is active: ignore incoming taps & cycles (do NOT update lastTapTimestamp)
     if (isPomodoroActive) {
@@ -1299,7 +1305,7 @@ void handleTouch() {
     unsigned long holdTime = millis() - touchStartTime;
 
     if (holdTime > 1500 && !longPressTriggered) {
-      if (!isBonfireActive && !isPomodoroActive) {
+      if (!isBonfireActive && !isPomodoroActive && !breathing()) {
         // Seed color spectrum cycling from active default (suppressed during bonfire / pomodoro)
         hue = hexToHue(defaultColor);
         cycleStartHue = hue;
@@ -1380,7 +1386,7 @@ void handleTouch() {
 }
 
 void dismissSignal() {
-  if (!isLampOn || isBonfireActive || isPomodoroActive) return;
+  if (!isLampOn || isBonfireActive || isPomodoroActive || breathing()) return;
 
   isLampOn = false;
   isPulsing = false;
@@ -1395,6 +1401,11 @@ void dismissSignal() {
 
 void doActionBasedOnTaps() {
   Serial.printf("Tap Count: %d\n", tapCount);
+
+  if (breathing()) {
+    if (tapCount == 2) stopBreath("OFF");
+    return;
+  }
 
   if (tapCount == 1) {
     if (isPomodoroActive) {
@@ -1537,7 +1548,8 @@ void handleLEDs() {
 
   // Cold boots can receive a retained snapshot before NTP is ready.
   // Never display the first focus phase while waiting for the wall clock.
-  if ((isBonfireActive || isPomodoroActive) && getEpochMs() < 1000000000000ULL) return;
+  if ((isBonfireActive || isPomodoroActive || breathing()) && getEpochMs() < 1000000000000ULL) return;
+  if (breathing()) return renderBreath();
 
   if (isBonfireActive) {
     if (nightModeEnabled && isNighttime()) {

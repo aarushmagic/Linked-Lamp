@@ -1,0 +1,187 @@
+// node --test tools/breathe.test.cjs
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const start = 1800000000000;
+const read = file => fs.readFileSync(path.join(__dirname, "../docs/my", file));
+const scripts = ["script.js", "breathe.js"].map(file => new vm.Script(read(file).toString(), { filename: file }));
+
+function phone(delimiter = "/", device = "A") {
+    const noop = () => {};
+    const elements = new Map(), storage = new Map(), events = {}, timers = new Map();
+    let time = start;
+    function element(key) {
+        if (!elements.has(key)) {
+            const children = [];
+            elements.set(key, {
+                style: {}, children, setAttribute: noop, getClientRects: () => [],
+                classList: { contains: () => false, toggle: noop }, append: child => children.push(child),
+                querySelector: selector => element(key + selector),
+                querySelectorAll: () => [element(key + "-"), element(key + "+")],
+                showModal() { this.open = true; }, close() { this.open = false; }
+            });
+        }
+        return elements.get(key);
+    }
+    const sent = [], sounds = [], handlers = {};
+    const client = {
+        connected: true, subscribe: noop, on(key, fn) { handlers[key] = fn; },
+        publish(topic, payload, opts) { sent.push({ topic, payload, ...opts }); }
+    };
+    const ctx = vm.createContext({
+        window: {
+            addEventListener(key, fn) { events[key] = fn; },
+            AudioContext: class {
+                state = "running";
+                get currentTime() { return (time - start) / 1000; }
+                resume() {}
+                decodeAudioData(name) { return name; }
+                createBufferSource() {
+                    return { connect: noop, start(at) { this.at = at; sounds.push(this); }, stop() { this.stopped = true; } };
+                }
+            }
+        },
+        document: { getElementById: element, createElement: () => element("node" + elements.size), addEventListener: noop },
+        navigator: {}, crypto, delimiter, device, atob, btoa, mqtt: { connect: () => client },
+        performance: { now: () => time - start }, Date: { now: () => time },
+        localStorage: { getItem: key => storage.get(key), setItem: (key, v) => storage.set(key, v) },
+        requestAnimationFrame: noop, cancelAnimationFrame: noop, clearInterval: noop,
+        setTimeout(fn, delay) { timers.set(fn, delay); return fn; }, clearTimeout(fn) { timers.delete(fn); },
+        fetch: async url => ({ ok: true, arrayBuffer: () => url })
+    });
+    for (const script of scripts) script.runInContext(ctx);
+    const run = code => vm.runInContext(code, ctx);
+    run(`
+        showToast = switchTab = setDashboardSignalsMode = updateGroupTileStatusUI = updateStatusUI = applySettingsToUI =
+            startPomodoroCountdown = startPomodoroCanvas = stopPomodoroCanvas = setPomodoroModeUI = () => {};
+        const uid = encodeUID("test", "pair", "demo", device, delimiter);
+        localStorage.setItem("ll_uid", uid);
+        const state = ensureAccountMqttClient(uid);
+        mqttClient = state.client;
+        state.myLampOnline = state.partnerLampOnline = true;
+        state.mySupLampOnline = state.partnerSupLampOnline = true;
+    `);
+    events.DOMContentLoaded();
+    return { run, element, sent, sounds, api: run("CoBreathe"),
+        deliver: payload => handlers.message(run('connectionsTopic(delimiter,"pair")'), payload),
+        advance(ms) { time += ms; },
+        timers(delay) {
+            for (const [fn, timeout] of [...timers]) if (timeout === delay) { timers.delete(fn); fn(); }
+        }
+    };
+}
+
+test("phase boundaries, late joins, optional holds, expiry and payload validation", () => {
+    const { api } = phone();
+    const s = api.parse(`BREATHE:${start}:8:3:1:7:2`, start);
+    for (const [ms, phase, level, next] of [
+        [-1000, -1, .4, 0], [0, 0, .4, 3000], [1500, 0, .7, 3000], [3000, 1, 1, 4000],
+        [4000, 2, 1, 11000], [7500, 2, .7, 11000], [11000, 3, .4, 13000], [13000, 0, .4, 16000]
+    ]) {
+        const f = api.frame(s, start + ms);
+        assert.equal(f.phase, phase);
+        assert.ok(Math.abs(f.level - level) < 1e-6);
+        assert.equal(f.next, start + next);
+    }
+    assert.equal(api.frame(s, start + 7 * s.cycle + 3200).round, 8);
+    assert.equal(api.frame(s, s.end), null);
+    assert.equal(api.parse(s.payload, s.end).mode, "idle");
+    assert.equal(api.parse(s.payload, start - 16000).mode, "idle");
+    const relaxed = api.parse(`BREATHE:${start}:180:4:0:6:0`, start);
+    assert.equal(api.frame(relaxed, start + 4000).phase, 2);
+    assert.equal(api.frame(relaxed, start + 10000).phase, 0);
+    for (const invalid of ["0:4:4:4:4", "1:1:0:4:0", "1:4:0:0:0", "1:4:16:4:0", "181:4:0:6:0",
+        "1:4:4:4", "1:4:4:4:4:", "1:3:-1:6:1"]) assert.equal(api.parse(`BREATHE:${start}:${invalid}`, start), null);
+});
+
+for (const [device, delimiter, topic] of [["A", "/", "linkedlamp/connections"], ["B", "_", "pair/f/ll_connections"]]) {
+    test("start waits for four clocks, voice follows custom phases, echo and stop on " + topic, async () => {
+        const p = phone(delimiter, device);
+        p.api.open();
+        p.element("breathPresets").children[0].onclick();
+        p.element("breathSteps").children[0].querySelectorAll()[1].onclick();
+        p.element("breathVoicePref").checked = true;
+        const starting = p.element("startBreath").onclick();
+        const probe = p.sent[0];
+        assert.equal(probe.topic, topic);
+        assert.equal(probe.retain, false);
+        const id = probe.payload.split(":")[1];
+        for (const lamp of ["A", "B", "B2", "B2"]) p.deliver(`BCLK!:${id}:${lamp}:${start + 350}`);
+        assert.equal(p.sent.length, 1);
+        p.deliver(`BCLK!:${id}:A2:${start + 350}`);
+        await starting;
+        const payload = `BREATHE:${start + 3350}:11:5:4:4:4`;
+        assert.deepEqual(p.sent[1], { topic, payload, qos: 1, retain: true });
+        const session = p.run("activeBreath");
+        p.deliver(payload);
+        assert.equal(p.run("activeBreath"), session);
+        p.run('sendSignal("#00ff00"); handleGroupTileTap(uid); handleGroupPresetTap(uid, {})');
+        assert.equal(p.sent.length, 2);
+        for (let t = 300; t < 19500; t += 300) { p.advance(300); p.timers(300); }
+        assert.deepEqual(p.sounds.map(s => [s.buffer, s.at]), [
+            ["audio/in.wav", 3], ["audio/hold.wav", 8], ["audio/out.wav", 12],
+            ["audio/hold.wav", 16], ["audio/in.wav", 20]
+        ]);
+        p.run("CoBreathe.stop(uid)");
+        assert.equal(p.sent[2].payload, "OFF");
+        assert.equal(p.run("activeBreath"), null);
+        assert.ok(p.sounds.every(s => s.stopped));
+    });
+}
+
+test("a missing supplementary, invalid clock, offline partner or night mode prevents starting", async () => {
+    const p = phone();
+    p.api.open();
+    const pending = p.element("startBreath").onclick();
+    const id = p.sent[0].payload.split(":")[1];
+    for (const lamp of ["A", "B", "B2"]) p.deliver(`BCLK!:${id}:${lamp}:${start}`);
+    p.timers(3500);
+    await pending;
+    assert.match(p.element("breathError").textContent, /firmware/);
+    const waiting = p.element("startBreath").onclick();
+    p.deliver(`BCLK!:${p.sent[1].payload.split(":")[1]}:A:0`);
+    await waiting;
+    assert.match(p.element("breathError").textContent, /clock/);
+    p.run("state.partnerLampOnline = false");
+    await p.element("startBreath").onclick();
+    p.run("state.partnerLampOnline = true; isLampInNightMode = () => true");
+    await p.element("startBreath").onclick();
+    assert.match(p.element("breathError").textContent, /Night Mode/);
+    assert.equal(p.sent.length, 2);
+    assert.ok(p.sent.every(packet => !packet.retain));
+});
+
+test("rejoining stays silent, replacement, night stop and natural expiry are local", () => {
+    const p = phone();
+    const payload = `BREATHE:${start}:3:4:0:6:0`;
+    p.advance(6000);
+    p.deliver(payload);
+    assert.equal(p.element("breathInstruction").textContent, "Breathe out");
+    assert.equal(p.element("breathAudio").checked, false);
+    p.deliver(`POMO:${start}:60:25:5`);
+    assert.equal(p.run("activeBreath"), null);
+    p.deliver(payload);
+    assert.equal(p.run("pomodoroState.active"), false);
+    p.deliver("OFF:NIGHT");
+    assert.equal(p.run("activeBreath"), null);
+    p.deliver(payload);
+    p.advance(24000);
+    p.timers(1000);
+    p.deliver(payload);
+    assert.equal(p.run("activeBreath"), null);
+    assert.ok(p.sent.every(packet => !packet.retain));
+});
+
+test("bundled mono PCM cues fit even the shortest permitted phases", () => {
+    for (const name of ["in", "hold", "out"]) {
+        const wav = read(`audio/${name}.wav`);
+        assert.equal(wav.toString("ascii", 8, 12), "WAVE");
+        assert.equal(wav.readUInt16LE(20), 1);
+        assert.equal(wav.readUInt16LE(22), 1);
+        const seconds = wav.readUInt32LE(wav.indexOf("data") + 4) / wav.readUInt32LE(28);
+        assert.ok(seconds > .4 && seconds < (name === "hold" ? 1 : 2));
+    }
+});

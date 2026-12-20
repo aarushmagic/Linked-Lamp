@@ -336,20 +336,38 @@ const LampScenes = (() => {
     }
 
 
-    function breathe(c, t) {
-        // Match the lamp's inhale, hold, exhale and rest.
+    // The ambient preview has a fixed cadence. Co-Breathe supplies its own
+    // expansion from the session clock, including both still points.
+    const lavender = {
+        halo: "#a350ff", dust: "#cc98ff", spark: "#c18aff", center: "#d093ff", light: "#fff4ff",
+        fill: ["#ecdaff85", "#9950e522", "#9454ec44", "#f1baff77"],
+        edge: ["#f5cdff00", "#cfacff33", "#fae1ffcf"]
+    };
+    const seafoam = {
+        halo: "#5bb8a6", dust: "#96e6d2", spark: "#7fe3cd", center: "#70d5bd", light: "#eafff8",
+        fill: ["#d1fff585", "#289f9622", "#36b6a644", "#a1ffe677"],
+        edge: ["#bbfff100", "#96f2e133", "#ddfff7cf"]
+    };
+    const seafoamLight = {
+        ...seafoam, dust: "#238670", spark: "#338776",
+        fill: ["#c2f7ed85", "#2699862b", "#279e9250", "#5bb8a685"],
+        edge: ["#8de7d400", "#20877c55", "#187568b5"]
+    };
+    const petal = new Path2D("M0 15 C-22 -5 -58 -94 -6 -100 C47 -105 51 -15 0 15");
+
+    function breathe(c, t, expansion, colors = lavender) {
         const phase = t % 10;
-        const breath = ease(0, 3.8, phase) - ease(4.4, 9.2, phase);
+        const breath = expansion ?? (ease(0, 3.8, phase) - ease(4.4, 9.2, phase));
         const radius = 61 + 44 * breath;
         c.translate(200, 130);
-        glow(c, 0, 0, 165, 130, "#a350ff", 0.27 + 0.46 * breath);
+        glow(c, 0, 0, 165, 130, colors.halo, 0.27 + 0.46 * breath);
         for (let i = 0; i < 72; i++) {
             const a = tau * random(i) + 0.05 * t;
             const r = (0.78 + random(i + 80) * 0.94) * (radius * 0.6 + 36);
             const x = r * cos(a), y = 0.75 * r * sin(a);
             c.globalAlpha = (0.5 + 0.4 * sin(1.6 * t + i)) * clamp((127 - abs(y)) / 18);
-            oval(c, x, y, 0.45 + random(i + 31), 0.45 + random(i + 31), "#cc98ff");
-            if (i % 6 === 0) glow(c, x, y, 5, 5, "#c18aff");
+            oval(c, x, y, 0.45 + random(i + 31), 0.45 + random(i + 31), colors.dust);
+            if (i % 6 === 0) glow(c, x, y, 5, 5, colors.spark);
         }
         c.globalAlpha = 1;
         for (let layer = 0; layer < 3; layer++) {
@@ -357,9 +375,8 @@ const LampScenes = (() => {
             const r = radius * (1 - 0.16 * layer);
             c.scale(r / 100, r / 100);
             c.rotate(0.12 * t + layer * (0.24 + breath * 0.46));
-            const petal = new Path2D("M0 15 C-22 -5 -58 -94 -6 -100 C47 -105 51 -15 0 15");
-            c.fillStyle = gradient(c, 0, 0, 0, -100, "#ecdaff85", "#9950e522", "#9454ec44", "#f1baff77");
-            c.strokeStyle = gradient(c, 0, 0, 0, -100, "#f5cdff00", "#cfacff33", "#fae1ffcf");
+            c.fillStyle = gradient(c, 0, 0, 0, -100, ...colors.fill);
+            c.strokeStyle = gradient(c, 0, 0, 0, -100, ...colors.edge);
             c.lineWidth = 0.95;
             for (let i = 0; i < 8; i++) {
                 c.fill(petal);
@@ -368,9 +385,9 @@ const LampScenes = (() => {
             }
             c.restore();
         }
-        glow(c, 0, 0, radius * 0.77, radius * 0.77, "#d093ff");
-        glow(c, 0, 0, radius * 0.54, radius * 0.54, "#fff4ff", 0.45 + 0.55 * breath);
-        glow(c, 0, 0, radius * 0.29, radius * 0.29, "#fffaff", 0.65 + 0.35 * breath);
+        glow(c, 0, 0, radius * 0.77, radius * 0.77, colors.center);
+        glow(c, 0, 0, radius * 0.54, radius * 0.54, colors.light, 0.45 + 0.55 * breath);
+        glow(c, 0, 0, radius * 0.29, radius * 0.29, colors.light, 0.65 + 0.35 * breath);
     }
 
     // Signed distances let rising wax stretch into the pools and pinch off.
@@ -796,5 +813,11 @@ const LampScenes = (() => {
         loop(start);
     }
 
-    return { startAmbient, stopAmbient, startBonfire, stopBonfire, transition, cancelTransition };
+    function paintBreath(canvas, elapsed, level) {
+        const colors = document.documentElement.dataset.theme === "light" ? seafoamLight : seafoam;
+        const progress = reduced.matches ? .65 : clamp((level - .4) / .6);
+        paint(canvas, (c, t) => breathe(c, t, progress, colors), reduced.matches ? 0 : elapsed);
+    }
+
+    return { startAmbient, stopAmbient, startBonfire, stopBonfire, transition, cancelTransition, paintBreath };
 })();

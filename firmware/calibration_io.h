@@ -43,7 +43,7 @@ void writeFactoryRGB(float r, float g, float b);
 
 static void calibrationMessage(byte *payload, unsigned int length) {
   char result = calibration.command(reinterpret_cast<const char*>(payload), length,
-                                    isSupplementary, millis(), isBonfireActive || isPomodoroActive,
+                                    isSupplementary, millis(), isBonfireActive || isPomodoroActive || breathing(),
                                     profileStore);
   if (!result) return;
   char reply[12] = {'!'};
@@ -57,12 +57,12 @@ static void calibrationMessage(byte *payload, unsigned int length) {
 static void updateCalibration() {
   if (calibration.active) {
     calibration.tick(millis(), wifiConnected && mqttClient.connected() &&
-                     !isBonfireActive && !isPomodoroActive);
+                     !isBonfireActive && !isPomodoroActive && !breathing());
   }
   if (!calibration.redraw) return;
   calibration.redraw = false;
   // Bonfire redraws its own frame immediately. Never flash a saved signal over it.
-  if (isBonfireActive) return;
+  if (isBonfireActive || breathing()) return;
   if (calibration.active) {
     writeFactoryRGB(calibration.sample[0], calibration.sample[1], calibration.sample[2]);
   } else if (isLampOn) {

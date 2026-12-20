@@ -17,6 +17,7 @@
     --success: #70d3a0;
     --flare: #ffc070;
     --focus: #80a5ff;
+    --breathe: #5bb8a6;
     --break: #ffa177;
     --shadow: 0 16px 52px #0005;
     --gutter: clamp(18px, 6vw, 32px);
@@ -41,6 +42,7 @@
     --success: #147546;
     --flare: #974300;
     --focus: #3059bd;
+    --breathe: #207667;
     --break: #b14923;
     --shadow: 0 16px 52px #3523131f;
 }
@@ -985,6 +987,56 @@ input::placeholder { color: var(--text-dim); opacity: 1; }
     margin-top: 18px;
 }
 .pomo-modal-actions .action-btn { flex: 1; }
+
+/* Co-Breathe */
+#breathSetup, #partnerBreatheContainer { --accent: var(--breathe); --on-accent: var(--panel); }
+#breathSetup { --focus: var(--breathe); }
+#breathSetup::backdrop { background: #10100f80; }
+#breathOptions { border: 0; min-width: 0; }
+#breathPresets { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 12px; }
+#breathPresets button { min-height: 40px; padding-inline: 4px; }
+#breathSteps { margin-bottom: 16px; }
+#breathSteps .pomo-control-header { margin: 0; min-height: 42px; }
+#breathSteps button { width: 34px; height: 34px; }
+#breathSteps button:disabled { opacity: .4; }
+#breathLength, #breathSummary { font-variant-numeric: tabular-nums; }
+#breathSummary { margin-block: 6px 12px; font-size: .83rem; }
+.breath-voice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: .9rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+#breathError { margin-top: 12px; }
+#partnerBreatheContainer .breath-voice { width: min(100%, 400px); margin-bottom: 20px; }
+.nav-item.breathe-active.active, .group-pomo-circle.breathe, .group-pomo-view-btn.breathe { color: var(--breathe); }
+#breathScene {
+    width: min(100vw, 560px, 61.5dvh);
+    height: min(84vw, 40dvh, 360px);
+    object-fit: cover;
+    mask-image: linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+}
+#breathSeconds { color: var(--breathe); margin-left: .25em; font-variant-numeric: tabular-nums; }
+#breathProgress { color: var(--text-dim); margin-top: 6px; }
+@media (max-width: 380px) {
+    #breathSetup { padding: 14px; }
+    #breathSteps .pomo-val { min-width: 42px; }
+    .group-pomo-view-btn.breathe .icon { display: none; }
+}
+@media (max-height: 650px) {
+    #partnerBreatheContainer { padding-top: 0; }
+    #breathScene { height: min(74vw, 34dvh); width: min(100vw, 53dvh); }
+    #breathSetup .pomo-modal-desc { display: none; }
+    #breathSetup .pomo-control-header { min-height: 36px; }
+    #breathPresets, #breathSteps { margin-bottom: 8px; }
+    #breathSetup .pomo-modal-actions { margin-top: 10px; }
+    #breathSetup .breath-voice { padding-top: 8px; }
+}
 #appToast {
     position: fixed; bottom: calc(84px + env(safe-area-inset-bottom)); left: 50%;
     max-width: min(90vw, 450px); width: max-content; background: var(--text); color: var(--bg);
