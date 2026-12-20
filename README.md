@@ -54,7 +54,7 @@ Both options produce nearly identical lamps. Any Linked Lamp can connect to any 
 
 In **Lamp designs → Design your own lamp**, start with Helix for a 135° twist and 24 ribs. Adjust the profile, surface and text. In **Base**, shape the four side panels while the hardware mounts, USB-C and touch sensor stay fixed. Select the 100 mm PCB or 67 mm NeoPixel version and choose **Download ZIP**. All editing happens locally in your browser. Open the extracted `Design.json` to resume later.
 
-The ZIP includes a diffuser STL, matching base, settings and printing instructions. Standard bases use the original M2.5 or Spokes STEP. Customized bases use STL. The fixed 4 mm hex socket matches the current Standard bases. Check the layer preview and test the fit on your printer before assembly. See the [design plan, fit dimensions and review](PARAMETRIC-LAMP.md).
+The ZIP includes a diffuser STL, matching base, settings and printing instructions. Standard bases use the original M2.5 or Spokes STEP. Customized bases use STL. The fixed 4 mm hex socket matches the current Standard bases. Check the layer preview and test the fit on your printer before assembly.
 
 GitHub Pages serves the designer directly from `docs/`. After the page loads, editing and downloads work offline in the open tab. The browser uses the committed JavaScript and model files. The Python scripts in `tools/` are for maintainers regenerating those files when the CAD changes. Publishing the existing designer requires no Python or backend service.
 
