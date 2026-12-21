@@ -27,7 +27,7 @@ function phone(delimiter = "/", device = "A") {
         }
         return elements.get(key);
     }
-    const sent = [], sounds = [], handlers = {};
+    const sent = [], sounds = [], handlers = {}, visibilityHandlers = [];
     const client = {
         connected: true, subscribe: noop, on(key, fn) { handlers[key] = fn; },
         publish(topic, payload, opts) { sent.push({ topic, payload, ...opts }); }
@@ -46,7 +46,10 @@ function phone(delimiter = "/", device = "A") {
             }
         },
         // Simulate the deployed loader running after DOMContentLoaded.
-        document: { readyState: "complete", getElementById: element, createElement: () => element("node" + elements.size), addEventListener: noop },
+        document: {
+            readyState: "complete", getElementById: element, createElement: () => element("node" + elements.size),
+            addEventListener(name, fn) { if (name === "visibilitychange") visibilityHandlers.push(fn); }
+        },
         navigator: {}, crypto, delimiter, device, atob, btoa, mqtt: { connect: () => client },
         performance: { now: () => time - start }, Date: { now: () => time },
         localStorage: { getItem: key => storage.get(key), setItem: (key, v) => storage.set(key, v) },
@@ -68,6 +71,10 @@ function phone(delimiter = "/", device = "A") {
     `);
     return { run, element, sent, sounds, api: run("CoBreathe"),
         deliver: payload => handlers.message(run('connectionsTopic(delimiter,"pair")'), payload),
+        setHidden(hidden) {
+            ctx.document.hidden = hidden;
+            for (const fn of visibilityHandlers) fn();
+        },
         advance(ms) { time += ms; },
         timers(delay) {
             for (const [fn, timeout] of [...timers]) if (timeout === delay) { timers.delete(fn); fn(); }
@@ -173,6 +180,85 @@ async function waitForClock(p) {
     p.timers(1500);
     await new Promise(setImmediate);
 }
+
+test("local guidance requests playback before Web Audio starts and restores it after stopping", async () => {
+    const p = phone();
+    p.run(`
+        navigator.audioSession = { type: "auto" };
+        const audioTypes = [];
+        window.AudioContext = class extends window.AudioContext {
+            constructor() { super(); audioTypes.push(navigator.audioSession.type); }
+            resume() { audioTypes.push(navigator.audioSession.type); }
+        };
+    `);
+    p.api.open();
+    assert.equal(p.run("navigator.audioSession.type"), "auto");
+    p.element("breathVoicePref").checked = true;
+    const pending = p.element("startBreath").onclick();
+    assert.deepEqual([...p.run("audioTypes")], ["playback", "playback"]);
+    reply(p, { A: start, B: start, A2: start, B2: start });
+    await pending;
+    p.element("breathSetup").onclose();
+    assert.equal(p.run("navigator.audioSession.type"), "playback");
+    p.setHidden(true);
+    assert.equal(p.run("navigator.audioSession.type"), "auto");
+    p.setHidden(false);
+    await new Promise(setImmediate);
+    assert.equal(p.run("navigator.audioSession.type"), "playback");
+    p.api.stop(p.run("uid"));
+    assert.equal(p.run("navigator.audioSession.type"), "auto");
+});
+
+test("a remote session only requests playback when this phone enables guidance", async () => {
+    const p = phone();
+    p.run('navigator.audioSession = { type: "ambient" }');
+    p.deliver(`BREATHE:${start + 1000}:3:4:0:6:0`);
+    assert.equal(p.run("navigator.audioSession.type"), "ambient");
+    const voice = p.element("breathAudio");
+    voice.checked = true;
+    await voice.onchange();
+    assert.equal(p.run("navigator.audioSession.type"), "playback");
+    assert.equal(p.sounds[0].buffer, "audio/in.wav");
+    voice.checked = false;
+    await voice.onchange();
+    assert.equal(p.run("navigator.audioSession.type"), "ambient");
+    assert.ok(p.sounds[0].stopped);
+    voice.checked = true;
+    await voice.onchange();
+    p.deliver("OFF");
+    assert.equal(p.run("navigator.audioSession.type"), "ambient");
+});
+
+test("cancelled and failed starts release the playback setting", async () => {
+    for (const cancel of [true, false]) {
+        const p = phone();
+        p.run('navigator.audioSession = { type: "auto" }');
+        if (!cancel) p.run("fetch = async () => ({ ok: false })");
+        p.api.open();
+        p.element("breathVoicePref").checked = true;
+        const pending = p.element("startBreath").onclick();
+        assert.equal(p.run("navigator.audioSession.type"), "playback");
+        if (cancel) {
+            p.api.close();
+            p.element("breathSetup").onclose();
+            assert.equal(p.run("navigator.audioSession.type"), "auto");
+        }
+        reply(p, { A: start, B: start, A2: start, B2: start });
+        await pending;
+        assert.equal(p.run("navigator.audioSession.type"), "auto");
+        assert.equal(p.run("activeBreath"), null);
+    }
+});
+
+test("a rejected audio session change still allows normal Web Audio cues", async () => {
+    const p = phone();
+    p.run('navigator.audioSession = { get type() { return "auto" }, set type(value) { throw new Error("unsupported") } }');
+    p.deliver(`BREATHE:${start + 1000}:3:4:0:6:0`);
+    p.element("breathAudio").checked = true;
+    await p.element("breathAudio").onchange();
+    assert.equal(p.sounds[0].buffer, "audio/in.wav");
+    p.deliver("OFF");
+});
 
 for (const corrected of [false, true]) {
     test("a 293 ms spread requests one NTP refresh and starts with " + (corrected ? "corrected clocks" : "persistent skew"), async () => {

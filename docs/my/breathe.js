@@ -198,6 +198,7 @@ const CoBreathe = (() => {
             el("breathError").hidden = false;
         } finally {
             if (key === attempt) setBusy(false);
+            if (voice && (!attempt || attempt === key) && !el("breathAudio").checked) setVoicePlayback(false);
         }
     }
 
@@ -206,12 +207,33 @@ const CoBreathe = (() => {
         if (backgroundMqttClients[uid]?.breath && publishConnection(uid, "OFF")) showToast("Co-Breathe session ended.");
     }
 
+    // iOS treats Web Audio as ambient sound by default, so the silent switch
+    // mutes it. Request media playback only while this phone has opted in.
+    let previousAudioType;
+    function setVoicePlayback(enabled) {
+        try {
+            const session = navigator.audioSession;
+            if (!session) return;
+            if (enabled) {
+                if (session.type === "playback") return;
+                previousAudioType = session.type;
+                session.type = "playback";
+            } else if (previousAudioType != null && session.type === "playback") {
+                session.type = previousAudioType;
+            }
+        } catch {} // Some browsers expose the API but reject type changes.
+        finally {
+            if (!enabled) previousAudioType = undefined;
+        }
+    }
+
     // Decode once on a local user gesture. A remote start is always silent
     // until this phone opts in. Never use the browser's system speech voice.
     let context, clips, loading, nextCue, voiceTimer;
     const sources = new Set();
     async function prepareVoice() {
         try {
+            setVoicePlayback(true);
             context ??= new (window.AudioContext || window.webkitAudioContext)();
             await context.resume();
             loading ??= Promise.all(["in", "hold", "out"].map(async name => {
@@ -226,11 +248,16 @@ const CoBreathe = (() => {
         }
     }
 
-    function clearVoice() {
+    function clearCues() {
         clearTimeout(voiceTimer);
         for (const node of sources) node.stop();
         sources.clear();
         nextCue = null;
+    }
+
+    function clearVoice() {
+        clearCues();
+        setVoicePlayback(false);
     }
 
     // Queue against the audio clock ahead of each boundary. If the page was
@@ -259,15 +286,16 @@ const CoBreathe = (() => {
     }
 
     async function toggleVoice() {
-        clearVoice();
         const session = activeBreath;
-        if (!el("breathAudio").checked) return;
+        if (!el("breathAudio").checked) return clearVoice();
+        clearCues();
         try {
             await prepareVoice();
             if (activeBreath === session && session) scheduleVoice();
         } catch (error) {
             if (activeBreath !== session) return;
             el("breathAudio").checked = false;
+            clearVoice();
             showToast(error.message, "error");
         }
     }
@@ -343,7 +371,7 @@ const CoBreathe = (() => {
             state.breathOffset = sample.offset;
             state.breathCheckedAt = Date.now();
             if (current === state && Math.abs(state.breathOffset - previous) > 30) {
-                clearVoice();
+                clearCues();
                 scheduleVoice();
             }
             scheduleGroupTimer(state);
@@ -385,7 +413,10 @@ const CoBreathe = (() => {
             el("breathSteps").append(row);
         });
         el("breathMinutes").oninput = preview;
-        el("breathSetup").onclose = () => { attempt = null; };
+        el("breathSetup").onclose = () => {
+            attempt = null;
+            if (!el("breathAudio").checked) setVoicePlayback(false);
+        };
         el("startBreath").onclick = start;
         el("stopBreath").onclick = () => stop(current.uid);
         el("breathAudio").onchange = toggleVoice;
