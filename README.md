@@ -25,7 +25,7 @@
 - **Color Cycle Presets** — Send multi-color animated sequences from the web app with configurable hold and transition times
 - **Virtual Bonfire Mode** — Share a synchronized, organic flickering campfire with your partner from the web app, stoked by adding logs
 - **Co-Pomodoro** — Share a focus timer with sapphire lighting for work, gently pulsing peach for breaks, and a golden completion glow
-- **Co-Breathe (beta)** — Follow a shared seafoam glow with four breathing presets, custom timing and optional spoken cues on each phone
+- **Co-Breathe** — Follow a shared seafoam glow with four breathing presets, custom timing and optional spoken cues on each phone
 - **Customizable** — Set your default color, lamp-on duration (1–30 min), and max brightness
 - **Nighttime Mode** — Schedule quiet hours with timezone-aware NTP-based timing; reduce brightness or keep the lamp fully off
 - **Web App** — Installable PWA with Light/Dark/System themes, QR code login, multi-group & supplementary lamp support, settings, and OTA update checks
@@ -147,7 +147,7 @@ Timestamps are Unix milliseconds. Each new session replaces the previous one. Re
 
 Run `node --test tests/connections.test.cjs` to exercise both topic formats with simulated clients.
 
-#### Co-Breathe in 1.0.8-beta.3
+#### Co-Breathe in 1.0.8
 
 Update both primary lamps and all supplementary lamps, then refresh the app on each phone. Choose **Send → Connections → Co-Breathe**. The session length rounds to whole breaths. The light fades between 40% and 100% of the session brightness, with a steady bright hold after inhaling and a steady dim hold after exhaling.
 
