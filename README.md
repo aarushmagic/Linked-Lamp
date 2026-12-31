@@ -17,6 +17,7 @@
 
 ## ✨ Features
 
+- **Lamp groups** — Link up to five people, each with a primary lamp and an optional second lamp
 - **Touch Gestures** — Tap to send, double-tap to turn off, hold to pick a new color
 - **Breathing Glow** — 20-second pulsing animation (sine wave, ~2s cycle) when a signal arrives, then steady light
 - **Smooth Color Transitions** — 5-second gradual fade from current color to new color on every signal
@@ -35,7 +36,7 @@
 - **Lithophane Designer** — Use up to 7 photos or wrap a panorama around six walls. Edit locally in the browser and download the base STEP and custom STL in a ZIP.
 - **Ambient Mode** — Optional low-power glow (10% of daytime brightness) in your chosen color or animated effect when the lamp is inactive
 - **Living Sky** — Follow the clear sky over any city or coordinates, from peach sunrise through sky blue daylight and coral sunset to midnight blue
-- **OTA Updates** — On-demand wireless firmware updates with HTTPS host validation and automatic rollback protection (firmware is only marked valid after MQTT connects)
+- **OTA Updates** — Install firmware over Wi-Fi from the dashboard. Second lamps can catch up automatically when their primary runs a newer stable version.
 - **Multi-Broker Support** — Works with EMQX, HiveMQ, Eclipse Mosquitto, and any TLS-capable MQTT broker
 - **Resilient Connectivity** — Auto-reconnects WiFi and MQTT; reboots after 5 minutes of WiFi failure; retries MQTT every 5 seconds with escalating recovery strategies
 
@@ -107,10 +108,34 @@ For developers who want to modify the firmware or use a custom MQTT broker:
      "owner_name": "Your Name"
    }
    ```
-   Set `device_id` to `"A"` for the first lamp and `"B"` for the second. Use the same broker credentials for both.
+   Assign each person a different `device_id` from `"A"` through `"E"`. Use the same broker credentials for the group and set `owner_name` for each person.
 4. **Upload Filesystem Image** (PlatformIO sidebar → esp32dev → Platform) to push config
 5. **Upload** (→ arrow in the bottom bar) to flash firmware
-6. Repeat for the second lamp with `device_id` set to `"B"`
+6. Repeat for the other people. For a second lamp belonging to the same person, reuse their letter and name. Bring the primary online before starting the second lamp so it can detect its role.
+7. Open **Settings → Group setup** in the web app. Choose the matching letter and copy that person’s private dashboard link. Anyone with this link can recover the group credentials.
+
+### Groups in 2.0.0
+
+Update all 1.x lamps in the dashboard before adding a second lamp. If you have to replace a failed board, remove its offline entry first. The web flasher includes `"legacy_pair": true` when it detects a 1.x pair. Include that field in a hand-written A/B config only when joining an existing 1.x pair. It enables role detection on the original topics.
+
+Existing pairs keep their A and B dashboard links. End shared sessions, bring the lamps online and update each owner’s lamps from the app before adding C, D or E. The app can still control 1.x lamps and prompts their owners to update. Open the [web flasher](https://www.linkedlamp.com/setup-software.html) with the same MQTT details and choose **Add person**. Check that the existing letters are listed, including any lamps still waiting for Wi-Fi setup. The flasher only programs new people’s lamps unless you select an existing person. Share each new dashboard link or manual privately.
+
+A tap sends one color or cycle to everyone else. Neither of your lamps plays the incoming signal. A physical tap keeps its short confirmation flash. The app shows **Signal delivered** after the first matching receipt. In larger groups it shows **Delivered to all** if every other configured lamp, including second lamps, responds within five seconds. Select **Last received** to see the latest tap from each person, across both of your lamps.
+
+Use one MQTT username per group. Allow reads and writes to `<username>/linkedlamp/#` and keep the original A/B topics accessible while upgrading. If using underscore feeds, allow reads under `<username>/f/+` for discovery. The app uses only matching lamp feeds.
+
+| Topic under `<username>/linkedlamp/` | Purpose |
+| --- | --- |
+| `colors` | Live `sender:signalId:color` or `sender:signalId:CC:…`. Both sender lamps ignore it. |
+| `connections` | Retained group session and live clock checks. |
+| `A/status`, `A2/status` | Per-lamp presence, firmware and hardware discovery. |
+| `A/time`, `A2/time` | Retained sender, signal ID and five Unix seconds fields in A–E order. Zero indicates no known time. Each lamp restores its own history without writing flash on taps. |
+| `A/settings`, `A/presets` | Retained settings and preset list for one owner. |
+| `A/color_trigger`, `A/calibration` | Live power, touch, update and calibration commands for that owner. |
+
+Replace A with the owner’s letter. The underscore equivalents include `<username>/f/ll_colors` and `<username>/f/ll_A2_time`. During an A/B upgrade, lamps can still exchange signals and share the original session with an older peer. Keep old retained presets available until both people have opened the updated app and checked their lists.
+
+Run `node --test tools/groups.test.cjs` for dashboard routing and compile `tools/signals_test.cpp` with a C++11 compiler for signal parsing, receipt pacing and history.
 
 ### Turning off a signal in 1.0.7
 
@@ -134,12 +159,12 @@ City search loads a static index by initial only when you type. The index uses [
 
 Update both lamps, any supplementary lamps, and all copies of the web app together. End any active session before upgrading. Earlier firmware uses separate topics and cannot join a 1.0.5 session.
 
-Both sides of a pair need read and write access to one retained MQTT topic, `linkedlamp/connections` or `<username>/f/ll_connections` for the underscore format. Once all devices are updated, the A and B bonfire and pomodoro feeds can be retired. Ordinary signals, settings and OTA updates keep their existing topics.
+Everyone shares `<username>/linkedlamp/connections` or `<username>/f/ll_connections`. All primary lamps must be online and outside Night Mode to start a session. Online second lamps join automatically.
 
 | Retained payload | Effect |
 | --- | --- |
 | `BONFIRE:<lastLogMs>` | Start the fire or add a log. The fire expires after an hour. |
-| `POMO:<startMs>:<totalMin>:<workMin>:<breakMin>` | Start or resume the same timer on both lamps and every connected app. |
+| `POMO:<startMs>:<totalMin>:<workMin>:<breakMin>` | Start or resume the same timer on all lamps and every connected app. |
 | `BREATHE:<startMs>:<rounds>:<in>:<full>:<out>:<empty>` | Follow complete breaths. Inhale and exhale last 2–15 seconds each. Each hold lasts 0–15 seconds. The session can last up to 30 minutes. |
 | `OFF` or `OFF:NIGHT` | End the active session manually or for night mode. |
 
@@ -151,7 +176,7 @@ Run `node --test tests/connections.test.cjs` to exercise both topic formats with
 
 Update both primary lamps and all supplementary lamps, then refresh the app on each phone. Choose **Send → Connections → Co-Breathe**. The session length rounds to whole breaths. The light fades between 40% and 100% of the session brightness, with a steady bright hold after inhaling and a steady dim hold after exhaling.
 
-Before starting, the app checks both primary lamps and any online supplementary lamps with `BCLK?` and `BCLK!` on the existing connections topic. It estimates each lamp's delivery delay from half the round trip. If any clock is unavailable or the adjusted readings differ by more than 250 ms, the app requests an NTP refresh (`BNTP`), waits 1.5 seconds and checks once more. Each check takes up to 1.5 seconds. If the clocks still disagree, the session starts using the phone's time.
+Before starting, the app checks all primary lamps and any online supplementary lamps with `BCLK?` and `BCLK!` on the existing connections topic. It estimates each lamp's delivery delay from half the round trip. If any clock is unavailable or the adjusted readings differ by more than 250 ms, the app requests an NTP refresh (`BNTP`), waits 1.5 seconds and checks once more. Each check takes up to 1.5 seconds. If the clocks still disagree, the session starts using the phone's time.
 
 The phone sends the current Unix time in milliseconds, a start time three seconds ahead, the last clock check and each lamp's estimated delay in a live `BTIME` message. A lamp with a missing or inaccurate clock uses the time elapsed since it answered that check, or the phone's send time if it missed the check. This only affects the breathing session. Each lamp keeps its own system clock and Night Mode schedule.
 
@@ -163,7 +188,7 @@ Run `node --test tools/breathe.test.cjs` for the PWA and compile `tools/breathe_
 
 ### Preset sync
 
-The web app uses two retained preset topics per pair, `linkedlamp/A/presets` and `linkedlamp/B/presets` (or `<username>/f/ll_A_presets` and `<username>/f/ll_B_presets`). Each side writes its own topic and reads both. Each document contains that side's personal signals, display order, and shared revisions, including removals. Personal signals appear only in the owner's list, but anyone with read access to the topic can inspect the payload.
+The web app uses one retained preset topic per owner, such as `<username>/linkedlamp/A/presets` or `<username>/f/ll_A_presets`. Each owner writes their own topic and reads all group lists. Each document contains that side's personal signals, display order, and shared revisions, including removals. Personal signals appear only in the owner's list, but anyone with read access to the topic can inspect the payload.
 
 Refresh all copies of the web app before editing presets. During migration the app temporarily reads the old `shared_presets` topics one at a time to recover prior edits and deletions. Keep those topics available until both sides have verified their lists. The app never publishes to the old topics or deletes broker data. No lamp firmware change is needed for preset sync.
 
@@ -186,19 +211,23 @@ After the first visit, credentials are saved — you can just open the page norm
 
 | Action | What Happens |
 |---|---|
-| **Single Tap** | Sends your default color to the other lamp. Flashes the sent color for 1 second as confirmation. |
-| **Double Tap** | Turns off your lamp or ends the shared Bonfire or Co-Pomodoro session for both lamps. |
+| **Single Tap** | Sends your default color to the other people’s lamps. Flashes the sent color for 1 second as confirmation. |
+| **Double Tap** | Turns off your lamp or ends the shared Bonfire, Co-Pomodoro or Co-Breathe session for everyone. |
 | **5+ Taps** | Resets WiFi settings (only works when lamp is off). Flashes red before restarting. |
 | **Hold 1.5s+** | Cycles through all colors (~6 seconds per full rotation). Lift your finger to pick — the lamp flashes your selection for 3 seconds, then saves it as your new default. |
 
 ## 🔄 Pushing OTA Firmware Updates (For Maintainers)
 
 1. Compile in PlatformIO — binary outputs to `firmware/[type]/.pio/build/esp32dev/firmware.bin`
-2. Run `python docs/flash/build_template.py` to copy binaries
+2. Use `python docs/flash/build_template.py` to build both variants and update the installer and dashboard together. They share `docs/flash/version.js`, `docs/flash/firmware.bin` (PCB) and `docs/flash/firmware-neo.bin` (NeoPixel).
 3. Commit and push to GitHub — GitHub Pages hosts the update files
 4. Users can trigger an update on-demand by tapping "Check for Update" in the web app.
 
-The ESP32 automatically rolls back if new firmware crashes before reaching `setup()`.
+Starting with 2.0.0, a secondary using the official update server watches its primary’s status. When the primary runs a newer stable build, the secondary waits for an idle period and a synced clock. It checks the stable release in `docs/flash/version.json` over verified HTTPS, then verifies the board-specific image size and SHA-256 before activation. Keep that manifest and both binaries together when publishing. Automatic checks skip beta versions and custom update servers. Manual updates remain available.
+
+Both boards embed `firmware/ota_roots.bin`, generated from the Mozilla CA certificates distributed by [certifi](https://github.com/certifi/python-certifi) under MPL 2.0. To refresh it, update `certifi` and `cryptography`, run `python tools/build_ota_roots.py`, then rebuild both variants.
+
+OTA keeps the previous firmware in a separate slot. The bootloader can roll back if the lamp resets before the new image is confirmed. In 2.0.0 the Arduino core confirms the image during startup, before the MQTT connection check.
 
 ## 📜 License
 

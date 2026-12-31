@@ -150,11 +150,11 @@
                     <code>raw.githubusercontent.com</code>. Both GitHub and Cloudflare may collect standard server access
                     logs, including your IP address and user-agent string, in accordance with their respective Privacy
                     Policies.</li>
-                <li><strong>Over-The-Air (OTA) Updates:</strong> The firmware does not periodically or automatically check
-                    for updates. Instead, updates are strictly triggered on-demand when an update command is sent via the
-                    Web App. When applying an update, the lamp downloads the binary over HTTPS from
-                    <code>https://www.linkedlamp.com</code> (hosted via GitHub Pages and Cloudflare) or your custom
-                    configured <code>ota_url</code>, which exposes your IP address to those servers.</li>
+                <li><strong>Over-the-air updates</strong> — When you request an update in the web app, the lamp
+                    downloads firmware over HTTPS from <code>https://www.linkedlamp.com</code> or your configured
+                    update server. Starting with 2.0.0, a second lamp can also check for and download a stable
+                    update from the official server when its primary runs a newer version. These requests expose
+                    your network’s IP address to the update server.</li>
                 <li><strong>Public DNS (Google &amp; Cloudflare):</strong> To ensure reliable connectivity, the Linked Lamp
                     firmware explicitly configures your ESP32 to use public DNS servers (<code>8.8.8.8</code> provided by
                     Google and <code>1.1.1.1</code> provided by Cloudflare). This means your lamp's DNS queries are routed

@@ -43,16 +43,21 @@ const CoBreathe = (() => {
         }
     }
 
-    const lampOrder = ["A", "B", "A2", "B2"];
+    const pairOrder = ["A", "B", "A2", "B2"];
+    const groupOrder = [...pairOrder, "C", "C2", "D", "D2", "E", "E2"];
     function transient(state, message) {
-        state.client.publish(connectionsTopic(state.delim, state.mqttUser), message, { retain: false, qos: 0 });
+        state.client.publish(sessionTopic(state), message, { retain: false, qos: 0 });
     }
 
     // Estimate each lamp's one-way delivery time separately. Compare offsets
     // at the midpoint of each round trip, never raw timestamps across regions.
     function checkClocks(state, all) {
-        const targets = new Set(["A"]);
-        if (all) {
+        const primary = groupOrder.find(key => key.length === 1 && state.lamps?.[key]?.online) || "A";
+        const targets = new Set([all ? "A" : primary]);
+        if (all && Object.keys(state.lamps).length) {
+            targets.clear();
+            for (const lamp of groupLamps(state)) if (lamp.online) targets.add(lamp.key);
+        } else if (all) {
             targets.add("B");
             if (state.mySupLampOnline) targets.add(state.myDeviceId + "2");
             if (state.partnerSupLampOnline) targets.add(state.partnerDeviceId + "2");
@@ -83,12 +88,12 @@ const CoBreathe = (() => {
                 }
                 if (!targets.size) finish();
             }};
-            transient(state, `BCLK?:${id}:${all ? "*" : "A"}`);
+            transient(state, `BCLK?:${id}:${all ? "*" : primary}`);
         });
     }
 
     function receiveClock(state, payload) {
-        const m = /^BCLK!:([a-f0-9]{8}):([AB]2?):(0|[1-9]\d{12})$/.exec(payload);
+        const m = /^BCLK!:([a-f0-9]{8}):([A-E]2?):(0|[1-9]\d{12})$/.exec(payload);
         if (m && state.breathCheck?.id === m[1]) state.breathCheck.receive(m[2], Number(m[3]));
     }
 
@@ -154,6 +159,11 @@ const CoBreathe = (() => {
     }
 
     function ready(state) {
+        if (state?.client.connected && Object.keys(state.lamps).length) {
+            const problem = connectionProblem(state);
+            if (problem) throw new Error(problem);
+            return;
+        }
         if (!state?.client.connected || !state.myLampOnline || !state.partnerLampOnline)
             throw new Error("Both lamps need to be online to start Co-Breathe.");
         if (isLampInNightMode(mySettings) || isLampInNightMode(getPartnerSettings()))
@@ -180,6 +190,7 @@ const CoBreathe = (() => {
             // preserves the retained BREATHE format for reconnects and beta.2.
             // The probe gives each lamp a local time reference even when the
             // start command spends longer in transit than the clock check did.
+            const lampOrder = groupOwners(state).some(id => id > "B") ? groupOrder : pairOrder;
             transient(state, ["BTIME", sent, epoch, clock.start + clock.offset, clock.probe,
                 ...lampOrder.map(id => clock.delays[id] ?? 0)].join(":"));
             const payload = ["BREATHE", epoch, rounds, ...steps].join(":");

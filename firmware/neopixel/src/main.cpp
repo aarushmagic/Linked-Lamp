@@ -51,7 +51,6 @@ Adafruit_NeoPixel strip(NEOPIXEL_COUNT, NEOPIXEL_PIN, NEO_GRB + NEO_KHZ800);
 // Config values persisted in LittleFS
 // =============================================================================
 String device_id      = "A";
-String target_id      = "B";
 String mqtt_server    = "";
 int    mqtt_port      = 8883;
 String mqtt_user      = "";
@@ -68,8 +67,6 @@ volatile bool pauseCore1 = false;
 volatile bool touchEnabled = true;
 
 // Epoch timestamp of the last tap
-unsigned long lastTapTimestamp = 0;
-bool isFirmwareUpdated = false;
 
 // =============================================================================
 // Web-synced settings persisted in LittleFS
@@ -261,12 +258,9 @@ const unsigned long DAILY_REFRESH_INTERVAL = 86400000UL; // Daily refresh interv
 
 // Dynamically generated MQTT topics
 String triggerTopicSub;
-String triggerTopicPub;
 String settingsTopicSub;
 String statusTopicPub;
-String partnerStatusTopicSub;    // Subscribes to partner primary status
-String partnerSupStatusTopicSub; // Subscribes to partner secondary status
-String connectionsTopic;        // Retained state shared by both lamps and all PWAs
+String connectionsTopic;        // Retained state shared by the group
 
 // =============================================================================
 // Function Prototypes
@@ -296,7 +290,6 @@ float hexToHue(String hexColor);
 bool isNighttime();
 void publishSettingsViaMQTT();
 void startColorTransition(uint8_t toR, uint8_t toG, uint8_t toB);
-void parseColorCycle(String payload);
 void serialCommandTask(void *pvParameters);
 void processSerialCommand(String cmd);
 void detectRole();
@@ -314,6 +307,9 @@ void writeAmbientOutput(float rLin, float gLin, float bLin);
 
 #include "../../connection_io.h"
 #include "../../calibration_io.h"
+#include "../../group_policy.h"
+#include "../../ota_io.h"
+#include "../../group_io.h"
 
 static void writeBreathColor(float r, float g, float b) {
   if (calibration.active) return;
@@ -392,37 +388,10 @@ void setup() {
   loadState();
   calibration.load(profileStore);
 
-  // Identify reciprocal target device ID
-  target_id = (device_id == "A") ? "B" : "A";
   isSupplementary = (role == "secondary");
+  setupGroup();
   Serial.println("My Device ID: " + device_id);
-  Serial.println("Target Device ID: " + target_id);
   Serial.println("Role: " + (role.length() > 0 ? role : "UNSET (will auto-detect)"));
-
-  // Build routing topics, adapting path format for the configured delimiter
-  String topicPrefix = "linkedlamp/";
-  String d_sep = mqtt_delimiter;
-
-  if (mqtt_delimiter == "_") {
-    topicPrefix = mqtt_user + "/f/ll_";
-  }
-
-  triggerTopicSub  = topicPrefix + device_id + d_sep + "color_trigger";
-  settingsTopicSub = topicPrefix + device_id + d_sep + "settings";
-  calibrationTopic = topicPrefix + device_id + d_sep + "calibration";
-  triggerTopicPub  = topicPrefix + target_id + d_sep + "color_trigger";
-  connectionsTopic = topicPrefix + "connections";
-
-  // Set status topic suffix based on primary/secondary role
-  if (isSupplementary) {
-    statusTopicPub = topicPrefix + device_id + "2" + d_sep + "status";
-  } else {
-    statusTopicPub = topicPrefix + device_id + d_sep + "status";
-  }
-
-  // Subs for remote companion devices
-  partnerStatusTopicSub    = topicPrefix + target_id + d_sep + "status";
-  partnerSupStatusTopicSub = topicPrefix + target_id + "2" + d_sep + "status";
 
   // Initialize WiFi config portal (WiFiManager)
   WiFi.setAutoReconnect(true);
@@ -549,12 +518,13 @@ void handleWifi() {
       handleMqttReconnect();
     } else {
       mqttClient.loop();
+      checkGroup();
 
       // Correct reported status if retained state is inconsistent
       if (millis() - lastStatusCheck >= STATUS_CHECK_INTERVAL) {
         lastStatusCheck = millis();
         if (!selfStatusOnline) {
-          String onlineMsg = String("ONLINE:") + HW_TYPE;
+          String onlineMsg = onlineStatus();
           mqttClient.publish(statusTopicPub.c_str(), onlineMsg.c_str(), true);
           Serial.println("Status correction: re-published ONLINE (was showing OFFLINE)");
         }
@@ -565,11 +535,11 @@ void handleWifi() {
         lastDailyRefresh = millis();
         
         // Push Status
-        String onlineMsg = String("ONLINE:") + HW_TYPE;
+        String onlineMsg = onlineStatus();
         mqttClient.publish(statusTopicPub.c_str(), onlineMsg.c_str(), true);
         
         
-        publishSettingsViaMQTT();
+        if (!isSupplementary) publishSettingsViaMQTT();
         
         Serial.println("24-Hour Refresher: Pushed retained status and settings to MQTT.");
       }
@@ -628,6 +598,7 @@ void loadConfig() {
         ota_url        = doc["ota_url"]     | "https://www.linkedlamp.com";
         if (ota_url.length() == 0) ota_url = "https://www.linkedlamp.com";
         owner_name     = doc["owner_name"]  | "";
+        joiningPair = doc["legacy_pair"] | false;
         if (mqtt_server.length() > 0) {
           configValid = true;
           Serial.println("Config loaded from /config.json");
@@ -668,13 +639,12 @@ void loadConfig() {
               ota_url        = doc["ota_url"]     | "https://www.linkedlamp.com";
               if (ota_url.length() == 0) ota_url = "https://www.linkedlamp.com";
               owner_name     = doc["owner_name"]  | "";
+              joiningPair = doc["legacy_pair"] | false;
 
-              // Persist config to local storage
-              if (!LittleFS.begin(true)) { LittleFS.format(); LittleFS.begin(true); }
-              File wf = LittleFS.open("/config.json", "w");
-              if (wf) {
-                serializeJsonPretty(doc, wf);
-                wf.close();
+              if (!writeSerialConfig(doc)) {
+                Serial.println("Could not save /config.json");
+                serialBuffer = "";
+                continue;
               }
               Serial.println("CONFIG_SAVED");
               Serial.println("Config received and saved to /config.json");
@@ -696,6 +666,7 @@ void loadState() {
   File f = LittleFS.open("/state.json", "r");
   if (!f) return;
 
+  bool isFirmwareUpdated = false;
   JsonDocument doc;
   if (!deserializeJson(doc, f)) {
     defaultColor          = doc["defaultColor"]   | "#FF0000";
@@ -712,10 +683,12 @@ void loadState() {
     livingSky.read(doc);
     resolveAmbientEffect();
     touchEnabled          = doc["touchEnabled"]     | true;
-    lastTapTimestamp      = doc["lastTapTimestamp"] | 0UL;
     if (doc["role"].is<const char*>()) role = doc["role"].as<String>();
 
     String savedFw = doc["fwVersion"] | "";
+    const bool pairOwner = device_id.equalsIgnoreCase("A") || device_id.equalsIgnoreCase("B");
+    upgradingPair = pairOwner && (doc["upgradingPair"] | (savedFw.startsWith("1.") || (savedFw.isEmpty() && role.length() > 0)));
+    migratedPair = pairOwner && (doc["migratedPair"] | upgradingPair);
     if (savedFw != FIRMWARE_VERSION_STR) {
       isFirmwareUpdated = true;
       Serial.println("Recently updated firmware detected! Old: '" + savedFw + "' -> New: '" + FIRMWARE_VERSION_STR + "'");
@@ -744,7 +717,8 @@ void saveState() {
   doc["ambientColor"] = ambientColor;
   livingSky.write(doc);
   doc["touchEnabled"] = (bool)touchEnabled;
-  doc["lastTapTimestamp"] = lastTapTimestamp;
+  doc["upgradingPair"] = upgradingPair;
+  doc["migratedPair"] = migratedPair;
   doc["role"]         = role;
   doc["fwVersion"]    = FIRMWARE_VERSION_STR;
 
@@ -760,7 +734,10 @@ void setupMQTT() {
   espClientSecure.setInsecure();
   mqttClient.setServer(mqtt_server.c_str(), mqtt_port);
   mqttClient.setCallback(mqttCallback);
-  mqttClient.setBufferSize(2048); // Configure larger buffers for custom JSON payloads
+  if (!mqttClient.setBufferSize(2048)) {
+    Serial.println("MQTT buffer allocation failed. Restarting.");
+    ESP.restart();
+  }
   mqttClient.setKeepAlive(60);   // Adjust keep-alive duration to decrease broker overhead
 }
 
@@ -768,6 +745,7 @@ void setupMQTT() {
 // MQTT Handlers
 // =============================================================================
 void handleMqttReconnect() {
+  if (!statusTopicPub.length()) return;
   if (millis() - lastMqttReconnectAttempt < MQTT_RECONNECT_INTERVAL) return;
   lastMqttReconnectAttempt = millis();
 
@@ -780,7 +758,7 @@ void handleMqttReconnect() {
   }
 
   Serial.print("Attempting MQTT connection...");
-  String clientId = "LinkedLamp-" + device_id + "-" + String(random(0xffff), HEX);
+  String clientId = "LinkedLamp-" + lampId() + "-" + String(esp_random(), HEX);
 
   bool connected = false;
   if (role.length() == 0) {
@@ -789,7 +767,7 @@ void handleMqttReconnect() {
   } else {
     // Set LWT to publish offline state on disconnect
     connected = mqttClient.connect(clientId.c_str(), mqtt_user.c_str(), mqtt_pass.c_str(),
-                            statusTopicPub.c_str(), 1, true, "OFFLINE");
+                            statusTopicPub.c_str(), 1, true, offlineStatus().c_str());
   }
 
   if (connected) {
@@ -803,28 +781,14 @@ void handleMqttReconnect() {
     }
 
     // Publish retained online status
-    String onlineMsg = String("ONLINE:") + HW_TYPE;
+    String onlineMsg = onlineStatus();
     mqttClient.publish(statusTopicPub.c_str(), onlineMsg.c_str(), true);
     selfStatusOnline = false; 
     lastStatusCheck = millis();
     Serial.println("Published " + onlineMsg + " status to " + statusTopicPub);
 
     // Subscribe to control and config feeds
-    mqttClient.subscribe(triggerTopicSub.c_str());
-    mqttClient.subscribe(calibrationTopic.c_str());
-    mqttClient.subscribe(settingsTopicSub.c_str());
-    mqttClient.subscribe(connectionsTopic.c_str(), 1);
-    mqttClient.subscribe(statusTopicPub.c_str()); // Monitor own channel to prevent stale offline updates
-
-    // Commit firmware write in NVS
-    esp_ota_mark_app_valid_cancel_rollback();
-    Serial.println("Firmware marked as valid (rollback cancelled).");
-
-    if (isFirmwareUpdated) {
-      Serial.println("Recently updated lamp: pushing updated settings to MQTT...");
-      publishSettingsViaMQTT();
-      isFirmwareUpdated = false;
-    }
+    subscribeGroup();
 
   } else {
     mqttFailCount++;
@@ -843,260 +807,12 @@ void handleMqttReconnect() {
   }
 }
 
-void mqttCallback(char* topic, byte* payload, unsigned int length) {
-  if (calibrationTopic == topic) {
-    calibrationMessage(payload, length);
-    return;
-  }
-  String topicStr(topic);
-  String msg((char*)payload, length); // Avoid byte-by-byte fragmentation
-
-  Serial.println("MQTT [" + topicStr + "] " + msg);
-
-  if (topicStr == connectionsTopic) {
-    connectionMessage(msg);
-    return;
-  }
-
-  if (topicStr == triggerTopicSub) {
-    // Process control actions (OTA triggers, cycles, color updates)
-
-    // Handle OTA firmware update commands
-    if (msg.startsWith("OTA:")) {
-      String url = msg.substring(4);
-      url.trim();
-      Serial.println("OTA triggered via color_trigger! URL: " + url);
-      
-      // Ensure the URL targets an authorized source over HTTPS
-      if (!isAuthorizedOTAUrl(url)) {
-        Serial.println("OTA Blocked: Trigger URL failed authorization check (" + url + ")");
-        return;
-      }
-
-      performOTA(url);
-      return;
-    }
-
-    // Non-retained OFF:A / OFF:B dismisses this side's active signal without
-    // updating lastTapTimestamp or affecting Bonfire/Pomodoro sessions.
-    if (msg.startsWith("OFF:")) {
-      if (msg == "OFF:" + device_id) {
-        dismissSignal();
-      }
-      return;
-    }
-
-    // Non-retained TOUCH:A / TOUCH:A2 / TOUCH:B / TOUCH:B2 toggles only the
-    // targeted lamp's touch sensor and saves to flash without updating lastTapTimestamp.
-    if (msg.startsWith("TOUCH:")) {
-      if (msg == "TOUCH:" + device_id + (isSupplementary ? "2" : "")) {
-        touchEnabled = !touchEnabled;
-        saveState();
-        Serial.println(String("[MQTT] Touch sensor is now ") + (touchEnabled ? "ENABLED." : "DISABLED."));
-      }
-      return;
-    }
-
-    // Do not interpret obsolete connection commands as hex colors or taps.
-    if (msg.startsWith("BONFIRE:") || msg.startsWith("POMO:") || msg.startsWith("BREATHE:")) return;
-    if (breathing()) return;
-
-    // If Co-Pomodoro is active: ignore incoming taps & cycles (do NOT update lastTapTimestamp)
-    if (isPomodoroActive) {
-      Serial.println("Signal ignored during active Co-Pomodoro.");
-      return;
-    }
-
-    // If Bonfire is active: no colored taps or cycle signals can override it!
-    // Any color tap or color cycle tap is intercepted as adding a log to the fire.
-    // Crucial: Added logs DO NOT update lastTapTimestamp!
-    if (isBonfireActive) {
-      Serial.println("Signal received during active Bonfire: Adding log to fire!");
-      addBonfireLog(!isSupplementary);
-      return;
-    }
-
-    // Decode multi-color pattern cycle definitions
-    if (msg.startsWith("CC:")) {
-      parseColorCycle(msg);
-
-      // Update last tap timestamp for the PWA dashboard (MQTT only, no flash write)
-      time_t now;
-      time(&now);
-      lastTapTimestamp = (unsigned long)now;
-      publishSettingsViaMQTT();
-
-    } else {
-    isColorCycling = false; // Stop any active cycle immediately
-    // Handle standard single-color signal updates
-    // Parse the target color
-    String hexColor = msg;
-    if (hexColor.startsWith("#")) hexColor.remove(0, 1);
-    long number = strtol(hexColor.c_str(), NULL, 16);
-    uint8_t newR = (number >> 16) & 0xFF;
-    uint8_t newG = (number >> 8)  & 0xFF;
-    uint8_t newB =  number        & 0xFF;
-
-    // Evaluate local timezone-aware day/night ranges
-    bool isNight = nightModeEnabled && isNighttime();
-
-    // Transition limits based on active schedule
-    if (isNight) {
-      currentMaxBrightness = nightMaxBrightness;
-      lampDurationMs = (unsigned long)nightLampOnTimeMinutes * 60000UL;
-
-      
-      if (nightMaxBrightness == 0) {
-        Serial.println("Nighttime mode: lamp kept OFF (brightness=0).");
-        // Update last tap timestamp for the PWA dashboard (MQTT only, no flash write)
-        time_t now;
-        time(&now);
-        lastTapTimestamp = (unsigned long)now;
-        publishSettingsViaMQTT();
-        return;
-      }
-    } else {
-      currentMaxBrightness = dayMaxBrightness;
-      lampDurationMs = (unsigned long)lampOnTimeMinutes * 60000UL;
-    }
-
-    // Scale interpolation starting color
-    if (!isLampOn) {
-      if (ambientModeEnabled && !(nightModeEnabled && isNighttime())) {
-        float curMaxFactor = (float)max(1, currentMaxBrightness) / 255.0f;
-        currentR = (uint8_t)min(255.0f, lastAmbOutR / curMaxFactor * 255.0f + 0.5f);
-        currentG = (uint8_t)min(255.0f, lastAmbOutG / curMaxFactor * 255.0f + 0.5f);
-        currentB = (uint8_t)min(255.0f, lastAmbOutB / curMaxFactor * 255.0f + 0.5f);
-      } else {
-        currentR = 0;
-        currentG = 0;
-        currentB = 0;
-      }
-    }
-
-    // Initialize color crossfade parameters
-    startColorTransition(newR, newG, newB);
-
-    isLampOn = true;
-    lampOnStartTime = millis();
-    isPulsing = true;
-    pulseStartTime = millis();
-    Serial.println("Trigger received! Lamp ON with gradual transition.");
-
-    // Update last tap timestamp for the PWA dashboard (MQTT only, no flash write)
-    time_t now;
-    time(&now);
-    lastTapTimestamp = (unsigned long)now;
-    publishSettingsViaMQTT(); 
-    } 
-
-  } else if (topicStr == settingsTopicSub) {
-    parseSettings(msg);
-
-  } else if (topicStr == statusTopicPub) {
-    // Correct reported status on target channel
-    if (msg.startsWith("ONLINE")) {
-      selfStatusOnline = true;
-    } else {
-      selfStatusOnline = false;
-      // Immediately attempt to correct stale OFFLINE
-      String onlineMsg = String("ONLINE:") + HW_TYPE;
-      mqttClient.publish(statusTopicPub.c_str(), onlineMsg.c_str(), true);
-      Serial.println("Detected stale OFFLINE status — corrected to ONLINE.");
-    }
-  }
-}
-
-// =============================================================================
-// Color Cycle Payload Parser
-// =============================================================================
-void parseColorCycle(String payload) {
-  // Format: CC:RRGGBB,hold,trans;RRGGBB,hold,trans;...
-  String data = payload.substring(3); 
-  cycleEntryCount = 0;
-
-  int startPos = 0;
-  while (startPos < (int)data.length() && cycleEntryCount < MAX_CYCLE_ENTRIES) {
-    int semiPos = data.indexOf(';', startPos);
-    String segment;
-    if (semiPos == -1) {
-      segment = data.substring(startPos);
-      startPos = data.length(); 
-    } else {
-      segment = data.substring(startPos, semiPos);
-      startPos = semiPos + 1;
-    }
-
-    // Extract color values and hold/transition intervals
-    int c1 = segment.indexOf(',');
-    int c2 = segment.indexOf(',', c1 + 1);
-    if (c1 == -1 || c2 == -1) continue; 
-
-    String hexStr = segment.substring(0, c1);
-    int holdTenths = segment.substring(c1 + 1, c2).toInt();
-    int transTenths = segment.substring(c2 + 1).toInt();
-
-    long number = strtol(hexStr.c_str(), NULL, 16);
-    cycleEntries[cycleEntryCount].r = (number >> 16) & 0xFF;
-    cycleEntries[cycleEntryCount].g = (number >> 8) & 0xFF;
-    cycleEntries[cycleEntryCount].b = number & 0xFF;
-    cycleEntries[cycleEntryCount].holdMs = (unsigned long)holdTenths * 100UL;
-    cycleEntries[cycleEntryCount].transMs = (unsigned long)transTenths * 100UL;
-    cycleEntryCount++;
-  }
-
-  if (cycleEntryCount < 1) {
-    Serial.println("CC: payload parse failed — no valid entries.");
-    return;
-  }
-
-  Serial.printf("Color Cycle parsed: %d entries\n", cycleEntryCount);
-
-  // Load schedule brightness thresholds
-  bool isNight = nightModeEnabled && isNighttime();
-  if (isNight) {
-    currentMaxBrightness = nightMaxBrightness;
-    lampDurationMs = (unsigned long)nightLampOnTimeMinutes * 60000UL;
-    if (nightMaxBrightness == 0) {
-      Serial.println("Nighttime mode: lamp kept OFF (brightness=0).");
-      return;
-    }
-  } else {
-    currentMaxBrightness = dayMaxBrightness;
-    lampDurationMs = (unsigned long)lampOnTimeMinutes * 60000UL;
-  }
-
-  // Apply cycling execution parameters
-  cycleCurrentIndex = 0;
-  cyclePhase = CYCLE_HOLD;
-  cycleStepStartMs = millis();
-  isColorCycling = true;
-  isTransitioning = false;
-
-  // Set first color
-  currentR = cycleEntries[0].r;
-  currentG = cycleEntries[0].g;
-  currentB = cycleEntries[0].b;
-
-  isLampOn = true;
-  lampOnStartTime = millis();
-  isPulsing = true;
-  pulseStartTime = millis();
-
-  // Flush initial cycle target to hardware
-  float initCycleFactor = (float)currentMaxBrightness / 255.0f;
-  setRGBFloat(((float)currentR / 255.0f) * initCycleFactor,
-              ((float)currentG / 255.0f) * initCycleFactor,
-              ((float)currentB / 255.0f) * initCycleFactor);
-
-  Serial.println("Color Cycle started!");
-}
-
 void parseSettings(String payload) {
   JsonDocument doc;
   if (deserializeJson(doc, payload)) return; // Parse error
 
   // Check and apply config changes from MQTT parameters
+  settingsReceived = true;
   String newDefaultColor = doc["defaultColor"] | defaultColor;
   int    newDayTimeMin   = doc["dayTimeMin"]   | lampOnTimeMinutes;
   int    newDayBright    = doc["dayBright"]     | dayMaxBrightness;
@@ -1108,7 +824,6 @@ void parseSettings(String payload) {
   String newTimezone     = doc["timezone"]      | userTimezone;
   bool   newAmbientMode  = doc["ambientMode"]   | ambientModeEnabled;
   String newAmbientColor = doc["ambientColor"]  | ambientColor;
-  unsigned long newLastTap = doc["lastTapTimestamp"] | lastTapTimestamp;
 
   
   const bool skyChanged = livingSky.read(doc);
@@ -1136,7 +851,6 @@ void parseSettings(String payload) {
   ambientModeEnabled    = newAmbientMode;
   ambientColor          = newAmbientColor;
   resolveAmbientEffect();
-  lastTapTimestamp       = newLastTap;
 
   
   if (newTimezone != userTimezone || changed) {
@@ -1152,11 +866,16 @@ void parseSettings(String payload) {
     Serial.println("Settings received (no changes, skipping flash write).");
   }
 
+  if (upgradingPair && mqtt_delimiter == "_") importPairTime(doc);
+
   // If the broker's retained settings has an outdated firmware version or missing version info,
   // re-publish settings so MQTT retained state immediately reflects the running firmware.
   String brokerFw = doc["fwVersion"] | "";
   bool brokerBeta = doc["isBeta"] | false;
-  if (brokerFw != FIRMWARE_VERSION_STR || brokerBeta != FIRMWARE_IS_BETA) {
+  const char *reportedName = doc["ownerName"] | "";
+  if (LampGroup::repairSettings(isSupplementary, mqtt_delimiter == "_", brokerFw.c_str(),
+                                FIRMWARE_VERSION_STR, brokerBeta != FIRMWARE_IS_BETA,
+                                owner_name.length() && !*reportedName)) {
     Serial.printf("Broker retained settings had outdated firmware (broker: '%s', running: '%s'). Re-publishing settings...\n", brokerFw.c_str(), FIRMWARE_VERSION_STR);
     publishSettingsViaMQTT();
   }
@@ -1181,7 +900,6 @@ void publishSettingsViaMQTT() {
   doc["ambientMode"]  = ambientModeEnabled;
   doc["ambientColor"] = ambientColor;
   livingSky.write(doc);
-  doc["lastTapTimestamp"] = lastTapTimestamp;
   if (owner_name.length() > 0) doc["ownerName"] = owner_name;
   doc["fwVersion"]    = FIRMWARE_VERSION_STR;
   doc["isBeta"]       = FIRMWARE_IS_BETA;
@@ -1196,61 +914,7 @@ void publishSettingsViaMQTT() {
 // =============================================================================
 // Role auto-detection sequence
 // =============================================================================
-static volatile bool roleDetectGotRetained = false;
-
-void roleDetectCallback(char* topic, byte* payload, unsigned int length) {
-  String msg((char*)payload, length);
-  if (msg.length() > 0) {
-    roleDetectGotRetained = true;
-    Serial.println("Role detect: received retained message on primary status: " + msg);
-  }
-}
-
-void detectRole() {
-  Serial.println("=== Role Auto-Detection ===");
-
-  // Build primary status topic (always ll_A_status or ll_B_status)
-  String topicPrefix = "linkedlamp/";
-  String d_sep = mqtt_delimiter;
-  if (mqtt_delimiter == "_") {
-    topicPrefix = mqtt_user + "/f/ll_";
-  }
-  String primaryStatusTopic = topicPrefix + device_id + d_sep + "status";
-
-  // Listen for existing primary devices on target channels
-  roleDetectGotRetained = false;
-  mqttClient.setCallback(roleDetectCallback);
-  mqttClient.subscribe(primaryStatusTopic.c_str());
-
-  
-  unsigned long detectStart = millis();
-  while (millis() - detectStart < 3000) {
-    mqttClient.loop();
-    if (roleDetectGotRetained) break;
-    delay(50);
-  }
-
-  mqttClient.unsubscribe(primaryStatusTopic.c_str());
-
-  // Set device role (Primary or Secondary)
-  if (roleDetectGotRetained) {
-    role = "secondary";
-    Serial.println("Primary lamp detected — this lamp will be SECONDARY.");
-  } else {
-    role = "primary";
-    Serial.println("No primary lamp found — this lamp will be PRIMARY.");
-  }
-
-  // Restore normal callback
-  mqttClient.setCallback(mqttCallback);
-  mqttClient.disconnect();
-
-  
-  saveState();
-  Serial.println("Role saved. Rebooting to apply...");
-  delay(500);
-  ESP.restart();
-}
+#include "../../role_io.h"
 
 // =============================================================================
 // Color Transition Helper
@@ -1415,11 +1079,11 @@ void doActionBasedOnTaps() {
     if (isBonfireActive) {
       Serial.println("Single Tap in Bonfire: Adding log to fire!");
       addBonfireLog(true);
-      // Crucial: Added logs DO NOT update lastTapTimestamp!
+      // Crucial: Added logs DO NOT update tap history!
       return;
     }
 
-    // Tap gesture handler: publishes local default color to paired device
+    // Tap gesture handler: publishes local default color to the group
     Serial.println("Single Tap: Sending Signal!");
 
     
@@ -1445,7 +1109,7 @@ void doActionBasedOnTaps() {
 
     
     if (mqttClient.connected()) {
-      mqttClient.publish(triggerTopicPub.c_str(), defaultColor.c_str());
+      sendTap();
     } else {
       Serial.println("Warning: MQTT not connected, signal not sent.");
     }
@@ -1859,7 +1523,7 @@ void addBonfireLog(bool publishMqtt) {
 
   if (publishMqtt && mqttClient.connected()) {
     String payload = "BONFIRE:" + String(now);
-    mqttClient.publish(connectionsTopic.c_str(), payload.c_str(), true);
+    if (!waitingForSession) mqttClient.publish(connectionsTopic.c_str(), payload.c_str(), true);
   }
 }
 
@@ -1880,7 +1544,7 @@ void extinguishBonfire(bool publishMqtt, const char* reason) {
     if (reason && (strcmp(reason, "night") == 0 || strstr(reason, "NIGHT") != NULL)) {
       payload = "OFF:NIGHT";
     }
-    mqttClient.publish(connectionsTopic.c_str(), payload.c_str(), true);
+    if (!waitingForSession) mqttClient.publish(connectionsTopic.c_str(), payload.c_str(), true);
   }
 }
 
@@ -2064,7 +1728,7 @@ void stopPomodoro(bool publishMqtt, const char* reason) {
     if (reason && (strcmp(reason, "night") == 0 || strstr(reason, "NIGHT") != NULL)) {
       payload = "OFF:NIGHT";
     }
-    mqttClient.publish(connectionsTopic.c_str(), payload.c_str(), true);
+    if (!waitingForSession) mqttClient.publish(connectionsTopic.c_str(), payload.c_str(), true);
   }
 }
 
@@ -2383,7 +2047,7 @@ void serialCommandTask(void *pvParameters) {
 }
 
 void processSerialCommand(String cmd) {
-  Serial.println("[CMD] Received: " + cmd);
+  Serial.println("[CMD] Received: " + cmd.substring(0, cmd.indexOf(':')));
 
   if (cmd == "RESET_WIFI") {
     Serial.println("[CMD] Erasing WiFi credentials and rebooting...");
@@ -2420,10 +2084,15 @@ void processSerialCommand(String cmd) {
       return;
     }
     
-    File wf = LittleFS.open("/config.json", "w");
-    if (wf) {
-      serializeJsonPretty(doc, wf);
-      wf.close();
+    const bool reassign = changesOwner(doc);
+    if (writeSerialConfig(doc)) {
+      if (reassign) {
+        rtcBootMarker = 0;
+        if (LittleFS.exists("/state.json") && !LittleFS.remove("/state.json")) {
+          Serial.println("[CMD] ERROR: Could not clear the previous owner's settings.");
+          return;
+        }
+      }
       Serial.println("CONFIG_SAVED");
       Serial.println("[CMD] Config saved to /config.json. Rebooting...");
       delay(500);
@@ -2475,6 +2144,7 @@ void processSerialCommand(String cmd) {
     Serial.println("Role: " + (role.length() > 0 ? role : "unset"));
     Serial.println("Touch Sensor: " + String(touchEnabled ? "ENABLED" : "DISABLED"));
     Serial.println("Status Topic: " + statusTopicPub);
+    Serial.printf("Free heap: %u bytes, minimum: %u bytes\n", ESP.getFreeHeap(), ESP.getMinFreeHeap());
     Serial.println("MAC: " + WiFi.macAddress());
     Serial.println("[CMD] STATUS_END");
 
@@ -2523,15 +2193,14 @@ void processSerialCommand(String cmd) {
     pauseCore1 = true;
     delay(50);
     // Clear secondary status topic state
-    String topicPrefix = "linkedlamp/";
-    String d_sep = mqtt_delimiter;
-    if (mqtt_delimiter == "_") {
-      topicPrefix = mqtt_user + "/f/ll_";
-    }
-    String secStatusTopic = topicPrefix + device_id + "2" + d_sep + "status";
+    String secStatusTopic = lampTopic(device_id + "2", "status");
 
     if (mqttClient.connected()) {
       
+      if (migratedPair && mqtt_delimiter == "/") {
+        String previous = "linkedlamp/" + device_id + "2/status";
+        mqttClient.publish(previous.c_str(), "", true);
+      }
       mqttClient.publish(secStatusTopic.c_str(), "", true);
       mqttClient.loop();
       delay(200);
@@ -2553,12 +2222,7 @@ void processSerialCommand(String cmd) {
     pauseCore1 = true;
     delay(50);
     // Clear primary status topic state
-    String topicPrefix = "linkedlamp/";
-    String d_sep = mqtt_delimiter;
-    if (mqtt_delimiter == "_") {
-      topicPrefix = mqtt_user + "/f/ll_";
-    }
-    String priStatusTopic = topicPrefix + device_id + d_sep + "status";
+    String priStatusTopic = lampTopic(device_id, "status");
 
     if (mqttClient.connected()) {
       
@@ -2701,268 +2365,5 @@ void processSerialCommand(String cmd) {
 
   } else {
     Serial.println("[CMD] Unknown command. Type HELP for available commands.");
-  }
-}
-
-// =============================================================================
-// Security: Verify that the OTA endpoint is authorized and strictly HTTPS
-// =============================================================================
-bool isAuthorizedOTAUrl(const String& urlStr) {
-  if (urlStr.length() == 0) return false;
-
-  // 1. Strictly enforce HTTPS protocol (no cleartext HTTP permitted)
-  if (!urlStr.startsWith("https://")) {
-    Serial.println("OTA Security: Only secure HTTPS endpoints are permitted.");
-    return false;
-  }
-
-  // 2. Reject URLs with embedded credentials (@) to prevent host confusion
-  if (urlStr.indexOf('@') != -1) {
-    Serial.println("OTA Security: URLs containing credentials (@) are rejected.");
-    return false;
-  }
-
-  // 3. Reject path traversal sequences
-  if (urlStr.indexOf("/../") != -1 || urlStr.indexOf("/..") != -1 || urlStr.indexOf('\\') != -1) {
-    Serial.println("OTA Security: Path traversal or invalid slashes detected.");
-    return false;
-  }
-
-  // 4. Extract host authority (everything between https:// and the next '/', ':', or '?')
-  const int hostStart = 8; // length of "https://"
-  int hostEnd = urlStr.length();
-
-  for (int i = hostStart; i < (int)urlStr.length(); i++) {
-    char c = urlStr.charAt(i);
-    if (c == '/' || c == ':' || c == '?') {
-      hostEnd = i;
-      break;
-    }
-  }
-
-  if (hostEnd <= hostStart) {
-    Serial.println("OTA Security: Empty host in URL.");
-    return false;
-  }
-
-  String host = urlStr.substring(hostStart, hostEnd);
-  host.toLowerCase();
-  if (host.startsWith("www.")) host.remove(0, 4);
-
-  // If a port is explicitly specified, reject non-standard HTTPS ports
-  if (hostEnd < (int)urlStr.length() && urlStr.charAt(hostEnd) == ':') {
-    int portStart = hostEnd + 1;
-    int portEnd = urlStr.length();
-    for (int i = portStart; i < (int)urlStr.length(); i++) {
-      char c = urlStr.charAt(i);
-      if (c == '/' || c == '?') {
-        portEnd = i;
-        break;
-      }
-    }
-    String portStr = urlStr.substring(portStart, portEnd);
-    if (portStr != "443") {
-      Serial.println("OTA Security: Non-standard HTTPS port (" + portStr + ") rejected.");
-      return false;
-    }
-  }
-
-  // 5. Official authorized host
-  const String officialHost = "linkedlamp.com";
-
-  // 6. Extract configured authorized host from config.json (if set)
-  String configuredHost = ota_url;
-  if (configuredHost.length() > 0) {
-    int qm = configuredHost.indexOf('?');
-    if (qm != -1) configuredHost = configuredHost.substring(0, qm);
-    if (configuredHost.startsWith("https://")) configuredHost.remove(0, 8);
-    else if (configuredHost.startsWith("http://")) configuredHost.remove(0, 7);
-    int slashIdx = configuredHost.indexOf('/');
-    if (slashIdx != -1) configuredHost = configuredHost.substring(0, slashIdx);
-    int colonIdx = configuredHost.indexOf(':');
-    if (colonIdx != -1) configuredHost = configuredHost.substring(0, colonIdx);
-    configuredHost.toLowerCase();
-    if (configuredHost.startsWith("www.")) configuredHost.remove(0, 4);
-  }
-
-  // 7. Check if host matches official host or configured host
-  bool isAuthorized = (host == officialHost);
-  if (!isAuthorized && configuredHost.length() > 0 && host == configuredHost) {
-    isAuthorized = true;
-  }
-
-  if (!isAuthorized) {
-    Serial.println("OTA Security: Host '" + host + "' is not an authorized OTA source.");
-    return false;
-  }
-
-  return true;
-}
-
-// =============================================================================
-// OTA Update (blocking by necessity — flash access)
-// =============================================================================
-void performOTA(String url) {
-  // Construct complete binary download path if target path is absent
-  if (!url.endsWith(".bin")) {
-    bool wantBeta = (url.indexOf("beta") != -1);
-    int qIdx = url.indexOf('?');
-    if (qIdx != -1) url = url.substring(0, qIdx);
-    if (!url.endsWith("/")) url += "/";
-    url += wantBeta ? "flash/firmware-neo-beta.bin" : "flash/firmware-neo.bin"; 
-  }
-  
-  Serial.println("Starting OTA from: " + url);
-
-  // Validate the final URL before attempting any network connection
-  if (!isAuthorizedOTAUrl(url)) {
-    Serial.println("OTA Aborted: Target URL is not authorized (" + url + ")");
-    return;
-  }
-
-  const int MAX_RETRIES = 3;
-
-  for (int attempt = 1; attempt <= MAX_RETRIES; attempt++) {
-    Serial.printf("\n=== OTA Attempt %d of %d ===\n", attempt, MAX_RETRIES);
-
-    if (mqttClient.connected()) {
-      String statusMsg = "OTA_START:" + String(attempt);
-      mqttClient.publish(statusTopicPub.c_str(), statusMsg.c_str());
-      mqttClient.loop();
-    }
-
-    WiFiClientSecure secureClient;
-    secureClient.setInsecure(); // Permits connection to authorized HTTPS domains without full CA root bundle
-    HTTPClient http;
-    http.useHTTP10(true); // Override HTTP interface to force raw HTTP/1.0 streams (bypasses chunked encoding)
-    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS); // Manual redirect handling to enforce authorized destination validation
-    http.setTimeout(15000);
-
-    bool beginOk = http.begin(secureClient, url);
-
-    if (!beginOk) {
-      Serial.println("Error: Cannot connect to OTA URL.");
-      if (attempt < MAX_RETRIES) { delay(5000); continue; }
-      break;
-    }
-
-    int httpCode = http.GET();
-    // Security: Handle redirects manually to verify destination is authorized
-    if (httpCode == HTTP_CODE_MOVED_PERMANENTLY || httpCode == HTTP_CODE_FOUND || httpCode == 307 || httpCode == 308) {
-      String newUrl = http.getLocation();
-      Serial.println("Redirected to: " + newUrl);
-      http.end();
-      if (!isAuthorizedOTAUrl(newUrl)) {
-        Serial.println("OTA Aborted: Redirect destination is not authorized (" + newUrl + ")");
-        return;
-      }
-      url = newUrl;
-      continue;
-    }
-
-    if (httpCode != HTTP_CODE_OK) {
-      Serial.printf("HTTP error: %d\n", httpCode);
-      http.end();
-      if (attempt < MAX_RETRIES) { delay(5000); continue; }
-      break;
-    }
-
-    int totalSize = http.getSize();
-    size_t updateSize = (totalSize > 0) ? totalSize : UPDATE_SIZE_UNKNOWN;
-
-    // Minimum size check: Valid ESP32 firmware binary is at least 100 KB
-    if (totalSize > 0 && totalSize < 102400) {
-      Serial.printf("OTA Aborted: Firmware file size suspiciously small (%d bytes). Minimum 100KB required.\n", totalSize);
-      http.end();
-      return;
-    }
-
-    if (totalSize <= 0) {
-      Serial.println("Using UPDATE_SIZE_UNKNOWN for chunked transfer.");
-    } else {
-      Serial.printf("Firmware size: %d bytes\n", totalSize);
-    }
-
-    if (!Update.begin(updateSize)) {
-      Serial.println("Error: Not enough space for OTA!");
-      http.end();
-      if (attempt < MAX_RETRIES) { delay(5000); continue; }
-      break;
-    }
-
-    WiFiClient* stream = http.getStreamPtr();
-    size_t written = 0;
-    uint8_t buff[1024];
-    unsigned long lastDataTime = millis();
-    const unsigned long INACTIVITY_TIMEOUT = 30000;
-    bool downloadOk = true;
-
-    while (http.connected() || stream->available() > 0) {
-      // Break if we already reached known size
-      if (totalSize > 0 && written >= (size_t)totalSize) break;
-
-      size_t available = stream->available();
-      if (available) {
-        int bytesRead = stream->readBytes(buff, min(available, sizeof(buff)));
-
-        // Security check: Verify ESP32 image magic byte (0xE9) on the very first chunk
-        if (written == 0) {
-          const uint8_t ESP_IMAGE_MAGIC = 0xE9;
-          if (bytesRead < 4 || buff[0] != ESP_IMAGE_MAGIC) {
-            Serial.printf("OTA Aborted: Invalid firmware header magic byte (0x%02X != 0x%02X). Not an ESP32 binary.\n",
-                          buff[0], ESP_IMAGE_MAGIC);
-            downloadOk = false;
-            break;
-          }
-        }
-
-        size_t bytesWritten = Update.write(buff, bytesRead);
-        if (bytesWritten != (size_t)bytesRead) {
-          downloadOk = false;
-          Serial.println("\nOTA Write Failed.");
-          break;
-        }
-        written += bytesWritten;
-        lastDataTime = millis();
-
-        if (written % 102400 < 1024) {
-          Serial.printf("  OTA progress: %d bytes written...\n", written);
-        }
-      } else {
-        if (millis() - lastDataTime > INACTIVITY_TIMEOUT) {
-          Serial.println("\nOTA stalled (30s timeout).");
-          downloadOk = false;
-          break;
-        }
-        delay(1); // Yield to system scheduler to prevent watchdog resets
-      }
-    }
-
-    if (downloadOk && written > 0) {
-      if (Update.end(true)) {
-        Serial.printf("\nOTA Success! %d bytes written. Rebooting...\n", written);
-        if (mqttClient.connected()) {
-          mqttClient.publish(statusTopicPub.c_str(), "OTA_SUCCESS");
-          mqttClient.loop();
-          delay(500);
-        }
-        delay(1000);
-        ESP.restart();
-      } else {
-        Serial.printf("OTA verify failed. Error: %d\n", Update.getError());
-      }
-    } else {
-      Update.abort();
-      Serial.printf("OTA download failed. Written: %d bytes\n", written);
-    }
-
-    http.end();
-    if (attempt < MAX_RETRIES) { delay(5000); }
-  }
-
-  Serial.println("OTA FAILED after all attempts.");
-  if (mqttClient.connected()) {
-    mqttClient.publish(statusTopicPub.c_str(), "OTA_FAILED");
-    mqttClient.loop();
   }
 }

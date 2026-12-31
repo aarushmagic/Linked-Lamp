@@ -130,18 +130,21 @@ function selectLamp(number) {
     matches = [];
     el("Saved").textContent = "";
     el("Delete").hidden = true;
-    const topic = buildAccountTopic(account.delim, account.mqttUser, account.myDeviceId, "calibration");
+    const topic = lampTopic(account, account.myDeviceId, "calibration", account.myDeviceId + (target === 2 ? "2" : ""));
     link = new CalibrationLink(account.client, topic, target);
     run(query);
 }
 
 function statusChanged(topic, message) {
-    const secondary = topic === buildAccountSupTopic(account.delim, account.mqttUser, account.myDeviceId);
+    const id = account.myDeviceId + "2";
+    const secondary = topic === lampTopic(account, id, "status") ||
+        (!message.length && !account.hasMySupLamp &&
+         topic === buildAccountTopic(account.delim, account.mqttUser, id, "status", true));
     if (secondary) {
         targets();
         if (target === 2 && !account.hasMySupLamp) return closePage();
     }
-    const primary = topic === buildAccountTopic(account.delim, account.mqttUser, account.myDeviceId, "status");
+    const primary = topic === lampTopic(account, account.myDeviceId, "status");
     if ((target === 2 ? secondary : primary) && !message.toString().startsWith("ONLINE")) disconnected();
 }
 

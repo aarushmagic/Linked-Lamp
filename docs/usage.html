@@ -81,8 +81,8 @@
                             or link. If someone gifted you the lamp, ask them for your QR code or UID.
                     </li>
                     <li>
-                        <strong>Tap the lamp!</strong> Once both lamps are connected to Wi-Fi, try a single tap —
-                            the other lamp should light up in your color.
+                        <strong>Tap the lamp!</strong> Once everyone is connected to Wi-Fi, tap once.
+                        The other people’s lamps should light up in your color.
                     </li>
                 </ol>
             </div>
@@ -101,8 +101,8 @@
                     <tbody>
                         <tr>
                             <td>Single Tap</td>
-                            <td>Sends your default color to the other lamp. Your lamp briefly flashes the sent color for 1
-                            second as confirmation, then reverts to its previous state. <em>Paused during a shared session.</em></td>
+                            <td>Sends your default color to everyone else’s lamps. Your lamp flashes the sent color for
+                            one second, then returns to its previous state. <em>Paused during a shared session.</em></td>
                         </tr>
                         <tr>
                             <td>Double Tap</td>
@@ -141,10 +141,10 @@
                         Each lamp needs firmware 1.0.7 or later.</li>
                     <li><strong>Quick signals &amp; color cycles</strong> — quick-send "I Love You", "I Miss You", or create
                         your own single-color and multi-color animated sequences (up to 50 colors); drag to reorder your list</li>
-                    <li><strong>Share a signal</strong> — turn on <strong>Share with partner</strong> when creating or editing
-                        a Quick Signal and save. You can each arrange your list independently, while edits and deletions sync
-                        to both sides. Turn sharing off and save to keep the signal only on your list. Both apps receive preset
-                        data through MQTT, so avoid sensitive information in signal names.</li>
+                    <li><strong>Share a signal</strong> — turn on sharing when creating or editing a Quick Signal and save.
+                        Everyone can arrange their own list. Edits and deletions sync across the group.
+                        Turn sharing off and save to keep the signal only on your list. Avoid sensitive information
+                        in signal names because all dashboards receive preset data through MQTT.</li>
                     <li><strong>Change your default color</strong> — set the color sent when you physically tap the lamp</li>
                     <li><strong>Ambient mode</strong> — choose a solid color or an effect for a soft idle glow.
                         Ambient lighting pauses during Nighttime mode.</li>
@@ -158,8 +158,11 @@
                         set brightness to 0% to keep it off while you sleep</li>
                     <li><strong>Multiple lamps</strong> — check the status indicator at the top to see which lamps are online.
                         For each of your online lamps (firmware 1.0.7 or later), tap the touch icon next to its name to
-                        remotely toggle its touch sensor. Use <strong>My Groups</strong> to switch between lamp pairs or star
+                        remotely toggle its touch sensor. Use <strong>My Groups</strong> to switch between groups or star
                         a default group.</li>
+                    <li><strong>Group name</strong> — open any pair or group and tap
+                        <strong>Appearance</strong> in the top right. Enter a name to use in <strong>My Groups</strong>
+                        on this device. Clear the field to restore the default name.</li>
                     <li><strong>Appearance</strong> — tap the top-right icon to choose a Light, Dark, or System theme.
                         On a lamp’s <strong>Send</strong> screen, the same menu lets you choose its <strong>Lamp shape</strong>.
                         Each lamp starts with the Standard hexagon. This browser remembers your choice for each lamp
@@ -201,7 +204,7 @@
                 <p>
                     Tests start from factory colors and leave your saved calibration in place until you save.
                     If you leave the page or pause for two minutes, the lamp returns to normal. Calibration never sends
-                    a signal to your partner or changes the last received time.
+                    a signal to the group or changes the last received time.
                 </p>
             </div>
 
@@ -209,7 +212,7 @@
             <div class="usage-section">
                 <h2 id="connections">Connections</h2>
                 <p>
-                    Connections are shared live modes that light up both lamps together. To start one, open the
+                    Connections let everyone’s lamps light up in sync. To start a session, open the
                     <strong>Send</strong> tab in the web app and tap <strong>Connections</strong> next to
                     <strong>Quick signals</strong>.
                 </p>
@@ -223,19 +226,19 @@
                     <tbody>
                         <tr>
                             <td>Virtual Bonfire</td>
-                            <td>Lights both lamps with a synchronized, warm flickering campfire glow that slowly dies down over
-                                an hour. Either person can tap <strong>Add log</strong> in the app to flare the flames back up
-                                and reset the 60-minute timer. Tap <strong>Put out fire</strong> or double-tap either lamp to
+                            <td>Lights the group’s lamps with a warm, flickering campfire glow that fades over
+                                an hour. Anyone can tap <strong>Add log</strong> in the app to brighten the flames
+                                and reset the 60-minute timer. Tap <strong>Put out fire</strong> or double-tap any lamp to
                                 extinguish it.</td>
                         </tr>
                         <tr>
                             <td>Co-Pomodoro</td>
                             <td>Starts a shared focus timer so you can work or study together in sync. Pick a preset
                                 (<strong>Classic 25/5</strong>, <strong>Deep 50/10</strong>, or <strong>Sprint 15/5</strong>)
-                                or adjust the total, work, and break durations with the sliders. Both lamps glow steady
+                                or adjust the total, work, and break durations with the sliders. The lamps glow steady
                                 <strong>sapphire</strong> during focus time, gently pulse <strong>warm peach</strong> during
                                 breaks, and shimmer <strong>gold</strong> when you finish. Tap <strong>End session</strong> or
-                                double-tap either lamp to stop early.</td>
+                                double-tap any lamp to stop early.</td>
                         </tr>
                         <tr>
                             <td>Co-Breathe</td>
@@ -246,15 +249,14 @@
                                 and the lamps brighten. Breathe out as they close and dim. The light stays steady
                                 during holds. Each person can turn on <strong>Voice guidance</strong> on their own
                                 phone. Keep the app visible to hear the cues. Tap <strong>End session</strong> or
-                                double-tap either lamp to stop.</td>
+                                double-tap any lamp to stop.</td>
                         </tr>
                     </tbody>
                 </table>
                 <div class="tip-box">
-                    <strong>Good to know:</strong> Both lamps need to be <strong>online</strong> and <strong>not in Nighttime
-                    mode</strong> to start a Connection (if either lamp enters quiet hours, an active session ends
-                    automatically). Single taps are paused while a session runs, and closing and reopening the web app
-                    automatically resumes right where you are.
+                    Each person’s primary lamp must be <strong>online</strong> and outside <strong>Nighttime mode</strong>
+                    to start a Connection. Online second lamps join automatically. Single taps pause during a session.
+                    If a participating lamp enters quiet hours, the session ends for everyone.
                 </div>
             </div>
 
@@ -263,14 +265,17 @@
                 <h2 id="updates">Firmware updates</h2>
                 <p>
                     You can check for updates manually by opening the web app, going to <strong>Settings</strong> (which also
-                    displays your current firmware version), and tapping <strong>"Check for update"</strong>. The lamp does not
-                    perform any automatic updates or periodic update checks on its own.
+                    displays your current firmware version), and tapping <strong>Check for update</strong>.
+                    Bring every lamp running 1.x online and update it from the dashboard to get 2.0.0.
                 </p>
                 <p>
-                    Updates are downloaded over Wi-Fi and applied automatically, and the lamp reboots once finished. If a new
-                    version crashes or can't reconnect, the lamp automatically rolls back to the previous working version.
-                    When an update is available, have both people update their lamps so shared features like Connections stay
-                    in sync.
+                    From 2.0.0 onward, a second lamp that missed an update can catch up when it comes back online.
+                    If its primary runs a newer stable version, the second lamp waits until it’s idle, then installs
+                    the latest stable release over Wi-Fi. You can leave the app closed. Beta updates stay manual.
+                </p>
+                <p>
+                    Keep the lamp powered on while it downloads the update and restarts.
+                    Have everyone update their primary lamps so shared features like Connections stay in sync.
                 </p>
             </div>
 
@@ -360,13 +365,14 @@
                         </tr>
                         <tr>
                             <td>Other lamp doesn't light up</td>
-                            <td>Make sure both lamps are online (check the status indicator at the top of the web app), not in
-                                Nighttime mode at 0% brightness, and outside a shared session. Double-tap to end a session.</td>
+                            <td>Check the status indicator in the app. Make sure the sending and receiving lamps are online
+                                and the receiving lamp’s Nighttime brightness is above 0% during quiet hours.
+                                Double-tap any lamp to end an active session.</td>
                         </tr>
                         <tr>
                             <td>Can't start a shared session</td>
-                            <td>Both lamps must be online and neither lamp can currently be in Nighttime mode. Also make sure
-                                both lamps are updated to the latest firmware in Settings.</td>
+                            <td>Check that each person’s primary lamp is online and outside Nighttime mode.
+                                Check for firmware updates in Settings.</td>
                         </tr>
                         <tr>
                             <td>Touch sensor isn't responding</td>

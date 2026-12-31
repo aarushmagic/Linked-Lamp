@@ -24,9 +24,9 @@
     <link rel="apple-touch-icon" href="../images/pwa-icon-dark.png">
     <link rel="icon" type="image/png" href="../images/logo.png">
 
-    <link rel="stylesheet" href="style.css?v=22">
+    <link rel="stylesheet" href="style.css?v=2.0.0">
     <link rel="stylesheet" href="calibration.css?v=4">
-    <script src="theme.js?v=11"></script>
+    <script src="theme.js?v=2.0.0-2"></script>
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -43,7 +43,7 @@
     <script src="https://unpkg.com/html5-qrcode"></script>
 
     <!-- Firmware Version Manifest -->
-    <script src="../flash/version.js?v=1.0.8"></script>
+    <script src="../flash/version.js?v=2.0.0"></script>
 </head>
 
 <body>
@@ -271,7 +271,7 @@
                                 <span id="signalSubtitle" aria-live="polite">Tap to send a signal</span>
                             </span>
                         </button>
-                        <p class="last-received"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-history"/></svg><span id="lastTapDisplay">No signals received yet</span></p>
+                        <button id="tapHistoryButton" type="button" class="last-received" aria-haspopup="dialog" onclick="showTapHistory()" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-history"/></svg><span id="lastTapDisplay">No signals received yet</span></button>
                         <button id="btnLampOff" class="icon-btn" type="button" onclick="turnOffMyLamps()" aria-label="Turn off my lamp" title="Turn off my lamp — stop the current signal and resume ambient lighting if enabled">
                             <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-power"/></svg>
                             <span aria-live="polite">Turn off my lamp</span>
@@ -295,7 +295,7 @@
                     <canvas id="bonfireCanvas" class="bonfire-scene" width="800" height="520" aria-hidden="true"></canvas>
                     <div class="bonfire-info-area">
                         <h3 id="bonfireHeading" class="bonfire-heading">Virtual Bonfire</h3>
-                        <p id="bonfireSubheading" class="desc">Both lamps are glowing together.</p>
+                        <p id="bonfireSubheading" class="desc">Sharing a fire together.</p>
                         <p id="bonfireStatusLine" class="bonfire-status-line">
                             <span id="bonfireTimerText">Fire dies in 60:00</span>
                             <span class="status-sep">&bull;</span>
@@ -323,7 +323,7 @@
                     </div>
                     <div class="pomodoro-info-area">
                         <h3 id="pomodoroHeading" class="pomodoro-heading">Focus Time</h3>
-                        <p id="pomodoroSubheading" class="desc">Focusing together with your partner.</p>
+                        <p id="pomodoroSubheading" class="desc">Focusing together.</p>
                         <p id="pomodoroStatusLine" class="pomodoro-status-line">
                             <span id="pomodoroTotalText">60:00 left total</span>
                             <span class="status-sep">&bull;</span>
@@ -338,7 +338,7 @@
                             <span>End session</span>
                         </button>
                     </div>
-                    <p class="desc pomodoro-hint">Double-tap either lamp or tap End session to stop.</p>
+                    <p class="desc pomodoro-hint">Double-tap any lamp to stop the timer for everyone.</p>
                 </div>
 
                 <div id="partnerBreatheContainer" class="pomodoro-view-container" hidden>
@@ -360,7 +360,7 @@
                             End session
                         </button>
                     </div>
-                    <p class="desc pomodoro-hint">You can also double-tap either lamp to stop.</p>
+                    <p class="desc pomodoro-hint">Double-tap any lamp to end the session for everyone.</p>
                 </div>
             </div>
 
@@ -510,6 +510,8 @@
                     </button>
                 </div>
 
+                <button type="button" class="group-setup-link" aria-haspopup="dialog" onclick="openGroupSetup()">Group setup</button>
+
                 <!-- Firmware Version Footer Text (when up to date) -->
                 <p id="fwVersionFooterText" class="desc text-center" style="text-align: center; margin-top: 20px; margin-bottom: 10px; font-size: 0.82rem; opacity: 0.7; display: none;"></p>
             </div>
@@ -574,6 +576,42 @@
         </nav>
     </div>
 
+    <dialog id="tapHistory" class="timepicker-modal group-dialog" aria-labelledby="historyTitle">
+        <div class="theme-header">
+            <h2 id="historyTitle">Last received</h2>
+            <button class="icon-btn" type="button" aria-label="Close" onclick="this.closest('dialog').close()">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <dl id="tapHistoryList"></dl>
+    </dialog>
+
+    <dialog id="upgradePrompt" class="timepicker-modal group-dialog" aria-labelledby="upgradeTitle">
+        <h2 id="upgradeTitle">Update your lamps</h2>
+        <p>Update <strong id="upgradeGroup"></strong> to <span id="upgradeVersion"></span> for group signals and delivery confirmations. Bring both of your lamps online if you have two. They’ll restart during the update.</p>
+        <p id="upgradeAccess" hidden>If you manage your own broker permissions, allow access to <code>&lt;username&gt;/linkedlamp/#</code> before updating. <a href="../faq.html#faq-mqtt-broker" target="_blank" rel="noopener">Broker setup</a></p>
+        <div class="form-actions">
+            <button class="action-btn secondary-btn" type="button" onclick="this.closest('dialog').close()">Later</button>
+            <button class="action-btn primary-btn" type="button" onclick="triggerUpdate(firmwareChannel(getActiveAccountUid()).targetVersion)">Update now</button>
+        </div>
+    </dialog>
+
+    <dialog id="groupSetup" class="timepicker-modal group-dialog" aria-labelledby="groupTitle">
+        <div class="theme-header">
+            <h2 id="groupTitle">Group setup</h2>
+            <button class="icon-btn" type="button" aria-label="Close" onclick="this.closest('dialog').close()">
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg>
+            </button>
+        </div>
+        <p>Up to five people can share a group. Update existing lamps first. Give each person a different letter from A to E. Use the same letter for their second lamp.</p>
+        <p>To add someone, enter the group’s MQTT details in the <a href="../setup-software.html" target="_blank" rel="noopener">web flasher</a> and choose Add person. Use the same letter below to copy their link again.</p>
+        <label class="appearance-field">Member’s lamp ID
+            <span class="appearance-control"><select id="groupMember"></select></span>
+        </label>
+        <p>This link contains the group’s login details. Only share it privately with someone you trust.</p>
+        <button class="action-btn primary-btn" type="button" onclick="copyMemberLink()">Copy dashboard link</button>
+    </dialog>
+
     <dialog id="themeDialog" aria-labelledby="themeTitle">
         <div class="theme-header">
             <h2 id="themeTitle">Appearance</h2>
@@ -606,6 +644,11 @@
                 </select>
                 <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-description"/></svg>
             </span>
+        </label>
+        <label class="appearance-field" id="groupNameField" for="groupName" hidden>
+            Group name
+            <input type="text" id="groupName" maxlength="48" autocomplete="off" enterkeyhint="done" aria-describedby="groupNameHint">
+            <span id="groupNameHint" class="desc">Saved on this device. Leave blank to use the default name.</span>
         </label>
         <a href="#calibration" id="calibrationLink" hidden>Color calibrate your lamp</a>
     </dialog>
@@ -1128,11 +1171,11 @@
         </div>
     </dialog>
 
-    <script src="preset-sharing.js?v=2"></script>
+    <script src="preset-sharing.js?v=2.0.0"></script>
     <script src="lamp-scenes.js?v=4"></script>
-    <script src="script.js?v=24"></script>
-    <script src="breathe.js?v=4"></script>
-    <script type="module" src="calibration.js?v=7"></script>
+    <script src="script.js?v=2.0.0-3"></script>
+    <script src="breathe.js?v=2.0.0"></script>
+    <script type="module" src="calibration.js?v=2.0.0-2"></script>
 </body>
 
 </html>

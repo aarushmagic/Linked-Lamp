@@ -1,8 +1,7 @@
 /**
  * Linked Lamp — Browser Flasher Module
  * * Uses esptool-js and Web Serial API to flash ESP32 directly from the browser.
- * Handles fetching binaries, patching the LittleFS image with custom config, 
- * and flashing all partitions in one operation.
+ * Writes the selected firmware, then sends this lamp's config over serial.
  * * Requires: Chrome 89+ or Edge 89+ (Web Serial API support)
  * * License: GNU GPLv3
  */
@@ -13,7 +12,6 @@ const FLASH_OFFSETS = {
     PARTITIONS: 0x8000,
     BOOT_APP0: 0xE000,
     FIRMWARE: 0x10000,
-    LITTLEFS: 0x3D0000,
 };
 
 // Binary asset locations
@@ -24,11 +22,7 @@ const BINARY_FILES = {
     boot_app0: BINARY_BASE + "boot_app0.bin",
     firmware_pcb: BINARY_BASE + "firmware.bin",
     firmware_neopixel: BINARY_BASE + "firmware-neo.bin",
-    littlefs: BINARY_BASE + "littlefs_template.bin",
 };
-
-// LittleFS partition size (from min_spiffs.csv: 0x20000 = 128KB)
-const LITTLEFS_PARTITION_SIZE = 0x20000;
 
 function isWebSerialSupported() {
     return "serial" in navigator;
@@ -43,7 +37,7 @@ async function fetchBinary(url) {
     return new Uint8Array(buffer);
 }
 
-function generateConfigJSON(deviceId, mqttServer, mqttPort, mqttUser, mqttPass, ownerName, delimiter) {
+function generateConfigJSON(deviceId, mqttServer, mqttPort, mqttUser, mqttPass, ownerName, delimiter, legacyPair = false) {
     const config = {
         device_id: deviceId,
         mqtt_server: mqttServer,
@@ -54,6 +48,7 @@ function generateConfigJSON(deviceId, mqttServer, mqttPort, mqttUser, mqttPass, 
         ota_url: "https://www.linkedlamp.com"
     };
     if (ownerName) config.owner_name = ownerName;
+    if (legacyPair && (deviceId === "A" || deviceId === "B")) config.legacy_pair = true;
     return JSON.stringify(config, null, 2);
 }
 
@@ -76,7 +71,8 @@ async function flashESP32(config, onLog, onProgress) {
     const ESPLoader = esptoolMod.ESPLoader;
     const Transport = esptoolMod.Transport;
 
-    const fwVersion = (typeof window !== "undefined" && window.LINKED_LAMP_VERSIONS && window.LINKED_LAMP_VERSIONS.stable) ? ` v${window.LINKED_LAMP_VERSIONS.stable}` : "";
+    const version = window.LINKED_LAMP_VERSIONS?.stable;
+    const fwVersion = version ? " v" + version : "";
 
     onLog(`Fetching firmware${fwVersion} binaries...`);
     onProgress(5);
@@ -87,7 +83,7 @@ async function flashESP32(config, onLog, onProgress) {
         fetchBinary(BINARY_FILES.bootloader),
         fetchBinary(BINARY_FILES.partitions),
         fetchBinary(BINARY_FILES.boot_app0),
-        fetchBinary(firmwareUrl),
+        fetchBinary(firmwareUrl + (version ? "?v=" + encodeURIComponent(version) : "")),
     ]);
 
     // Bootloader binary patch: overrides esptool-js defaults to force DIO/40MHz
@@ -203,21 +199,22 @@ async function flashESP32(config, onLog, onProgress) {
         config.mqttUser,
         config.mqttPass,
         config.ownerName,
-        config.delimiter
+        config.delimiter,
+        config.legacyPair
     );
 
+    let reader, writer, readLoop, isReading = true;
     try {
-        const reader = port.readable.getReader();
-        const writer = port.writable.getWriter();
+        reader = port.readable.getReader();
+        writer = port.writable.getWriter();
         const encoder = new TextEncoder();
         const decoder = new TextDecoder();
 
-        let isReading = true;
         let readBuffer = "";
         const allReceivedLines = [];
         const lineListeners = new Set();
 
-        const readLoop = (async () => {
+        readLoop = (async () => {
             while (isReading) {
                 try {
                     const { value, done } = await reader.read();
@@ -228,7 +225,8 @@ async function flashESP32(config, onLog, onProgress) {
                         readBuffer = lines.pop();
                         for (const rawLine of lines) {
                             const trimmed = rawLine.trim();
-                            if (trimmed) {
+                            // A reflash can echo SET_CONFIG with the broker password.
+                            if (trimmed && !trimmed.includes('"mqtt_pass"')) {
                                 onLog("ESP32: " + trimmed);
                                 allReceivedLines.push(trimmed);
                                 for (const listener of lineListeners) {
@@ -244,7 +242,13 @@ async function flashESP32(config, onLog, onProgress) {
         })();
 
         const writeLine = async (line) => {
-            await writer.write(encoder.encode(line + "\n"));
+            // Fresh boards read a single byte per 10 ms during SEND_CONFIG.
+            // Pace long names and credentials so the serial RX buffer can drain.
+            const bytes = encoder.encode(line + "\n");
+            for (let offset = 0; offset < bytes.length; offset += 240) {
+                if (offset) await sleep(2600);
+                await writer.write(bytes.subarray(offset, offset + 240));
+            }
         };
 
         const waitForLine = (predicate, timeoutMs, startIndex = 0) => {
@@ -297,7 +301,6 @@ async function flashESP32(config, onLog, onProgress) {
 
         onProgress(85);
         let configSaved = false;
-        let configSent = false;
         const compactJson = JSON.stringify(JSON.parse(configJson));
 
         // Step 1: Check if ESP32 directly requests config (SEND_CONFIG) within 5 seconds
@@ -312,10 +315,9 @@ async function flashESP32(config, onLog, onProgress) {
             onProgress(90);
             const sendIdx = allReceivedLines.length;
             await writeLine(compactJson);
-            configSent = true;
 
             const saveConfirmation = await waitForLine(
-                line => line.includes("CONFIG_SAVED") || line.includes("Config received and saved") || line.includes("MQTT Server:"),
+                line => line === "CONFIG_SAVED" || line.includes("Config received and saved"),
                 8000,
                 sendIdx
             );
@@ -370,10 +372,9 @@ async function flashESP32(config, onLog, onProgress) {
                 onProgress(90);
                 const sendIdx = allReceivedLines.length;
                 await writeLine(compactJson);
-                configSent = true;
 
                 const saveConf = await waitForLine(
-                    line => line.includes("CONFIG_SAVED") || line.includes("Config received and saved") || line.includes("MQTT Server:"),
+                    line => line === "CONFIG_SAVED" || line.includes("Config received and saved"),
                     8000,
                     sendIdx
                 );
@@ -395,7 +396,6 @@ async function flashESP32(config, onLog, onProgress) {
 
                 // Send SET_CONFIG: (supported by both existing and updated firmware)
                 await writeLine("SET_CONFIG:" + compactJson);
-                configSent = true;
 
                 let cmdConf = await waitForLine(isCmdConfirmation, 12000, cmdIdx);
 
@@ -419,13 +419,6 @@ async function flashESP32(config, onLog, onProgress) {
             }
         }
 
-        // Cleanup stream reader and writer cleanly
-        isReading = false;
-        try { await reader.cancel(); } catch (e) { }
-        try { await readLoop; } catch (e) { }
-        try { reader.releaseLock(); } catch (e) { }
-        try { writer.releaseLock(); } catch (e) { }
-
         if (configSaved) {
             onProgress(100);
             onLog("✓ Done! Firmware flashed and config saved successfully.");
@@ -437,6 +430,12 @@ async function flashESP32(config, onLog, onProgress) {
         }
 
     } finally {
+        // Release both locks even when a USB write fails mid-configuration.
+        isReading = false;
+        try { await reader?.cancel(); } catch (e) { }
+        try { await readLoop; } catch (e) { }
+        try { reader?.releaseLock(); } catch (e) { }
+        try { writer?.releaseLock(); } catch (e) { }
         try {
             await port.close();
         } catch (e) { }

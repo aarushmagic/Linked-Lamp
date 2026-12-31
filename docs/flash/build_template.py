@@ -14,6 +14,7 @@ Usage:
 """
 
 import shutil
+import hashlib
 import os
 import sys
 import json
@@ -77,6 +78,7 @@ def load_version_info():
                 return {
                     "stable": data.get("stable", "1.0.0"),
                     "beta": data.get("beta", None),
+                    "images": data.get("images", {}),
                     "lastUpdated": data.get("lastUpdated", datetime.datetime.now(datetime.timezone.utc).isoformat())
                 }
         except Exception as e:
@@ -360,7 +362,7 @@ def copy_artifacts(is_beta=False, beta_version=None):
         if not os.path.isdir(BUILD_DIR):
             print(f"  ✗ ERROR: Build directory not found: {BUILD_DIR}")
             print(f"    Please run 'pio run' in the firmware/{hw}/ directory first.")
-            continue
+            sys.exit(1)
 
         if is_beta:
             # Beta releases only output the beta firmware binaries for OTA
@@ -392,7 +394,7 @@ def copy_artifacts(is_beta=False, beta_version=None):
                 size_kb = os.path.getsize(dest_path) / 1024
                 print(f"  ✓ {dest_name} ({size_kb:.1f} KB)")
             else:
-                print(f"  ✗ {dest_name} — source not found: {src_path}")
+                sys.exit(f"Missing {dest_name} source: {src_path}")
 
         if not is_beta:
             littlefs_src = os.path.join(BUILD_DIR, "littlefs.bin")
@@ -436,8 +438,7 @@ def main():
     print(f"\n📦 Target Firmware Version for this build: v{active_v}")
     print("-" * 50)
 
-    # Save version files
-    save_version_info(version_info)
+    # Publish release metadata only once both images have built successfully.
     write_cpp_version_headers(active_v, is_b, b_num, maj, min_v, pat)
 
     # Step 2: Compile firmware
@@ -447,6 +448,15 @@ def main():
 
     # Step 3: Copy build artifacts
     copy_artifacts(is_beta=is_b, beta_version=version_info.get("beta"))
+    if not is_b:
+        version_info["images"] = {}
+        for board, filename in (("pcb", "firmware.bin"), ("neopixel", "firmware-neo.bin")):
+            with open(os.path.join(FLASH_DIR, filename), "rb") as image:
+                data = image.read()
+            version_info["images"][board] = {
+                "size": len(data), "sha256": hashlib.sha256(data).hexdigest()
+            }
+    save_version_info(version_info)
 
     print("\n" + "=" * 50)
     print(f"Done! Files and binaries are ready in docs/flash/ (v{active_v})")

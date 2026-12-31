@@ -95,7 +95,7 @@
         const helveticaBoldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
         /* ── 1. User name ── */
-        _drawUserName(page, userName, helveticaBoldFont);
+        await _drawUserName(page, pdfDoc, userName, helveticaBoldFont);
 
         /* ── 2. UID in grey box ── */
         _drawUID(page, uid, courierFont);
@@ -113,7 +113,7 @@
     // =========================================================================
 
     /** White-out existing "User:" label and redraw "User: <name>" */
-    function _drawUserName(page, name, font) {
+    async function _drawUserName(page, pdfDoc, name, font) {
         const { rgb, degrees } = PDFLib;
         const cfg = LAYOUT.userName;
         const cr  = cfg.clearRect;
@@ -126,17 +126,36 @@
 
         // Re-draw with name centered
         const fullText = 'User: ' + name;
-        const textW = font.widthOfTextAtSize(fullText, cfg.fontSize);
-        
+        const supported = new Set(font.getCharacterSet());
+        if ([...fullText].some(c => !supported.has(c.codePointAt(0)))) {
+            // Standard PDF Helvetica lacks many alphabets. Let the browser
+            // render the name locally with its system fonts in that case.
+            const canvas = document.createElement('canvas');
+            canvas.width = cr.width * 4;
+            canvas.height = cr.height * 4;
+            const ctx = canvas.getContext('2d');
+            ctx.font = 'bold ' + (cfg.fontSize * 4) + 'px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(fullText, canvas.width / 2, canvas.height / 2, canvas.width - 16);
+            page.drawImage(await pdfDoc.embedPng(canvas.toDataURL()), {
+                x: cfg.centerX + cr.width / 2, y: cfg.centerY + cr.height / 2,
+                width: cr.width, height: cr.height, rotate: degrees(180),
+            });
+            return;
+        }
+        const size = Math.min(cfg.fontSize, (cr.width - 4) / font.widthOfTextAtSize(fullText, 1));
+        const textW = font.widthOfTextAtSize(fullText, size);
+
         // 180° rotation anchor is top-right, so x = centerX + width / 2
         // For vertical center, visual top is the anchor, so y = centerY + height / 2.
         // Approximate text height is 0.7 * fontSize
-        const textH = cfg.fontSize * 0.7;
+        const textH = size * 0.7;
 
         page.drawText(fullText, {
             x: cfg.centerX + textW / 2,
             y: cfg.centerY + textH / 2,
-            size: cfg.fontSize,
+            size,
             font: font,
             color: rgb(0, 0, 0),
             rotate: degrees(180),
@@ -209,7 +228,7 @@
         const { rgb, degrees } = PDFLib;
         const cfg = LAYOUT.qrCode;
 
-        var url = 'https://www.linkedlamp.com/my/index.html?uid=' + uid;
+        var url = 'https://www.linkedlamp.com/my/#uid=' + uid;
 
         // ── render QR to a PNG via <canvas> ──
         var pngBytes = _renderQRtoPNG(url);

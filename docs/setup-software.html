@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="landing.css">
     <link rel="stylesheet" href="guides.css">
     <script src="site.js" defer></script>
-    <link rel="stylesheet" href="tools.css">
+    <link rel="stylesheet" href="tools.css?v=2.0.0">
 </head>
 <body class="setup-software">
     <a href="#main" class="skip">Skip to content</a>
@@ -45,18 +45,18 @@
         </nav>
         <article class="setup-container">
             <h1>Flash the firmware</h1>
-            <div class="browser-banner" id="browserBanner" style="display: none;">
+            <div class="browser-banner" id="browserBanner" hidden>
                 <div>
                     <strong>Manual setup</strong>
                     <p>This browser doesn’t support Web Serial. Follow the PlatformIO steps below or open this page in desktop Chrome or Edge to flash over USB.</p>
                 </div>
             </div>
             <div class="stepper" id="stepperContainer" role="list" aria-label="Firmware setup progress"></div>
-            <div class="setup-card active" id="step-1">
+            <form class="setup-card active" id="step-broker" autocomplete="off">
                 <h2>MQTT connection</h2>
-                <p>Both lamps use the same broker to exchange colors. Your browser checks the connection and looks for existing lamp names.</p>
+                <p>Start with two people and add up to five in total. To add someone later, enter the same MQTT details and we’ll look for your existing lamps.</p>
                 <div class="form-group">
-                    <div class="field-title"><label for="in_mqtt_url">Broker URL</label><button class="info-toggle" type="button" aria-label="About Broker URL" aria-controls="mqttInfoBox" aria-expanded="false" onclick="toggleHelp(this)">?</button></div>
+                    <div class="field-title"><label for="in_mqtt_url">Broker URL</label><button class="info-toggle" type="button" aria-label="About Broker URL" aria-controls="mqttInfoBox" aria-expanded="false">?</button></div>
                     <div class="alert-box" id="mqttInfoBox" style="display: none;">
                         <strong>Choosing a broker</strong><br>
                         Create a broker and login credentials with
@@ -64,17 +64,17 @@
                         or host your own with <a href="https://mosquitto.org/" target="_blank">Eclipse Mosquitto</a>.
                         <a href="faq.html#faq-mqtt-broker" target="_blank">Compare broker options</a>.
                     </div>
-                    <input type="text" id="in_mqtt_url" placeholder="broker.example.com" spellcheck="false">
+                    <input type="text" id="in_mqtt_url" required placeholder="broker.example.com" spellcheck="false">
                 </div>
                 <div class="credentials">
                     <div class="form-group">
                         <div class="field-title"><label for="in_mqtt_user">MQTT username</label></div>
-                        <input type="text" id="in_mqtt_user" placeholder="Username" spellcheck="false">
+                        <input type="text" id="in_mqtt_user" required placeholder="Username" spellcheck="false">
                     </div>
                     <div class="form-group">
                         <div class="field-title"><label for="in_mqtt_pw">MQTT password</label></div>
-                        <div class="secret"><input type="password" autocomplete="off" id="in_mqtt_pw" placeholder="Password" spellcheck="false">
-                            <button type="button" onclick="revealPassword(this)">Show</button>
+                        <div class="secret"><input type="password" autocomplete="off" id="in_mqtt_pw" required placeholder="Password" spellcheck="false">
+                            <button type="button" id="showPassword">Show</button>
                         </div>
                     </div>
                 </div>
@@ -83,17 +83,17 @@
                     <summary>Advanced settings <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
                     <div id="advancedSettingsContent">
                         <div class="form-group">
-                            <div class="field-title"><label for="in_mqtt_port">MQTT port</label><button class="info-toggle" type="button" aria-label="About MQTT port" aria-controls="mqttPortInfoBox" aria-expanded="false" onclick="toggleHelp(this)">?</button></div>
+                            <div class="field-title"><label for="in_mqtt_port">MQTT port</label><button class="info-toggle" type="button" aria-label="About MQTT port" aria-controls="mqttPortInfoBox" aria-expanded="false">?</button></div>
                             <div class="alert-box" id="mqttPortInfoBox" style="display: none;">
                                 <strong>MQTT Port</strong><br>
                                 <span>
                                     The network port used by the physical lamps to connect to the MQTT broker using raw
                                     TCP/TLS sockets. Default is <strong>8883</strong> (the standard secure MQTT port).
                                 </span></div>
-                            <input type="number" value="8883" id="in_mqtt_port" placeholder="8883" spellcheck="false">
+                            <input type="number" min="1" max="65535" value="8883" id="in_mqtt_port" placeholder="8883" spellcheck="false">
                         </div>
                         <div class="form-group">
-                            <div class="field-title"><label for="in_ws_url">WebSocket URL</label><button class="info-toggle" type="button" aria-label="About WebSocket URL" aria-controls="wsUrlInfoBox" aria-expanded="false" onclick="toggleHelp(this)">?</button></div>
+                            <div class="field-title"><label for="in_ws_url">WebSocket URL</label><button class="info-toggle" type="button" aria-label="About WebSocket URL" aria-controls="wsUrlInfoBox" aria-expanded="false">?</button></div>
                             <div class="alert-box" id="wsUrlInfoBox" style="display: none;">
                                 <strong>Websockets URL</strong><br>
                                 <span>
@@ -104,7 +104,7 @@
                             <input type="text" id="in_ws_url" placeholder="broker.example.com" spellcheck="false">
                         </div>
                         <div class="form-group">
-                            <div class="field-title"><label for="in_ws_port">WebSocket port</label><button class="info-toggle" type="button" aria-label="About WebSocket port" aria-controls="wsPortInfoBox" aria-expanded="false" onclick="toggleHelp(this)">?</button></div>
+                            <div class="field-title"><label for="in_ws_port">WebSocket port</label><button class="info-toggle" type="button" aria-label="About WebSocket port" aria-controls="wsPortInfoBox" aria-expanded="false">?</button></div>
                             <div class="alert-box" id="wsPortInfoBox" style="display: none;">
                                 <strong>Websockets Port</strong><br>
                                 <span>
@@ -113,11 +113,11 @@
                                     <strong>8084</strong> or
                                     <strong>443</strong>.
                                 </span></div>
-                            <input type="number" value="8084" id="in_ws_port" placeholder="8084" spellcheck="false">
+                            <input type="number" min="1" max="65535" value="8084" id="in_ws_port" placeholder="8084" spellcheck="false">
                         </div>
                         <div class="topic">
-                            <div class="field-title">Topic delimiter <button class="info-toggle" type="button" aria-label="About topic delimiters" aria-controls="delimInfoBox" aria-expanded="false" onclick="toggleHelp(this)">?</button></div>
-                            <button type="button" class="delimiter" aria-label="Use underscore delimiter" aria-pressed="false" onclick="toggleDelimiterSelection()">
+                            <div class="field-title">Topic delimiter <button class="info-toggle" type="button" aria-label="About topic delimiters" aria-controls="delimInfoBox" aria-expanded="false">?</button></div>
+                            <button type="button" class="delimiter" aria-label="Use underscore delimiter" aria-pressed="false">
                                 <span id="delimiterToggleBg"></span>
                                 <span id="delimiterOptSlash">/</span>
                                 <span id="delimiterOptUnderscore">_</span>
@@ -134,360 +134,130 @@
                             </span></div>
                     </div>
                 </details>
+                <p id="brokerError" class="error" role="alert" hidden></p>
                 <div class="step-actions">
                     <a href="setup-assembly.html" class="text-link"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Assembly</a>
-                    <button class="btn primary-btn" onclick="goToNextFromDetails()">Next <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+                    <button class="btn primary-btn" id="checkBroker">Continue <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
                 </div>
-            </div>
+            </form>
 
-            <!-- ====== CHROME PATH: Flash Lamp A ====== -->
-            <div class="setup-card" id="step-flash-a">
-                <div class="flash-section">
-
-                    <h2>Flash <span id="flash_name1">Lamp A</span></h2>
-                    <p>Connect the first ESP32 to your computer via USB.</p>
-                    <div class="fw-version-badge-container">
-                        <span class="fw-version-badge">Firmware <strong class="flasherFwVersionText">v1.0.0</strong>
-                        </span>
-                    </div>
-
-                    <div role="status" id="mqttStatusNoticeA" style="display: none;">
-                        <span id="mqttStatusBadgeA"></span>
-                    </div>
-
-                    <!-- Owner name prompt (shown only when MQTT couldn't retrieve the name) -->
-                    <div class="form-group" id="namePromptA" style="display: none;">
-                        <label for="in_owner_name_a">Who will use this lamp?</label>
-                        <div>
-                            <input type="text" id="in_owner_name_a" placeholder="e.g. Alice">
-                            <button class="btn primary-btn" onclick="confirmName('A')">Confirm</button>
-                        </div>
-                    </div>
-
-                    <div id="flashInstructionsA" style="display: none;">
-                        <div class="hardware-choices">
-                            <strong>Hardware type</strong>
-                            <div>
-                                <label><input type="radio" name="hwTypeA" value="pcb" checked> PCB
-                                (Individual LEDs)</label>
-                                <label><input type="radio" name="hwTypeA" value="neopixel">
-                                    NeoPixel
-                                Ring</label>
-                            </div>
-                        </div>
-
-                        <p>Click the button below to flash the firmware and your personal configuration in one go.</p>
-
-                        <div class="tip-box">
-                            <strong>Tip:</strong> Depending on your ESP32 board, if the progress bar gets stuck at 15%,
-                                press
-                            and hold the <strong>BOOT</strong> button on the ESP32 and let go once the bar starts to rise
-                        </div>
-
-                        <button class="flash-btn" id="btnFlashA" onclick="startFlash('A')">
-                            Connect & Flash
-                        </button>
-                    </div>
-
-                    <div class="usb-help-banner" role="alert" id="usbHelpA">
-                        <p>
-                            <strong>Don't see your ESP32 in the list?</strong><br>
-                                This usually means the USB cable is charge-only (no data), or the correct drivers
-                            aren't installed. <a href="faq.html#faq-usb-not-detected" target="_blank">See how to fix
-                            this →</a>
-                        </p>
-                    </div>
-
-                    <div class="flash-progress" id="progressA">
-                        <div class="progress-percent" id="percentA">0%</div>
-                        <div class="progress-bar-track">
-                            <div class="progress-bar-fill" id="barA"></div>
-                        </div>
-                        <div class="flash-log" role="log" id="logA"></div>
-                    </div>
-
-                    <div class="flash-success" role="status" id="successA">
-                        <h3>Lamp A flashed successfully</h3>
-                        <p>Unplug this ESP32. Now connect the second one.</p>
-                    </div>
+            <form class="setup-card" id="step-people">
+                <div class="group-heading">
+                    <h2>Who’s in your group?</h2>
+                    <span class="hint" id="groupCount" aria-live="polite"></span>
                 </div>
+                <p id="groupIntro"></p>
+                <p class="browser-warning" id="scanWarning" hidden>Some lamps may be missing. Mark any letters already in use below before adding someone.</p>
+                <p class="browser-warning" id="upgradeNotice" hidden>Some lamps still use older firmware. Update them in the <a href="my/" target="_blank" rel="noopener">dashboard</a> before adding a second lamp, replacing a board or inviting more people. If a lamp no longer works, remove its offline entry before setting up its replacement.</p>
 
+                <div id="people"></div>
+                <button type="button" class="text-link" id="addPerson">
+                    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add person
+                </button>
+                <p class="hint" id="existingHelp" hidden>Only select an existing person to reflash a lamp or add a second one. Each person can have two lamps. Bring the first online before adding the second.</p>
+                <details id="missing" class="advanced">
+                    <summary>Already set up lamps that aren’t listed? <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+                    <p>Mark their letters to keep them out of this setup. The first two people usually have A and B. You can check each letter in the dashboard under Group setup.</p>
+                    <div class="letter-choices" id="reservedLetters"></div>
+                </details>
                 <div class="step-actions">
-                    <button class="btn outline-btn" onclick="goToStep(1)">Back</button>
+                    <button type="button" class="btn outline-btn" id="backToBroker">Back</button>
+                    <button class="btn primary-btn" id="startSetup">Continue</button>
+                </div>
+            </form>
+
+            <section class="setup-card" id="step-flash">
+                <p class="flash-position" id="flashPosition"></p>
+                <h2 id="flashTitle"></h2>
+                <p id="plugIn"></p>
+                <div class="hardware-choices" id="hardware" role="radiogroup" aria-label="Hardware type">
+                    <strong>Hardware type</strong>
                     <div>
-                        <button class="btn primary-btn" id="btnNextAfterA" onclick="goToStep('flash-b')">Flash Lamp B
-                        →</button>
-                        <button class="skip-link" onclick="switchToManualPath('flash-a')">Switch to manual setup</button>
+                        <label><input type="radio" name="hwType" value="pcb" checked> PCB (individual LEDs)</label>
+                        <label><input type="radio" name="hwType" value="neopixel"> NeoPixel ring</label>
                     </div>
                 </div>
-            </div>
-
-            <!-- ====== CHROME PATH: Flash Lamp B ====== -->
-            <div class="setup-card" id="step-flash-b">
-                <div class="flash-section">
-
-                    <h2>Flash <span id="flash_name2">Lamp B</span></h2>
-                    <p>Disconnect Lamp A's ESP32 and connect the second ESP32 via USB.</p>
-                    <div class="fw-version-badge-container">
-                        <span class="fw-version-badge">Firmware <strong class="flasherFwVersionText">v1.0.0</strong>
-                        </span>
+                <div id="usbSetup">
+                    <div class="tip-box">If progress stops at 15%, hold the <strong>BOOT</strong> button on the ESP32 until the bar starts moving.</div>
+                    <button class="flash-btn" id="connectFlash">Connect &amp; flash</button>
+                    <div class="usb-help-banner" role="alert" id="usbHelp">
+                        <p><strong>Can’t find your ESP32?</strong> Check that the USB cable supports data and the correct drivers are installed. <a href="faq.html#faq-usb-not-detected" target="_blank" rel="noopener">USB troubleshooting</a></p>
                     </div>
-
-                    <div role="status" id="mqttStatusNoticeB" style="display: none;">
-                        <span id="mqttStatusBadgeB"></span>
+                    <div class="flash-progress" id="flashProgress">
+                        <div class="progress-percent" id="percent">0%</div>
+                        <div class="progress-bar-track"><div class="progress-bar-fill" id="bar"></div></div>
+                        <div class="flash-log" role="log" id="log"></div>
                     </div>
-
-                    <!-- Owner name prompt (shown only when MQTT couldn't retrieve the name) -->
-                    <div class="form-group" id="namePromptB" style="display: none;">
-                        <label for="in_owner_name_b">Who will use this lamp?</label>
-                        <div>
-                            <input type="text" id="in_owner_name_b" placeholder="e.g. Bob">
-                            <button class="btn primary-btn" onclick="confirmName('B')">Confirm</button>
-                        </div>
-                    </div>
-
-                    <div id="flashInstructionsB" style="display: none;">
-                        <div class="hardware-choices">
-                            <strong>Hardware type</strong>
-                            <div>
-                                <label><input type="radio" name="hwTypeB" value="pcb" checked> PCB
-                                (Individual LEDs)</label>
-                                <label><input type="radio" name="hwTypeB" value="neopixel">
-                                    NeoPixel
-                                Ring</label>
-                            </div>
-                        </div>
-
-                        <p>Click the button below to flash this lamp too.</p>
-
-                        <div class="tip-box">
-                            <strong>Tip:</strong> Depending on your ESP32 board, if the progress bar gets stuck at 15%,
-                                press
-                            and hold the <strong>BOOT</strong> button on the ESP32 and let go once the bar starts to rise
-                        </div>
-
-                        <button class="flash-btn" id="btnFlashB" onclick="startFlash('B')">
-                            Connect & Flash
-                        </button>
-                    </div>
-
-                    <div class="usb-help-banner" role="alert" id="usbHelpB">
-                        <p>
-                            <strong>Don't see your ESP32 in the list?</strong><br>
-                                This usually means the USB cable is charge-only (no data), or the correct drivers
-                            aren't installed. <a href="faq.html#faq-usb-not-detected" target="_blank">See how to fix
-                            this →</a>
-                        </p>
-                    </div>
-
-                    <div class="flash-progress" id="progressB">
-                        <div class="progress-percent" id="percentB">0%</div>
-                        <div class="progress-bar-track">
-                            <div class="progress-bar-fill" id="barB"></div>
-                        </div>
-                        <div class="flash-log" role="log" id="logB"></div>
-                    </div>
-
-                    <div class="flash-success" role="status" id="successB">
-                        <h3>Lamp B flashed successfully</h3>
-                        <p>Continue to get both dashboard IDs and manuals.</p>
+                    <div class="flash-success" role="status" id="success">
+                        <h3>Firmware and configuration saved</h3>
+                        <p id="unplug"></p>
                     </div>
                 </div>
-
+                <div id="manualSetup" hidden>
+                    <h3 class="manual-step">1. Open the firmware in PlatformIO</h3>
+                    <p>Install <a href="https://code.visualstudio.com/" target="_blank" rel="noopener">VS Code</a> and the <a href="https://platformio.org/" target="_blank" rel="noopener">PlatformIO extension</a>. On <a href="https://github.com/aarushmagic/Linked-Lamp" target="_blank" rel="noopener">GitHub</a>, choose <strong>Code → Download ZIP</strong> and extract it.</p>
+                    <p>In VS Code, choose <strong>File → Open Folder</strong> and open <code id="firmwareFolder"></code>. Wait for PlatformIO to finish installing its tools.</p>
+                    <h3 class="manual-step">2. Save this lamp’s configuration</h3>
+                    <p>In the firmware folder, create or replace <code>data/config.json</code> with the text below. Each person has a different file. Keep it private.</p>
+                    <pre><button class="copy-btn" id="copyConfig">Copy</button><code id="config"></code></pre>
+                    <h3 class="manual-step">3. Upload to the ESP32</h3>
+                    <p>Connect this lamp over USB. In the PlatformIO sidebar, choose <strong>esp32dev → Platform → Upload Filesystem Image</strong>. When that finishes, click <strong>Upload</strong> in the bottom bar to flash the firmware.</p>
+                    <div class="tip-box">If the upload stalls, hold <strong>BOOT</strong> until it starts. Wait for both uploads to say <strong>SUCCESS</strong>, then unplug this board.</div>
+                </div>
+                <p class="error" id="flashError" role="alert" hidden></p>
                 <div class="step-actions">
-                    <button class="btn outline-btn" onclick="goToStep('flash-a')">Back</button>
+                    <button class="btn outline-btn" id="backToPeople">Back to people</button>
                     <div>
-                        <button class="btn primary-btn" id="btnNextAfterB" onclick="goToStep('finish')">Next →</button>
-                        <button class="skip-link" onclick="switchToManualPath('flash-b')">Switch to manual setup</button>
+                        <button class="btn primary-btn" id="nextLamp" hidden></button>
+                        <button class="text-link" id="skipLamp">Skip for now</button>
+                        <button class="skip-link" id="switchPath">Switch to manual setup</button>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- ====== MANUAL PATH: Config A ====== -->
-            <div class="setup-card" id="step-config-a">
-                <h2>Configure <span id="display_name1">Lamp A</span></h2>
-
-                <div role="status" id="mqttStatusNoticeManualA" style="display: none;">
-                    <span id="mqttStatusBadgeManualA"></span>
-                </div>
-
-                <div class="form-group" id="namePromptManualA" style="display: none;">
-                    <label for="in_manual_owner_name_a">Who will use this lamp?</label>
-                    <div>
-                        <input type="text" id="in_manual_owner_name_a" placeholder="e.g. Alice">
-                        <button class="btn primary-btn" onclick="confirmManualName('A')">Confirm</button>
-                    </div>
-                </div>
-
-                <div id="flashInstructionsManualA" style="display: none;">
-                    <div class="alert-box">
-                        <h3>VS Code and PlatformIO</h3>
-                        <p>For manual setup, use <a
-                                href="https://code.visualstudio.com/" target="_blank">VS
-                            Code</a>
-                            with the <a href="https://platformio.org/" target="_blank">PlatformIO
-                            extension</a> to flash the lamp.</p>
-                    </div>
-
-                    <h3 class="manual-step">1. Download the code</h3>
-                    <p>Go to the <a href="https://github.com/aarushmagic/Linked-Lamp"
-                            target="_blank">GitHub repository</a>, open <strong>Code</strong>,
-                        and select <strong>Download ZIP</strong>. Extract the folder.</p>
-
-                    <h3 class="manual-step">2. Open the firmware folder</h3>
-                    <p>Open VS Code. Go to <strong>File > Open Folder</strong> and select
-                        either
-                        the <strong><code>firmware/pcb</code></strong> folder OR the
-                        <strong><code>firmware/neopixel</code></strong> folder depending on what hardware you built. Wait a
-                            minute for the PlatformIO extension to install its tools.
-                    </p>
-
-                    <h3 class="manual-step">3. Create the configuration file</h3>
-                    <p>Below is the exact <code>config.json</code> file for your first lamp. In VS Code, open the folder
-                        <code>data/</code>, rename <code>config.example.json</code> to <code>config.json</code>, and paste
-                            this
-                            text inside it.
-                    </p>
-
-                    <pre><button class="copy-btn" onclick="copyCode('codeA', this)">Copy</button><code id="codeA"></code></pre>
-
-                    <div class="step-actions">
-                        <button class="btn outline-btn" onclick="goToStep(1)">Back</button>
-                        <button class="btn primary-btn" id="btnManualNextA" onclick="goToStep('flash-a-manual')">Config saved →</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ====== MANUAL PATH: Flash A ====== -->
-            <div class="setup-card" id="step-flash-a-manual">
-                <h2>Flash Lamp A</h2>
-                <p>Now that your config file is saved, plug <strong>Lamp A's ESP32</strong> into your computer via USB.</p>
-
-                <div class="alert-box">
-                    <p>In PlatformIO (VS Code), do these two steps:</p>
-                    <p><strong>1. Upload File System Image:</strong> Click the PlatformIO Ant head icon on the left sidebar,
-                        open <code>esp32dev</code> > <code>Platform</code>, and click <strong>Upload Filesystem
-                        Image</strong>. This saves the configuration on the lamp.</p>
-                    <p><strong>2. Upload Code:</strong> Click the <strong>Upload</strong> button
-                    (→ arrow in the bottom blue bar) to flash the main firmware.</p>
-                </div>
-
-                <div class="tip-box">
-                    <strong>Tip:</strong> Depending on your ESP32 board, if it fails to flash, you may need to press and
-                    hold the <strong>BOOT</strong> button on the ESP32 when the upload process starts, and let go once it
-                        begins flashing.
-                </div>
-
-                <p>Wait for both to say <strong>SUCCESS</strong>. If they do, Lamp A is fully programmed!</p>
-
+            <section class="setup-card" id="step-finish">
+                <h2>Dashboard links</h2>
+                <p class="browser-warning" id="skippedNotice" hidden></p>
+                <p>Send each person their own link or manual privately. Both contain the group’s MQTT login details. Existing links still work.</p>
+                <p id="wifiNext">When you power on a new lamp, connect it to Wi-Fi using the <a href="usage.html#first-setup">setup instructions</a>.</p>
+                <div id="dashboards"></div>
                 <div class="step-actions">
-                    <button class="btn outline-btn" onclick="goToStep('config-a')">Back</button>
-                    <button class="btn primary-btn" onclick="goToStep('config-b')">Continue to Lamp B</button>
+                    <button class="btn outline-btn" id="editGroup">Back to people</button>
+                    <button class="btn primary-btn" id="addAnother">Add another person</button>
                 </div>
-            </div>
-
-            <!-- ====== MANUAL PATH: Config B ====== -->
-            <div class="setup-card" id="step-config-b">
-                <h2>Configure <span id="display_name2">Lamp B</span></h2>
-
-                <div role="status" id="mqttStatusNoticeManualB" style="display: none;">
-                    <span id="mqttStatusBadgeManualB"></span>
-                </div>
-
-                <div class="form-group" id="namePromptManualB" style="display: none;">
-                    <label for="in_manual_owner_name_b">Who will use this lamp?</label>
-                    <div>
-                        <input type="text" id="in_manual_owner_name_b" placeholder="e.g. Bob">
-                        <button class="btn primary-btn" onclick="confirmManualName('B')">Confirm</button>
-                    </div>
-                </div>
-
-                <div id="flashInstructionsManualB" style="display: none;">
-                    <p>Now unplug Lamp A and plug in <strong>Lamp B's ESP32</strong>.</p>
-                    <p>Here is the second config. Replace the contents of your <code>config.json</code> file with this new
-                        text.
-                        Notice the <code>device_id</code> is now <code>"B"</code>.</p>
-
-                    <pre><button class="copy-btn" onclick="copyCode('codeB', this)">Copy</button><code id="codeB"></code></pre>
-
-                    <div class="step-actions">
-                        <button class="btn outline-btn" onclick="goToStep('flash-a-manual')">Back</button>
-                        <button class="btn primary-btn" id="btnManualNextB" onclick="goToStep('manual-flash-b')">Config saved →</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ====== MANUAL PATH: Flash B ====== -->
-            <div class="setup-card" id="step-manual-flash-b">
-                <h2>Flash Lamp B</h2>
-                <p>Same as before, upload the new config and firmware to Lamp B.</p>
-
-                <div class="alert-box">
-                    <p><strong>1. Upload Filesystem Image</strong> (Pushes the new "B" config)</p>
-                    <p><strong>2. Upload</strong> (Flashes the firmware)</p>
-                </div>
-
-                <div class="tip-box">
-                    <strong>Tip:</strong> Depending on your ESP32 board, if it fails to flash, you may need to press and
-                    hold the <strong>BOOT</strong> button on the ESP32 when the upload process starts, and let go once it
-                        begins flashing.
-                </div>
-
-                <p>Wait for both to say <strong>SUCCESS</strong>. You're done programming!</p>
-
-                <div class="step-actions">
-                    <button class="btn outline-btn" onclick="goToStep('config-b')">Back</button>
-                    <button class="btn primary-btn" onclick="goToStep('finish')">Finish setup</button>
-                </div>
-            </div>
-
-            <!-- ====== FINISH ====== -->
-            <div class="setup-card" id="step-finish">
-                <div>
-                    <h2>Your lamps are ready</h2>
-                    <p>Save both dashboard IDs and send the second one privately to the other person.
-                    Each ID and manual contains your broker credentials.</p>
-                </div>
-
-                <h3 id="res_name1">Device A</h3>
-                <div class="url-display" id="url_out1"></div>
-
-                <h3 id="res_name2">Device B</h3>
-                <div class="url-display" id="url_out2"></div>
-
                 <div class="actions">
-                    <a href="my/" class="btn primary-btn" target="_blank">Open dashboard <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+                    <a href="my/" class="text-link" target="_blank" rel="noopener">Open dashboard <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
                     <a href="usage.html" class="text-link">How to use your lamps <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
                     <a href="index.html" class="text-link">Return home</a>
                 </div>
-            </div>
+            </section>
         </article>
     </main>
 
     <dialog id="mqttWarningModal" aria-labelledby="warningTitle">
         <div class="modal-card">
             <h2 id="warningTitle">Can’t verify the broker</h2>
-            <p class="modal-desc">The WebSocket connection failed. Check the details below before flashing.</p>
+            <p class="modal-desc">Check the connection details or mark the letters already in use on the next step.</p>
             <div class="modal-error-box" id="mqttWarningErrorDetail">
                 Connection failed or timed out.
             </div>
             <div class="modal-tips">
-                <strong>Please check:</strong>
+                <strong>Check your connection</strong>
                 <ul>
                     <li>Did you mistype your <strong>Broker URL</strong>, <strong>Username</strong>, or <strong>Password</strong>?</li>
                     <li>Is your broker online and accepting Secure WebSockets on port <strong id="modalWsPort">8084</strong>?</li>
-                    <li>Attempted address: <code id="modalWsUrlDisplay">wss://...</code></li>
+                    <li>The flasher tried <code id="modalWsUrlDisplay">wss://...</code></li>
                 </ul>
                 <div>
-                    <em>Note: If your broker only allows standard MQTT (port 8883) and disables WebSockets, physical lamps may still connect. You can choose to proceed anyway.</em>
+                    <em>If your broker only allows standard MQTT, physical lamps may still connect. The dashboard needs WebSockets.</em>
                 </div>
             </div>
             <div class="modal-actions">
-                <button type="button" class="btn outline-btn" onclick="closeMqttWarningModal(true)">
-                    Review Details
+                <button type="button" class="btn outline-btn" id="reviewBroker">
+                    Review details
                 </button>
-                <button type="button" class="btn primary-btn" onclick="closeMqttWarningModal(false)">
-                Proceed Anyway </button>
+                <button type="button" class="btn primary-btn" id="skipCheck">
+                Continue anyway </button>
             </div>
         </div>
     </dialog>
@@ -502,789 +272,12 @@
     </footer>
     <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-    <script src="manual-generator.js"></script>
+    <script src="manual-generator.js?v=2.0.0"></script>
 
-    <!-- MQTT.js for name auto-detection on reflash -->
     <script src="https://unpkg.com/mqtt@5.3.5/dist/mqtt.min.js"></script>
-
-    <!-- Version Configuration -->
-    <script src="flash/version.js"></script>
-
-    <!-- Flasher Module -->
-    <script src="flash/flasher.js"></script>
-
-    <script>
-        // =====================================================================
-        // Browser Detection & Step Management
-        // =====================================================================
-        const supportsWebSerial = "serial" in navigator;
-        let currentStep = '1';
-
-        function updateFlasherVersionDisplay() {
-            const ver = (window.LINKED_LAMP_VERSIONS && window.LINKED_LAMP_VERSIONS.stable) ? window.LINKED_LAMP_VERSIONS.stable : "1.0.0";
-            document.querySelectorAll(".flasherFwVersionText").forEach(el => {
-                el.textContent = "v" + ver;
-            });
-        }
-        if (document.readyState === "loading") {
-            document.addEventListener("DOMContentLoaded", updateFlasherVersionDisplay);
-        } else {
-            updateFlasherVersionDisplay();
-        }
-
-        // Stored values for manual PDF download
-        let storedUidA = '';
-        let storedUidB = '';
-        let storedNameA = '';
-        let storedNameB = '';
-
-        const CHROME_STEPS = [
-            { id: '1', label: 'Details' },
-            { id: 'flash-a', label: 'Flash A' },
-            { id: 'flash-b', label: 'Flash B' },
-            { id: 'finish', label: 'Finish' },
-        ];
-
-        const MANUAL_STEPS = [
-            { id: '1', label: 'Details' },
-            { id: 'config-a', label: 'Config A' },
-            { id: 'flash-a-manual', label: 'Flash A' },
-            { id: 'config-b', label: 'Config B' },
-            { id: 'manual-flash-b', label: 'Flash B' },
-            { id: 'finish', label: 'Finish' },
-        ];
-
-        let activeSteps = supportsWebSerial ? CHROME_STEPS : MANUAL_STEPS;
-
-        const basePath = window.location.pathname.replace(/\/setup-software(\.html)?\/?\/?$/, '').replace(/\/setup(\.html)?\/?\/?$/, '');
-        const baseDomain = window.location.origin + basePath + "/my/index.html";
-
-        // =====================================================================
-        // Initialization
-        // =====================================================================
-        window.addEventListener('load', () => {
-            if (!supportsWebSerial) {
-                document.getElementById('browserBanner').style.display = 'flex';
-            }
-            buildStepper();
-
-            let wsUrlManuallyEdited = false;
-            const inMqttUrl = document.getElementById("in_mqtt_url");
-            const inWsUrl = document.getElementById("in_ws_url");
-            if (inMqttUrl && inWsUrl) {
-                inMqttUrl.addEventListener("input", (e) => {
-                    if (!wsUrlManuallyEdited) {
-                        inWsUrl.value = e.target.value;
-                    }
-                });
-                inWsUrl.addEventListener("input", () => {
-                    wsUrlManuallyEdited = true;
-                });
-            }
-        });
-
-        function buildStepper() {
-            const container = document.getElementById('stepperContainer');
-            container.innerHTML = '';
-            activeSteps.forEach((step, idx) => {
-                const div = document.createElement('div');
-                div.className = 'step-indicator' + (idx === 0 ? ' active' : '');
-                div.setAttribute('role', 'listitem');
-                if (idx === 0) div.setAttribute('aria-current', 'step');
-                div.id = 'ind-' + step.id;
-
-                const circle = document.createElement('div');
-                circle.className = 'step-circle';
-                if (step.id === 'finish') {
-                    circle.textContent = '✓';
-                } else {
-                    circle.textContent = idx + 1;
-                }
-
-                const label = document.createElement('div');
-                label.className = 'step-label';
-                label.textContent = step.label;
-
-                div.appendChild(circle);
-                div.appendChild(label);
-                container.appendChild(div);
-            });
-        }
-
-        function toggleHelp(button) {
-            const help = document.getElementById(button.getAttribute('aria-controls'));
-            const show = help.style.display === 'none';
-            button.setAttribute('aria-expanded', String(show));
-            help.style.display = show ? 'block' : 'none';
-        }
-
-        function revealPassword(button) {
-            const input = document.getElementById('in_mqtt_pw');
-            input.type = input.type === 'password' ? 'text' : 'password';
-            button.textContent = input.type === 'password' ? 'Show' : 'Hide';
-        }
-
-        function toggleDelimiterSelection() {
-            const input = document.getElementById("in_mqtt_delimiter");
-            const bg = document.getElementById("delimiterToggleBg");
-            const optSlash = document.getElementById("delimiterOptSlash");
-            const optUnderscore = document.getElementById("delimiterOptUnderscore");
-
-            if (input.value === "/") {
-                input.value = "_";
-                bg.style.left = "60px";
-                optSlash.style.color = "var(--text-dim)";
-                optUnderscore.style.color = "var(--bg)";
-            } else {
-                input.value = "/";
-                bg.style.left = "2px";
-                optSlash.style.color = "var(--bg)";
-                optUnderscore.style.color = "var(--text-dim)";
-            }
-            bg.parentElement.setAttribute('aria-pressed', input.value === '_');
-            if (currentStep !== '1') {
-                generateConfigs();
-            }
-        }
-
-        // =====================================================================
-        // Step Navigation
-        // =====================================================================
-        function goToNextFromDetails() {
-            const nextStep = supportsWebSerial ? 'flash-a' : 'config-a';
-            goToStep(nextStep);
-        }
-
-        function goToStep(stepId) {
-            stepId = String(stepId);
-
-            if (currentStep === '1' && stepId !== '1') {
-                const broker = document.getElementById("in_mqtt_url").value.trim();
-                const mUser = document.getElementById("in_mqtt_user").value.trim();
-                const mPw = document.getElementById("in_mqtt_pw").value.trim();
-                if (!broker || !mUser || !mPw) {
-                    alert("Please fill in the MQTT Broker details to proceed.");
-                    return;
-                }
-                generateConfigs();
-
-                // Show checking status on following step
-                setMqttVerificationStatus('checking');
-
-                // Try to auto-detect names from MQTT before showing flash pages
-                attemptMqttNameDetection().then((res) => {
-                    updateFlashPageNames();
-                    if (res && res.connected) {
-                        setMqttVerificationStatus('success');
-                    } else {
-                        const err = (res && res.error) ? res.error : "Connection failed";
-                        const bUrl = (res && res.brokerUrl) ? res.brokerUrl : null;
-                        setMqttVerificationStatus('failed', err);
-                        showMqttWarningPopup(err, bUrl);
-                    }
-                });
-            }
-
-            if (stepId === 'finish') {
-                calcURLs();
-            }
-
-            document.querySelectorAll('.setup-card').forEach(el => el.classList.remove('active'));
-            const targetEl = document.getElementById(`step-${stepId}`);
-            if (targetEl) {
-                targetEl.classList.add('active');
-            } else {
-                console.error("Step element not found:", `step-${stepId}`);
-                return;
-            }
-
-            const stepIdx = activeSteps.findIndex(s => s.id === stepId);
-            activeSteps.forEach((step, idx) => {
-                const ind = document.getElementById('ind-' + step.id);
-                if (!ind) return;
-                ind.classList.toggle('completed', idx < stepIdx);
-                ind.classList.toggle('active', idx === stepIdx);
-                if (idx === stepIdx) ind.setAttribute('aria-current', 'step');
-                else ind.removeAttribute('aria-current');
-            });
-
-            currentStep = stepId;
-            window.scrollTo(0, 0);
-        }
-
-        function switchToManualPath(fromStep) {
-            activeSteps = MANUAL_STEPS;
-            buildStepper();
-
-            if (fromStep === 'flash-a') {
-                goToStep('config-a');
-            } else if (fromStep === 'flash-b') {
-                goToStep('config-b');
-            } else {
-                goToStep('config-a');
-            }
-        }
-
-        function skipToUrls() {
-            const broker = document.getElementById("in_mqtt_url").value.trim();
-
-            if (!broker) {
-                alert("Please fill in the Broker URL. We need it to build the link.");
-                return;
-            }
-            goToStep('finish');
-        }
-
-        // =====================================================================
-        // Config Generation
-        // =====================================================================
-        function generateConfigs() {
-            let url = document.getElementById("in_mqtt_url").value.trim();
-            const mPort = parseInt(document.getElementById("in_mqtt_port").value) || 8883;
-            const mUser = document.getElementById("in_mqtt_user").value.trim();
-            const mPw = document.getElementById("in_mqtt_pw").value.trim();
-
-            // Strip explicit websocket port for ESP32 config
-            let fwBroker = url;
-            if (url.includes(":")) fwBroker = url.split(":")[0];
-
-            const nameA = getOwnerNameForLamp('A');
-            const nameB = getOwnerNameForLamp('B');
-
-            const mDelim = document.getElementById("in_mqtt_delimiter").value;
-
-            const configA = {
-                "device_id": "A",
-                "mqtt_server": fwBroker,
-                "mqtt_port": mPort,
-                "mqtt_user": mUser,
-                "mqtt_pass": mPw,
-                "delimeter": mDelim,
-                "ota_url": "https://www.linkedlamp.com"
-            };
-            if (nameA) configA.owner_name = nameA;
-
-            const configB = {
-                "device_id": "B",
-                "mqtt_server": fwBroker,
-                "mqtt_port": mPort,
-                "mqtt_user": mUser,
-                "mqtt_pass": mPw,
-                "delimeter": mDelim,
-                "ota_url": "https://www.linkedlamp.com"
-            };
-            if (nameB) configB.owner_name = nameB;
-
-            const codeA = document.getElementById("codeA");
-            const codeB = document.getElementById("codeB");
-            if (codeA) codeA.innerText = JSON.stringify(configA, null, 4);
-            if (codeB) codeB.innerText = JSON.stringify(configB, null, 4);
-        }
-
-        function calcURLs() {
-            const n1 = getOwnerNameForLamp('A') || 'Lamp A';
-            const n2 = getOwnerNameForLamp('B') || 'Lamp B';
-            const wsUrl = document.getElementById("in_ws_url").value.trim() || document.getElementById("in_mqtt_url").value.trim();
-            const wsPort = parseInt(document.getElementById("in_ws_port").value) || 8084;
-            const wsServer = wsPort ? `${wsUrl}:${wsPort}` : wsUrl;
-            const mUser = document.getElementById("in_mqtt_user").value.trim();
-            const mPw = document.getElementById("in_mqtt_pw").value.trim();
-
-            // Generate UID strings (Base64url encoded) — no longer include names
-            const uidA = _encodeUID(wsServer, mUser, mPw, 'A');
-            const uidB = _encodeUID(wsServer, mUser, mPw, 'B');
-
-            // Store for manual PDF download
-            storedUidA = uidA;
-            storedUidB = uidB;
-            storedNameA = n1;
-            storedNameB = n2;
-
-            // Build new UID-based URLs
-            const fullUrlA = `${baseDomain}?uid=${uidA}`;
-            const fullUrlB = `${baseDomain}?uid=${uidB}`;
-
-            document.getElementById("res_name1").innerText = n1 + " · Dashboard UID";
-            document.getElementById("res_name2").innerText = n2 + " · Dashboard UID";
-
-            document.getElementById("url_out1").innerHTML = `
-                <a href="${fullUrlA}" target="_blank">${uidA}</a>
-                <div>
-                    <button class="copy-btn" onclick="copyText('${uidA}', this)">Copy UID</button>
-                    <button class="copy-btn" id="btnDownloadManualA" onclick="downloadManual('A')">
-                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Download manual
-                    </button>
-                </div>
-            `;
-            document.getElementById("url_out2").innerHTML = `
-                <a href="${fullUrlB}" target="_blank">${uidB}</a>
-                <div>
-                    <button class="copy-btn" onclick="copyText('${uidB}', this)">Copy UID</button>
-                    <button class="copy-btn" id="btnDownloadManualB" onclick="downloadManual('B')">
-                        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Download manual
-                    </button>
-                </div>
-            `;
-        }
-
-        // UID encoder (mirrors the one in my/script.js) — no longer includes name
-        function _encodeUID(server, user, pass, deviceId) {
-            const mDelim = document.getElementById("in_mqtt_delimiter").value;
-            const obj = { s: server, u: user, p: pass, id: deviceId };
-            if (mDelim !== "/") {
-                obj.d = mDelim;
-            }
-            const json = JSON.stringify(obj);
-            const b64 = btoa(unescape(encodeURIComponent(json)));
-            return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        }
-
-        function copyText(text, btnEle) {
-            navigator.clipboard.writeText(text).then(() => {
-                const orig = btnEle.innerText;
-                btnEle.innerText = "Copied!";
-                btnEle.classList.add("copied");
-                setTimeout(() => {
-                    btnEle.innerText = orig;
-                    btnEle.classList.remove("copied");
-                }, 2000);
-            });
-        }
-
-        // =====================================================================
-        // Browser Flashing
-        // =====================================================================
-        let flashInProgress = false;
-
-        async function startFlash(lampId) {
-            if (flashInProgress) return;
-            flashInProgress = true;
-
-            const btnId = lampId === 'A' ? 'btnFlashA' : 'btnFlashB';
-            const progressId = lampId === 'A' ? 'progressA' : 'progressB';
-            const percentId = lampId === 'A' ? 'percentA' : 'percentB';
-            const barId = lampId === 'A' ? 'barA' : 'barB';
-            const logId = lampId === 'A' ? 'logA' : 'logB';
-            const successId = lampId === 'A' ? 'successA' : 'successB';
-            const nextBtnId = lampId === 'A' ? 'btnNextAfterA' : 'btnNextAfterB';
-
-            const btn = document.getElementById(btnId);
-            const progressEl = document.getElementById(progressId);
-            const percentEl = document.getElementById(percentId);
-            const barEl = document.getElementById(barId);
-            const logEl = document.getElementById(logId);
-            const successEl = document.getElementById(successId);
-            const nextBtn = document.getElementById(nextBtnId);
-
-            btn.disabled = true;
-            progressEl.classList.add('active');
-            logEl.innerHTML = '';
-
-            let url = document.getElementById("in_mqtt_url").value.trim();
-            let fwBroker = url;
-            if (url.includes(":")) fwBroker = url.split(":")[0];
-            const mPort = parseInt(document.getElementById("in_mqtt_port").value) || 8883;
-
-            const config = {
-                deviceId: lampId,
-                hwType: document.querySelector(`input[name="hwType${lampId}"]:checked`).value,
-                mqttServer: fwBroker,
-                mqttPort: mPort,
-                mqttUser: document.getElementById("in_mqtt_user").value.trim(),
-                mqttPass: document.getElementById("in_mqtt_pw").value.trim(),
-                ownerName: getOwnerNameForLamp(lampId),
-                delimiter: document.getElementById("in_mqtt_delimiter").value,
-            };
-
-            function onLog(msg) {
-                const div = document.createElement('div');
-                div.className = 'log-entry';
-                div.textContent = msg;
-                if (msg.startsWith('✓') || msg.includes('Successfully') || msg.includes('Done')) {
-                    div.className = 'log-entry success';
-                }
-                logEl.appendChild(div);
-                logEl.scrollTop = logEl.scrollHeight;
-            }
-
-            function onProgress(pct) {
-                percentEl.textContent = pct + '%';
-                barEl.style.width = pct + '%';
-            }
-
-            try {
-                await window.LinkedLampFlasher.flashESP32(config, onLog, onProgress);
-                successEl.classList.add('active');
-                btn.style.display = 'none';
-                nextBtn.disabled = false;
-            } catch (err) {
-                const div = document.createElement('div');
-                div.className = 'log-entry error';
-                div.textContent = 'ERROR: ' + err.message;
-                logEl.appendChild(div);
-                btn.disabled = false;
-                btn.textContent = 'Retry';
-
-                // Show USB help banner if user dismissed the serial port picker without selecting
-                if (err.message.includes('No serial port selected')) {
-                    const helpBanner = document.getElementById('usbHelp' + lampId);
-                    if (helpBanner) helpBanner.classList.add('active');
-                }
-            } finally {
-                flashInProgress = false;
-            }
-        }
-
-        // =====================================================================
-        // Utilities
-        // =====================================================================
-        function copyCode(elementId, btnEle) {
-            const textToCopy = document.getElementById(elementId).innerText;
-            navigator.clipboard.writeText(textToCopy).then(() => {
-                btnEle.innerText = "Copied!";
-                btnEle.classList.add("copied");
-                setTimeout(() => {
-                    btnEle.innerText = "Copy";
-                    btnEle.classList.remove("copied");
-                }, 2000);
-            });
-        }
-
-        // =====================================================================
-        // MQTT Name Auto-Detection (for reflashing) & Verification
-        // =====================================================================
-        let mqttDetectedNameA = null;
-        let mqttDetectedNameB = null;
-
-        function setMqttVerificationStatus(state, errorMsg) {
-            const notices = [
-                { container: document.getElementById('mqttStatusNoticeA'), badge: document.getElementById('mqttStatusBadgeA') },
-                { container: document.getElementById('mqttStatusNoticeB'), badge: document.getElementById('mqttStatusBadgeB') },
-                { container: document.getElementById('mqttStatusNoticeManualA'), badge: document.getElementById('mqttStatusBadgeManualA') },
-                { container: document.getElementById('mqttStatusNoticeManualB'), badge: document.getElementById('mqttStatusBadgeManualB') },
-            ];
-
-            notices.forEach(({ container, badge }) => {
-                if (!container || !badge) return;
-                container.style.display = 'flex';
-                badge.className = 'broker-state ' + state;
-                if (state === 'checking') {
-                    badge.textContent = 'Checking broker connection…';
-                } else if (state === 'success') {
-                    badge.textContent = 'Broker connected';
-                } else if (state === 'failed') {
-                    badge.textContent = 'Broker connection unverified';
-                }
-            });
-        }
-
-        function showMqttWarningPopup(errorMsg, brokerUrl) {
-            // The check runs in the background for up to 5s after leaving step 1. If the user
-            // already started flashing, don't interrupt (the warning badge is still shown).
-            if (typeof flashInProgress !== "undefined" && flashInProgress) return;
-
-            const modal = document.getElementById("mqttWarningModal");
-            if (!modal) {
-                const proceed = confirm(`⚠️ MQTT Connection Warning:\n\nCould not verify connection to the broker (${errorMsg || "Connection failed"}).\n\nDo you want to proceed anyway?`);
-                if (!proceed) goToStep(1);
-                return;
-            }
-
-            const errEl = document.getElementById("mqttWarningErrorDetail");
-            if (errEl) {
-                errEl.textContent = errorMsg ? `Error: ${errorMsg}` : "Error: Connection timed out or WebSocket handshake rejected.";
-            }
-
-            const urlEl = document.getElementById("modalWsUrlDisplay");
-            if (urlEl) {
-                urlEl.textContent = brokerUrl || "wss://[broker]:8084/mqtt";
-            }
-
-            const portEl = document.getElementById("modalWsPort");
-            const inWsPort = document.getElementById("in_ws_port").value.trim() || "8084";
-            if (portEl) portEl.textContent = inWsPort;
-
-            if (!modal.open) modal.showModal();
-        }
-
-        function closeMqttWarningModal(returnToDetails) {
-            const modal = document.getElementById("mqttWarningModal");
-            if (modal) modal.close();
-            if (returnToDetails) {
-                goToStep(1);
-                const input = document.getElementById("in_mqtt_url");
-                if (input) input.focus();
-            }
-        }
-
-        function attemptMqttNameDetection() {
-            return new Promise((resolve) => {
-                const wsUrl = document.getElementById("in_ws_url").value.trim() || document.getElementById("in_mqtt_url").value.trim();
-                const wsPort = parseInt(document.getElementById("in_ws_port").value) || 8084;
-                const mUser = document.getElementById("in_mqtt_user").value.trim();
-                const mPw = document.getElementById("in_mqtt_pw").value.trim();
-
-                if (!wsUrl || !mUser || !mPw) {
-                    resolve({ connected: false, error: "Missing broker credentials", brokerUrl: "" });
-                    return;
-                }
-
-                const mDelim = document.getElementById("in_mqtt_delimiter").value;
-
-                let clean_server = wsUrl;
-                let active_port = wsPort;
-                if (wsUrl.includes(":")) {
-                    const parts = wsUrl.split(":");
-                    clean_server = parts[0];
-                    active_port = parseInt(parts[1]) || active_port;
-                }
-
-                const brokerUrl = `wss://${clean_server}:${active_port}/mqtt`;
-                const clientId = "Setup-" + Math.random().toString(16).substring(2, 8);
-
-                let settingsReceived = 0;
-                let hasConnected = false;
-                let failureError = null;
-
-                const maxWait = setTimeout(() => {
-                    try { client.end(true); } catch (e) { }
-                    resolve({
-                        connected: hasConnected,
-                        error: hasConnected ? null : (failureError || "Connection timed out after 5 seconds"),
-                        brokerUrl
-                    });
-                }, 5000);
-
-                function checkDone() {
-                    settingsReceived++;
-                    if (settingsReceived >= 2) {
-                        clearTimeout(maxWait);
-                        try { client.end(true); } catch (e) { }
-                        resolve({ connected: true, error: null, brokerUrl });
-                    }
-                }
-
-                let client;
-                try {
-                    client = mqtt.connect(brokerUrl, {
-                        clientId,
-                        username: mUser,
-                        password: mPw,
-                        reconnectPeriod: 0,
-                        clean: true,
-                        connectTimeout: 4500
-                    });
-                } catch (e) {
-                    clearTimeout(maxWait);
-                    resolve({ connected: false, error: e.message || "Failed to initialize WebSocket client", brokerUrl });
-                    return;
-                }
-
-                function getSettingsTopic(deviceId) {
-                    if (mDelim === "_") {
-                        return `${mUser}/f/ll_${deviceId}_settings`;
-                    }
-                    return `linkedlamp/${deviceId}/settings`;
-                }
-
-                client.on("connect", () => {
-                    hasConnected = true;
-                    client.subscribe(getSettingsTopic("A"));
-                    client.subscribe(getSettingsTopic("B"));
-                    // Wait 1.5s for any retained name settings to arrive before completing
-                    setTimeout(() => {
-                        clearTimeout(maxWait);
-                        try { client.end(true); } catch (e) { }
-                        resolve({ connected: true, error: null, brokerUrl });
-                    }, 1500);
-                });
-
-                client.on("message", (topic, message) => {
-                    try {
-                        const settings = JSON.parse(message.toString());
-                        if (settings.ownerName) {
-                            if (topic === getSettingsTopic("A")) {
-                                mqttDetectedNameA = settings.ownerName;
-                            } else if (topic === getSettingsTopic("B")) {
-                                mqttDetectedNameB = settings.ownerName;
-                            }
-                        }
-                    } catch (e) { }
-                    checkDone();
-                });
-
-                client.on("error", (err) => {
-                    if (!hasConnected) {
-                        failureError = (err && err.message) ? err.message : "Authentication or WebSocket connection error";
-                        clearTimeout(maxWait);
-                        try { client.end(true); } catch (e) { }
-                        resolve({ connected: false, error: failureError, brokerUrl });
-                    }
-                });
-
-                client.on("close", () => {
-                    if (!hasConnected && !failureError) {
-                        failureError = "Connection closed before handshake completed. Check broker address, port, and credentials.";
-                    }
-                });
-            });
-        }
-
-        function updateFlashPageNames() {
-            // Lamp A: prefer MQTT-detected name
-            const nameA = mqttDetectedNameA;
-            const nameB = mqttDetectedNameB;
-
-            const btnA = document.getElementById('btnFlashA');
-            const btnB = document.getElementById('btnFlashB');
-            const instrA = document.getElementById('flashInstructionsA');
-            const instrB = document.getElementById('flashInstructionsB');
-            const instrManA = document.getElementById('flashInstructionsManualA');
-            const instrManB = document.getElementById('flashInstructionsManualB');
-            const promptManA = document.getElementById('namePromptManualA');
-            const promptManB = document.getElementById('namePromptManualB');
-
-            if (nameA) {
-                document.getElementById('flash_name1').innerText = nameA + "'s Lamp";
-                document.getElementById('namePromptA').style.display = 'none';
-                document.getElementById('in_owner_name_a').value = nameA;
-                if (document.getElementById('in_manual_owner_name_a')) document.getElementById('in_manual_owner_name_a').value = nameA;
-
-                if (btnA) btnA.style.display = 'inline-flex';
-                if (instrA) instrA.style.display = 'block';
-                if (instrManA) instrManA.style.display = 'block';
-                if (promptManA) promptManA.style.display = 'none';
-
-                const dn1 = document.getElementById("display_name1");
-                if (dn1) dn1.innerText = nameA + "'s Lamp";
-            } else {
-                document.getElementById('flash_name1').innerText = 'Lamp A';
-                document.getElementById('namePromptA').style.display = 'block';
-
-                if (btnA) btnA.style.display = 'none';
-                if (instrA) instrA.style.display = 'none';
-                if (instrManA) instrManA.style.display = 'none';
-                if (promptManA) promptManA.style.display = 'block';
-
-                const dn1 = document.getElementById("display_name1");
-                if (dn1) dn1.innerText = "Lamp A";
-            }
-
-            if (nameB) {
-                document.getElementById('flash_name2').innerText = nameB + "'s Lamp";
-                document.getElementById('namePromptB').style.display = 'none';
-                document.getElementById('in_owner_name_b').value = nameB;
-                if (document.getElementById('in_manual_owner_name_b')) document.getElementById('in_manual_owner_name_b').value = nameB;
-
-                if (btnB) btnB.style.display = 'inline-flex';
-                if (instrB) instrB.style.display = 'block';
-                if (instrManB) instrManB.style.display = 'block';
-                if (promptManB) promptManB.style.display = 'none';
-
-                const dn2 = document.getElementById("display_name2");
-                if (dn2) dn2.innerText = nameB + "'s Lamp";
-            } else {
-                document.getElementById('flash_name2').innerText = 'Lamp B';
-                document.getElementById('namePromptB').style.display = 'block';
-
-                if (btnB) btnB.style.display = 'none';
-                if (instrB) instrB.style.display = 'none';
-                if (instrManB) instrManB.style.display = 'none';
-                if (promptManB) promptManB.style.display = 'block';
-
-                const dn2 = document.getElementById("display_name2");
-                if (dn2) dn2.innerText = "Lamp B";
-            }
-
-            generateConfigs();
-        }
-
-        function confirmName(lampId) {
-            const val = document.getElementById('in_owner_name_' + lampId.toLowerCase()).value.trim();
-            if (!val) {
-                alert("Please enter a name first.");
-                return;
-            }
-
-            const btn = document.getElementById('btnFlash' + lampId);
-            const instr = document.getElementById('flashInstructions' + lampId);
-            const display = document.getElementById(lampId === 'A' ? 'display_name1' : 'display_name2');
-
-            if (btn) btn.style.display = 'inline-flex';
-            if (instr) instr.style.display = 'block';
-            if (display) display.innerText = val + "'s Lamp";
-
-            document.getElementById('flash_name' + (lampId === 'A' ? '1' : '2')).innerText = val + "'s Lamp";
-
-            // Also sync manual input just in case they switch
-            const manIn = document.getElementById('in_manual_owner_name_' + lampId.toLowerCase());
-            if (manIn) manIn.value = val;
-
-            generateConfigs();
-        }
-
-        function confirmManualName(lampId) {
-            const val = document.getElementById('in_manual_owner_name_' + lampId.toLowerCase()).value.trim();
-            if (!val) {
-                alert("Please enter a name first.");
-                return;
-            }
-
-            const instr = document.getElementById('flashInstructionsManual' + lampId);
-            const display = document.getElementById(lampId === 'A' ? 'display_name1' : 'display_name2');
-
-            if (instr) instr.style.display = 'block';
-            if (display) display.innerText = val + "'s Lamp";
-
-            // Sync main input
-            const mainIn = document.getElementById('in_owner_name_' + lampId.toLowerCase());
-            if (mainIn) mainIn.value = val;
-
-            generateConfigs();
-        }
-
-        function getOwnerNameForLamp(lampId) {
-            if (lampId === 'A') {
-                return mqttDetectedNameA
-                    || document.getElementById('in_owner_name_a')?.value.trim()
-                    || document.getElementById('in_manual_owner_name_a')?.value.trim()
-                    || null;
-            } else {
-                return mqttDetectedNameB
-                    || document.getElementById('in_owner_name_b')?.value.trim()
-                    || document.getElementById('in_manual_owner_name_b')?.value.trim()
-                    || null;
-            }
-        }
-
-        // =============================================================
-        // Manual PDF Download
-        // =============================================================
-        async function downloadManual(lampId) {
-            const uid = lampId === 'A' ? storedUidA : storedUidB;
-            const name = lampId === 'A' ? storedNameA : storedNameB;
-
-            if (!uid) {
-                alert('Please complete setup first to generate the manual.');
-                return;
-            }
-
-            const btn = document.getElementById('btnDownloadManual' + lampId);
-            const origHTML = btn.innerHTML;
-            btn.textContent = 'Generating…';
-            btn.disabled = true;
-
-            try {
-                await LinkedLampManual.generateManual(name, uid);
-            } catch (err) {
-                console.error('Manual generation failed:', err);
-                alert('Failed to generate manual: ' + err.message);
-            } finally {
-                btn.innerHTML = origHTML;
-                btn.disabled = false;
-            }
-        }
-
-    </script>
+    <script src="flash/version.js?v=2.0.0"></script>
+    <script src="flash/flasher.js?v=2.0.0-2"></script>
+    <script src="flash/group.js?v=2.0.0-2"></script>
+    <script src="flash/setup.js?v=2.0.0-2"></script>
 </body>
 </html>

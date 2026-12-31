@@ -94,15 +94,30 @@ const Appearance = (() => {
         const theme = document.getElementById("themeSelect");
         const shapeField = document.getElementById("lampShapeField");
         const shape = document.getElementById("lampShape");
+        const nameField = document.getElementById("groupNameField");
+        const name = document.getElementById("groupName");
+        let editingUid = null;
         applyTheme(preference);
         document.querySelectorAll(".theme-button").forEach(button => {
             button.addEventListener("click", () => {
                 const onLampPage = button.closest(".app-header") && document.querySelector("#view-partner.active");
                 shapeField.hidden = !lampUid || !onLampPage;
+                const viewingAccount = button.closest(".app-header") && !document.querySelector("#view-groups.active");
+                const account = viewingAccount && lampUid && loadAccounts()?.find(entry => entry.uid === lampUid);
+                editingUid = account?.uid || null;
+                nameField.hidden = !editingUid;
+                name.placeholder = editingUid ? defaultAccountTitle(account, "Lamp") : "";
+                name.value = editingUid ? account.customName || "" : "";
                 document.getElementById("calibrationLink").hidden = !lampUid || !button.closest(".app-header") ||
                     !!document.querySelector("#view-groups.active");
                 dialog.showModal();
             });
+        });
+        name.addEventListener("input", () => {
+            if (editingUid && editingUid === lampUid) renameGroup(editingUid, name.value);
+        });
+        name.addEventListener("keydown", event => {
+            if (!event.isComposing && event.key === "Enter") name.blur();
         });
         theme.addEventListener("change", () => {
             applyTheme(theme.value);

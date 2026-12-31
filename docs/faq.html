@@ -180,7 +180,7 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         During setup, expand the <strong>Advanced Settings</strong> dropdown. There you can configure your custom <strong>MQTT Port</strong> (for the physical lamps), <strong>Websockets URL / Websockets Port</strong> (for the Web Dashboard and Setup Wizard), and <strong>Topic Delimiter</strong> (<code>/</code> for standard brokers like EMQX/HiveMQ/Mosquitto, or <code>_</code> for brokers that do not allow multi-level topic paths).
                         <br><br>
                         <strong>4. Retained Messages &amp; Topic Permissions:</strong><br>
-                        If you configure ACLs on your broker, allow both lamps and web apps read/write access (including retained messages) to the <code>linkedlamp/#</code> namespace — including <code>linkedlamp/connections</code> (for Bonfire and Co-Pomodoro) and <code>linkedlamp/A/presets</code> &amp; <code>linkedlamp/B/presets</code> (for preset sync) — or the equivalent <code>&lt;username&gt;/f/ll_...</code> topics when using the underscore delimiter.
+                        Allow the lamps and dashboard to read and write retained messages under <code>&lt;username&gt;/linkedlamp/#</code>. Keep access to <code>linkedlamp/#</code> while upgrading a pair from 1.x. If you use the underscore delimiter, allow the <code>&lt;username&gt;/f/ll_...</code> feeds and the <code>&lt;username&gt;/f/+</code> subscription.
                     </div>
                 </details>
                 <details id="faq-wifi-not-connecting">
@@ -256,10 +256,13 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         <br><br>
                         Each lamp remembers its own calibration after a restart. You can repeat the tests or delete
                         the saved calibration to restore factory colors. If the app gets no reply, make sure the selected
-                        lamp is online and check for firmware updates in Settings. Custom brokers must allow the lamp and web app to
-                        read and write the non-retained <code>linkedlamp/A/calibration</code> or
-                        <code>linkedlamp/B/calibration</code> topic. With underscore topics, use
-                        <code>&lt;username&gt;/f/ll_A_calibration</code> or <code>&lt;username&gt;/f/ll_B_calibration</code>.
+                        lamp is online and check for firmware updates in Settings.
+                        <br><br>
+                        On firmware 2.0.0 and later, allow the lamp and web app to read and write
+                        <code>&lt;username&gt;/linkedlamp/A/calibration</code> or, for underscore feeds,
+                        <code>&lt;username&gt;/f/ll_A_calibration</code>. Use your MQTT username and replace
+                        <code>A</code> with the owner’s letter (A–E). Both lamps belonging to one person use
+                        the same topic. Calibration messages are never retained.
                     </div>
                 </details>
                 <details>
@@ -296,35 +299,34 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         <br><br>
                             For example, you could create a preset that slowly fades between red, orange, and yellow to represent a
                             sunset, or cycle through someone's favorite colors.
-                            Color Cycle presets can be created, optionally shared with your partner, and sent from the web app.
+                            You can create, share and send Color Cycle presets from the web app.
                     </div>
                 </details>
                 <details id="faq-shared-presets">
                     <summary>How does preset sharing work?</summary>
                     <div class="answer">
-                        When creating or editing any Quick Signal (single color or Color Cycle) in the web app, toggle
-                        <strong>"Share with partner"</strong> and save. The signal will appear in both of your lists.
+                        When you create or edit a Quick Signal, turn on <strong>Share with everyone</strong> and save.
+                        In a pair, the switch names your partner. Everyone can arrange their own list, and changes
+                        to a shared signal appear for the whole group. To keep a signal on your list only,
+                        turn off sharing and save.
                         <br><br>
-                        &bull; You and your partner can each <strong>reorder</strong> your own list independently.<br>
-                        &bull; <strong>Edits and deletions</strong> to a shared preset sync to both lists.<br>
-                        &bull; Turning sharing off and saving keeps the preset only on your list and removes it from theirs.
-                        <br><br>
-                        Presets sync over two retained MQTT topics (<code>linkedlamp/A/presets</code> and
-                        <code>linkedlamp/B/presets</code>, or underscore equivalents) — no firmware update is required. Because both
-                        apps read both topics on the broker, avoid putting sensitive information in preset names.
+                        In 2.0.0, the dashboard uses one retained MQTT topic per person. For example,
+                        Lamp A uses <code>&lt;username&gt;/linkedlamp/A/presets</code> or
+                        <code>&lt;username&gt;/f/ll_A_presets</code> for underscore feeds. Use the group’s MQTT
+                        username and the owner’s letter (A–E). Every dashboard reads all the group’s preset topics,
+                        so avoid sensitive information in preset names.
                     </div>
                 </details>
                 <details>
                     <summary>What is Virtual Bonfire mode?</summary>
                     <div class="answer">
                         Virtual Bonfire is a cozy shared mode you can start from the <strong>Connections</strong> section of the
-                        web app. When lit, both lamps synchronize into a warm, organic campfire glow with dynamic flickering and
+                        web app. When lit, all connected lamps share a warm campfire glow with flickering and
                         subtle flame surges.
                         <br><br>
-                        The fire burns for up to an hour. Either person can tap <strong>"Add log"</strong> in the web app to flare
-                        the flames back up to full brightness and reset the timer. Regular single taps are paused while the fire
-                        is active; either person can put it out at any time from the app or by <strong>double-tapping</strong>
-                        their physical lamp.
+                        The fire burns for up to an hour. Anyone can tap <strong>Add log</strong> in the web app to bring
+                        the flames back to full brightness and reset the timer. Single taps pause while the fire is active.
+                        Tap <strong>Put out fire</strong> in the app or double-tap any lamp to end the session for everyone.
                     </div>
                 </details>
                 <details id="faq-pomodoro">
@@ -334,15 +336,15 @@ keyfile /etc/mosquitto/certs/privkey.pem
                         quick preset (such as Classic 25/5, Deep 50/10, or Sprint 15/5) or customize total, work, and break durations
                         and tap <strong>Start</strong>.
                         <br><br>
-                        Both lamps stay in sync throughout the session: steady <strong>sapphire</strong> during focus rounds, gently
-                        pulsing <strong>warm peach</strong> during breaks, and a <strong>golden shimmer</strong> when the session
-                        completes. Reopening the app or reconnecting a lamp automatically resumes the current phase from the shared
-                        timestamp. Single taps are paused during a session; either person can end it from the app or by
-                        <strong>double-tapping</strong> their lamp.
+                        All connected lamps glow steady <strong>sapphire</strong> during focus rounds, pulse
+                        <strong>warm peach</strong> during breaks and shimmer <strong>gold</strong> when the session ends.
+                        Reopening the app or reconnecting a lamp resumes the current phase from the shared timestamp.
+                        Single taps pause during a session. Tap <strong>End session</strong> in the app or double-tap
+                        any lamp to stop the timer for everyone.
                     </div>
                 </details>
                 <details id="faq-breathe">
-                    <summary>How do I breathe together with my partner?</summary>
+                    <summary>How do we use Co-Breathe together?</summary>
                     <div class="answer">
                         For automatic clock sync, update all lamps, including any second lamps, to <strong>1.0.8</strong> or later.
                         Open <strong>Connections → Co-Breathe</strong>, choose a pattern and tap <strong>Start</strong>.
@@ -359,22 +361,25 @@ keyfile /etc/mosquitto/certs/privkey.pem
                     </div>
                 </details>
                 <details id="faq-multi-lamp">
-                    <summary>Can I manage multiple lamp pairs or add a second lamp for myself?</summary>
+                    <summary>How do I add someone to my group or set up a second lamp?</summary>
                     <div class="answer">
-                        Yes — both are supported:
+                        A group can include up to five people. Update your existing lamps in the dashboard first. Open the <a href="setup-software.html">web flasher</a> with the same MQTT details. Check the names and letters, choose <strong>Add person</strong>, and flash only the new person’s lamp. Send them their dashboard link privately.
                         <br><br>
-                        <strong>Multiple lamp pairs (My Groups):</strong> In the web app (and especially when installed as a PWA on
+                        <strong>Multiple groups (My Groups):</strong> In the web app (and especially when installed as a PWA on
                         your phone), you can add multiple Unique IDs by pasting them or scanning their QR codes with the built-in
-                        camera scanner. View and switch between all your lamp pairs in <strong>My Groups</strong>, reorder them,
+                        camera scanner. View and switch between all your groups in <strong>My Groups</strong>, reorder them,
                         set a default landing group, and pick a <strong>Light, Dark, or System</strong> app theme.
                         <br><br>
-                        <strong>Second (supplementary) lamp for yourself:</strong> If you want a second lamp (for example, at your
-                        desk and bedside) synced to the same pair, flash it with the same <code>device_id</code> (<code>A</code> or
-                        <code>B</code>) and broker credentials. On first boot it detects your existing primary lamp and joins as a
-                        <strong>secondary lamp</strong> (reporting on <code>A2</code>/<code>B2</code> status topics). You can view
+                        <strong>Second lamp for yourself</strong><br>
+                        Bring your first lamp online. In the flasher, select <strong>Set up</strong> beside your name.
+                        Flash the new board with the same letter and credentials. On first boot it joins as a
+                        <strong>secondary lamp</strong> and shares your dashboard. You can view
                         or remove secondary lamps from the status menu in the web app, or manually adjust roles via the
                         <a href="serial.html">Serial Monitor</a> (<code>MAKE_PRIMARY</code>, <code>MAKE_SECONDARY</code>, or
                         <code>RESET_ROLE</code>).
+                        <br><br>
+                        Use the dashboard to update each 1.x lamp to 2.0.0. After that, a second lamp can
+                        <a href="usage.html#updates">catch up automatically</a> if it missed a stable update.
                     </div>
                 </details>
                 <details id="faq-disable-touch">
@@ -458,38 +463,36 @@ keyfile /etc/mosquitto/certs/privkey.pem
                 <details>
                     <summary>How do software updates work?</summary>
                     <div class="answer">
-                        Updates are delivered strictly on-demand over-the-air (OTA) — lamps never auto-update in the background.
-                        Open your personalized Web App, go to <strong>Settings</strong> (which also shows your current firmware
-                        version), and tap <strong>"Check for update"</strong>. The lamp verifies the HTTPS update host
-                        (<code>linkedlamp.com</code> or your configured <code>ota_url</code>), downloads the firmware binary, and
-                        reboots itself — no computer needed.
+                        Open <strong>Settings</strong> in the web app to see your firmware version and check for updates.
+                        The lamp downloads the update over Wi-Fi and restarts. Bring each lamp running 1.x online
+                        and update it from the dashboard.
                         <br><br>
-                        When updating across protocol changes (such as v1.0.5), update both lamps and any supplementary lamps
-                        together.
+                        From 2.0.0 onward, if your primary lamp runs a newer stable version, your second lamp can
+                        install the latest stable release when it’s idle, even with the app closed. This requires the
+                        official update server. Beta updates stay manual.
                     </div>
                 </details>
                 <details id="faq-connections-105">
-                    <summary>What changed with shared connections in firmware 1.0.5?</summary>
+                    <summary>Which MQTT topic do shared sessions use?</summary>
                     <div class="answer">
-                        Firmware <strong>1.0.5</strong> consolidated Virtual Bonfire and Co-Pomodoro onto a single retained MQTT
-                        topic (<code>linkedlamp/connections</code>, or <code>&lt;username&gt;/f/ll_connections</code> for the
-                        underscore format) using synchronized Unix timestamps.
+                        In 2.0.0, Virtual Bonfire, Co-Pomodoro and Co-Breathe share one retained topic for the group.
+                        Use <code>&lt;username&gt;/linkedlamp/connections</code> or, for underscore feeds,
+                        <code>&lt;username&gt;/f/ll_connections</code>. Replace <code>&lt;username&gt;</code> with
+                        the group’s MQTT username.
                         <br><br>
-                        Update both lamps, any supplementary lamps, and all copies of the web app together, and end any active
-                        session before upgrading. Earlier firmware uses separate topics and cannot join a 1.0.5 session. Recovery
-                        after power loss requires your broker to support retained messages and your lamp's NTP clock to be synced.
+                        End any active session before upgrading. Pairs upgrading from 1.0.5–1.0.8 on slash topics
+                        still use <code>linkedlamp/connections</code> until both primary lamps have updated.
+                        To resume a session after a power loss, the broker must retain the session and the lamp
+                        must sync its clock.
                     </div>
                 </details>
                 <details>
                     <summary>What is OTA rollback protection?</summary>
                     <div class="answer">
-                        When the lamp receives a firmware update over the air (OTA), it doesn't immediately mark the new
-                        firmware as "good." Instead, it waits until the firmware <strong>successfully connects to the MQTT
-                        broker</strong>.
-                        <br><br>
-                        If the new firmware crashes or can't reach the broker, the ESP32's bootloader will <strong>automatically
-                        roll back</strong> to the previous working firmware on the next reboot. This ensures a bad update
-                            can never permanently brick your lamp.
+                        An over-the-air update writes the new firmware to a separate slot, keeping the previous
+                        version available. If the lamp resets before it confirms the new firmware, the bootloader
+                        can return to the previous version. In 2.0.0, confirmation happens early in startup,
+                        before the lamp connects to MQTT. A connection failure alone won’t trigger rollback.
                     </div>
                 </details>
             </section>

@@ -1,4 +1,4 @@
-// Each side writes only its own retained presets document. Both clients merge
+// Each side writes only its own retained presets document. Group members merge
 // shared revisions, but only the owner uses the personal entries and order.
 const PresetSharing = (() => {
     const hexColor = /^#[0-9a-f]{6}$/i;
@@ -31,7 +31,7 @@ const PresetSharing = (() => {
         let changed = false;
         for (const record of records) {
             if (!record || typeof record.id !== "string" || !/^p_[a-zA-Z0-9_-]+$/.test(record.id) ||
-                !["A", "B"].includes(record.by) ||
+                typeof record.by !== "string" || !/^[A-E]$/.test(record.by) ||
                 !Number.isSafeInteger(record.revision) || record.revision < 1 ||
                 (record.signal !== null && !validSignal(record.signal, record.id))) continue;
             const previous = latest.get(record.id);

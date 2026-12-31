@@ -14,18 +14,20 @@ struct BreathClock {
   static BreathClock parse(const char *text, unsigned lamp, uint32_t tick,
                            uint64_t probeId = UINT64_MAX, uint32_t probeTick = 0) {
     BreathClock clock;
-    if (lamp >= 4 || strncmp(text, "BTIME:", 6)) return clock;
+    if (lamp >= 10 || strncmp(text, "BTIME:", 6)) return clock;
     text += 6;
-    uint64_t fields[8] = {};
-    for (int i = 0; i < 8; ++i) {
+    // Keep the four original positions for pairs. Groups append C,C2,D,D2,E,E2.
+    uint64_t fields[14] = {};
+    for (int i = 0; i < 14; ++i) {
       const char *begin = text;
       while (*text >= '0' && *text <= '9') {
         if (text - begin >= (i < 3 ? 13 : i == 3 ? 10 : 4)) return clock;
         fields[i] = fields[i] * 10 + (*text++ - '0');
       }
-      if (text == begin || *text != (i == 7 ? '\0' : ':')) return clock;
+      if (text == begin) return clock;
       if (i >= 4 && fields[i] > 1500) return clock;
-      ++text;
+      if (i == 7 && !*text && lamp < 4) break;
+      if (*text++ != (i == 13 ? '\0' : ':')) return clock;
     }
     if (fields[0] < 1000000000000ULL || fields[1] != fields[0] + 3000 ||
         fields[2] < 1000000000000ULL || fields[2] > fields[0] || fields[3] > UINT32_MAX) return clock;
@@ -54,7 +56,7 @@ struct BreathClock {
   }
 };
 
-// One retained snapshot per pair. Timestamps are Unix milliseconds, including
+// One retained snapshot per group. Timestamps are Unix milliseconds, including
 // for logs added less than a second apart. See docs/my/script.js.
 struct LampConnection {
   enum Mode { Invalid, Idle, Bonfire, Pomodoro, Breathe } mode = Invalid;

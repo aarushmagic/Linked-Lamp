@@ -42,23 +42,92 @@ let signalStatusTimer = null;      // Timer for resetting subtitle text
 // ==========================================================================
 // MQTT Topic Builder
 // ==========================================================================
-function buildAccountTopic(delim, user, deviceId, suffix) {
-    if (delim === "_" && user) {
-        const cleanSuffix = suffix.replace(/\//g, "_");
-        return `${user}/f/ll_${deviceId}_${cleanSuffix}`;
-    }
-    return `linkedlamp/${deviceId}/${suffix}`;
+const OWNERS = ["A", "B", "C", "D", "E"];
+const validOwner = id => typeof id === "string" && /^[A-E]$/i.test(id);
+
+function buildAccountTopic(delim, user, id, suffix, modern = true) {
+    if (delim === "_") return user + "/f/ll_" + id + "_" + suffix.replaceAll("/", "_");
+    return (modern ? user + "/" : "") + "linkedlamp/" + id + "/" + suffix;
 }
 
-function buildAccountSupTopic(delim, user, deviceId) {
-    if (delim === "_" && user) {
-        return `${user}/f/ll_${deviceId}2_status`;
-    }
-    return `linkedlamp/${deviceId}2/status`;
+function sharedTopic(state, name, modern = true) {
+    if (state.delim === "_") return state.mqttUser + "/f/ll_" + name;
+    return (modern ? state.mqttUser + "/" : "") + "linkedlamp/" + name;
 }
 
-function getTopic(deviceId, suffix) {
-    return buildAccountTopic(mqtt_delimiter, mqtt_user, deviceId, suffix);
+function currentAccount() {
+    return Object.values(backgroundMqttClients).find(state => state.client === mqttClient);
+}
+
+function modernLamp(state, id) {
+    return state?.lamps[id]?.modern ?? state?.lamps[id[0]]?.modern ??
+        (id[0] > "B" || state?.modernSettings.has(id[0]) || (Boolean(state?.modern) && !state.members[id[0]]));
+}
+
+function lampTopic(state, id, suffix, physicalId = id) {
+    return buildAccountTopic(state.delim, state.mqttUser, id, suffix, modernLamp(state, physicalId));
+}
+
+function getTopic(id, suffix, physicalId = id) {
+    const state = currentAccount();
+    return state ? lampTopic(state, id, suffix, physicalId) :
+        buildAccountTopic(mqtt_delimiter, mqtt_user, id, suffix, parseSemVer(mySettings.fwVersion).major >= 2);
+}
+
+// Primary and secondary normally share a control topic. During an upgrade
+// route once to each generation still in use by this owner.
+function ownerTopics(state, suffix) {
+    if (!state) return [getTopic(myDeviceId, suffix)];
+    const id = state.myDeviceId;
+    const topics = new Set([lampTopic(state, id, suffix)]);
+    if (state.lamps[id + "2"]) topics.add(lampTopic(state, id, suffix, id + "2"));
+    return [...topics];
+}
+
+function groupOwners(state) {
+    // Offline lamps keep a retained status. A cleared status removes a lamp
+    // even if the owner kept a settings or presets document for later use.
+    const ids = new Set([state.myDeviceId]);
+    const present = Object.keys(state.lamps);
+    for (const id of present.length ? present : Object.keys(state.members)) ids.add(id[0]);
+    if (ids.size === 1) ids.add(state.partnerDeviceId);
+    return OWNERS.filter(id => ids.has(id));
+}
+
+function isGroup(state) {
+    return state && groupOwners(state).length > 2;
+}
+
+function ownerName(state, id) {
+    const name = state.members[id]?.ownerName;
+    if (typeof name === "string" && name.trim()) return name;
+    if (!isGroup(state) && id === state.partnerDeviceId) return state.partnerName || "Partner";
+    return "Lamp " + id;
+}
+
+function groupLamps(state) {
+    const mine = state.myDeviceId;
+    return [mine, ...groupOwners(state).filter(id => id !== mine)].flatMap(id => {
+        const name = id === mine ? "My" : ownerName(state, id) + "'s";
+        return [id, id + "2"].filter(key => key === id || state.lamps[key]).map(key => ({
+            id: key === id ? "primary" : "secondary",
+            key, mine: id === mine, online: state.lamps[key]?.online === true,
+            name: name + (key === id ? " Lamp" : " Second Lamp")
+        }));
+    });
+}
+
+function connectionProblem(state) {
+    if (!Object.keys(state.lamps).length) {
+        if (!myLampOnline || !partnerLampOnline) return "Both lamps need to be online.";
+        return isLampInNightMode(mySettings) || isLampInNightMode(getPartnerSettings()) ? "Night Mode is active." : "";
+    }
+    const offline = groupOwners(state).find(id => !state.lamps[id]?.online);
+    if (offline) return (offline === state.myDeviceId ? "Your" : ownerName(state, offline) + "'s") + " lamp is offline.";
+    const sleeping = groupOwners(state).find(id => isLampInNightMode(
+        id === state.myDeviceId ? state.mySettings : state.members[id]));
+    return sleeping ? (sleeping === state.myDeviceId ? "Your" : ownerName(state, sleeping) + "'s") +
+        " lamp is in Night Mode." : "";
 }
 
 // ==========================================================================
@@ -69,6 +138,7 @@ function uiIcon(name) {
 }
 
 function signalLabel() {
+    if (isGroup(currentAccount())) return "Tap to signal everyone";
     return partnerName && partnerName !== "Partner" ? "Tap to signal " + partnerName : "Tap to send a signal";
 }
 
@@ -101,7 +171,11 @@ function loadAccountSettings(uid) {
     if (!uid) return defaults;
     try {
         const saved = localStorage.getItem("ll_settings_" + uid);
-        if (saved) return Object.assign(defaults, JSON.parse(saved));
+        if (saved) {
+            const settings = Object.assign(defaults, JSON.parse(saved));
+            if (!validTimestamp(settings.lastTapTimestamp)) settings.lastTapTimestamp = 0;
+            return settings;
+        }
     } catch (e) { }
     return defaults;
 }
@@ -254,7 +328,7 @@ function decodeUID(uid) {
         while (b64.length % 4) b64 += '=';
         const json = decodeURIComponent(escape(atob(b64)));
         const obj = JSON.parse(json);
-        if (obj.s && obj.u && obj.p && obj.id) return obj;
+        if (obj.s && obj.u && obj.p && validOwner(obj.id) && !/[+#]/.test(obj.u) && (!obj.d || ["/", "_"].includes(obj.d))) return obj;
         return null;
     } catch (e) {
         console.error("Failed to decode UID:", e);
@@ -381,7 +455,7 @@ function loadCredentials() {
             mqtt_server = decoded.s;
             mqtt_user = decoded.u;
             mqtt_pass = decoded.p;
-            myDeviceId = decoded.id.toUpperCase() === "B" ? "B" : "A";
+            myDeviceId = decoded.id.toUpperCase();
             partnerDeviceId = myDeviceId === "A" ? "B" : "A";
             mqtt_delimiter = decoded.d || "/";
 
@@ -406,11 +480,11 @@ function loadCredentials() {
     }
 
     // --- LEGACY: Check for individual s/u/p/id params ---
-    if (!foundFromUrl && params.has("s") && params.has("u") && params.has("p") && params.has("id")) {
+    if (!foundFromUrl && params.has("s") && params.has("u") && params.has("p") && validOwner(params.get("id")) && !/[+#]/.test(params.get("u"))) {
         mqtt_server = params.get("s");
         mqtt_user = params.get("u");
         mqtt_pass = params.get("p");
-        myDeviceId = params.get("id").toUpperCase() === "B" ? "B" : "A";
+        myDeviceId = params.get("id").toUpperCase();
         partnerDeviceId = myDeviceId === "A" ? "B" : "A";
 
         // Partner name from URL (accept both "name" and "partner")
@@ -443,12 +517,13 @@ function loadCredentials() {
         mqtt_pass = localStorage.getItem("ll_p");
         mqtt_delimiter = localStorage.getItem("ll_delim") || "/";
         const id = localStorage.getItem("ll_id");
+        if (id && !validOwner(id)) return false;
         if (id) {
-            myDeviceId = id;
+            myDeviceId = id.toUpperCase();
             partnerDeviceId = myDeviceId === "A" ? "B" : "A";
         }
         const savedName = localStorage.getItem("ll_name");
-        if (savedName) partnerName = savedName;
+        if (savedName) partnerName = accountPartner({ name: savedName });
     }
 
     // Generate missing UID for legacy clients
@@ -510,7 +585,7 @@ function connectWithUID() {
         }
     }
 
-    if (!decoded) {
+    if (!decoded || !validOwner(decoded.id) || /[+#]/.test(decoded.u)) {
         errorEl.style.display = "block";
         errorEl.innerText = "Invalid ID. Please check and try again.";
         return;
@@ -520,7 +595,7 @@ function connectWithUID() {
     localStorage.setItem("ll_s", decoded.s);
     localStorage.setItem("ll_u", decoded.u);
     localStorage.setItem("ll_p", decoded.p);
-    localStorage.setItem("ll_id", decoded.id.toUpperCase() === "B" ? "B" : "A");
+    localStorage.setItem("ll_id", decoded.id.toUpperCase());
     localStorage.setItem("ll_delim", decoded.d || "/");
     if (decoded.name) localStorage.setItem("ll_name", decoded.name);
 
@@ -581,7 +656,13 @@ function cleanupAccountMqttClient(uid) {
     if (!state) return;
 
     clearTimeout(state.connectionTimer);
+    clearTimeout(state.promptTimer);
+    clearTimeout(state.receipt?.timer);
+    clearTimeout(state.discovering);
+    state.presetSync?.stopReaders?.();
     clearTimeout(state.presetSync?.timer);
+    clearTimeout(state.presetSync?.probeTimer);
+    clearTimeout(state.presetSync?.importTimer);
     if (state.readReceiptTimeout) {
         clearTimeout(state.readReceiptTimeout);
         state.readReceiptTimeout = null;
@@ -608,6 +689,409 @@ function cleanupAccountMqttClient(uid) {
     delete backgroundMqttClients[uid];
 }
 
+// Discover lamps from retained status. A new status takes precedence over
+// stale status/settings left behind by the same lamp before its update.
+function receiveStatus(state, id, msg, modern) {
+    const previous = state.lamps[id];
+    if (!modern && previous?.modern && (msg || state.delim === "/")) return;
+    if (!msg) {
+        delete state.lamps[id];
+        if (previous) {
+            clearTimeout(state.discovering);
+            state.discovering = null;
+        }
+    } else {
+        if (!/^(ONLINE|OFFLINE)(:|$)/.test(msg)) return;
+        const [status, hw, version] = msg.split(":");
+        const migration = msg.endsWith(":m");
+        if (modern && (migration || msg.endsWith(":u"))) state.importPair = true;
+        state.lamps[id] = {
+            online: status === "ONLINE", modern, migration,
+            version: status === "ONLINE" ? version : modern ? hw : null
+        };
+        if (modern) state.modern = true;
+        if (id === state.myDeviceId && status === "ONLINE" && hw) {
+            state.hwType = hw;
+            localStorage.setItem("ll_hwtype_" + state.uid, hw);
+            if (isActiveAccountUid(state.uid)) localStorage.setItem("ll_hwtype_" + id, hw);
+        }
+    }
+    if (modern) {
+        schedulePairImport(state);
+        watchLegacySecondary(state);
+    }
+    restoreScopedSession(state);
+    const mine = state.myDeviceId, other = state.partnerDeviceId;
+    state.myLampOnline = state.lamps[mine]?.online ?? null;
+    state.mySupLampOnline = state.lamps[mine + "2"]?.online ?? null;
+    state.hasMySupLamp = !!state.lamps[mine + "2"];
+    state.partnerLampOnline = state.lamps[other]?.online ?? null;
+    state.partnerSupLampOnline = state.lamps[other + "2"]?.online ?? null;
+    state.hasPartnerSupLamp = !!state.lamps[other + "2"];
+    updateGroupTileStatusUI(state.uid);
+    if (isActiveAccountUid(state.uid)) {
+        myLampOnline = state.myLampOnline;
+        mySupLampOnline = state.mySupLampOnline;
+        hasMySupLamp = state.hasMySupLamp;
+        partnerLampOnline = state.partnerLampOnline;
+        partnerSupLampOnline = state.partnerSupLampOnline;
+        hasPartnerSupLamp = state.hasPartnerSupLamp;
+        updateStatusUI();
+        updateFirmwareUI();
+        scheduleUpdatePrompt(state);
+    }
+    refreshGroupName(state);
+}
+
+function accountTitle(account, suffix = "Group") {
+    return account.customName || defaultAccountTitle(account, suffix);
+}
+
+function defaultAccountTitle(account, suffix) {
+    const name = account.name || "Partner";
+    if (account.multi || name.startsWith("Lamps · ")) return name.replace(/^Lamps · /, "");
+    return suffix === "Lamp" && /lamp/i.test(name) ? name : name + "'s " + suffix;
+}
+
+function accountPartner(account) {
+    if (account?.multi || account?.name?.startsWith("Lamps · ")) return "everyone";
+    return account?.name || "Partner";
+}
+
+function refreshGroupName(state) {
+    const group = isGroup(state);
+    // A reconnect replays one status at a time. Keep the previous automatic
+    // label until discovery finishes, including when only our own lamp is back.
+    if (state.discovering && !group && (state.multi || state.partnerName === "everyone")) return;
+    const peers = groupOwners(state).filter(id => id !== state.myDeviceId);
+    const names = peers.map(id => ownerName(state, id));
+    const name = group ? names.slice(0, -1).join(", ") + " & " + names.at(-1) :
+        state.members[peers[0]]?.ownerName || (state.partnerName === "everyone" ? "Partner" : state.partnerName);
+    const recipient = group ? "everyone" : name;
+    if (typeof name !== "string" || !name || (state.defaultName === name && state.partnerName === recipient && state.multi === group)) {
+        if (isActiveAccountUid(state.uid)) updateLastReceived(state);
+        return;
+    }
+    state.defaultName = name;
+    state.multi = group;
+    state.partnerName = recipient;
+    updateGroupTileName(state.uid, name, group);
+    if (!isActiveAccountUid(state.uid)) return;
+    partnerName = recipient;
+    localStorage.setItem("ll_name", recipient);
+    const sub = document.getElementById("signalSubtitle");
+    if (sub && !isSubtitleBusy()) sub.innerText = signalLabel();
+    if (bonfireState.active) updateBonfireTimerUI();
+    if (pomodoroState.active) updatePomodoroTimerUI();
+    updateLastReceived(state);
+}
+
+function receiveSettings(state, owner, incoming, modern, retained) {
+    if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return;
+    const { uid, myDeviceId: me } = state;
+    const active = isActiveAccountUid(uid);
+    const last = modern || !validTimestamp(Number(incoming.lastTapTimestamp)) ? 0 : Number(incoming.lastTapTimestamp);
+    if (owner === me && last) rememberTap(state, state.partnerDeviceId, last);
+    if (!modern && state.modernSettings.has(owner)) {
+        if (!retained && last > (state.legacyTimes[owner] || 0)) acknowledgeDelivery(state, owner, null);
+        state.legacyTimes[owner] = last;
+        return;
+    }
+    if (modern) {
+        state.modernSettings.add(owner);
+        state.modern = true;
+        restoreScopedSession(state);
+    }
+    state.members[owner] = incoming;
+    if (owner === me) {
+        if (state.isSelfPublishingUi && incoming.fwVersion === state.fwVersion) return;
+        const previous = state.mySettings;
+        const settings = { ...previous, ...incoming, lastTapTimestamp: Math.max(previous.lastTapTimestamp || 0, last) };
+        state.mySettings = settings;
+        state.fwVersion = incoming.fwVersion || null;
+        if (!state.fwVersion) delete settings.fwVersion;
+        const serialized = JSON.stringify(settings);
+        for (const key of active ? [uid, me] : [uid]) {
+            localStorage.setItem("ll_settings_" + key, serialized);
+            if (state.fwVersion) localStorage.setItem("ll_fw_version_" + key, state.fwVersion);
+            else localStorage.removeItem("ll_fw_version_" + key);
+        }
+        updateGroupTileDetails(uid, settings);
+        if (active) {
+            mySettings = { ...settings };
+            if (JSON.stringify(previous) !== serialized) applySettingsToUI();
+            else updateFirmwareUI();
+            scheduleUpdatePrompt(state);
+        }
+    } else if (owner === state.partnerDeviceId) {
+        if (!modern && !retained && last > state.partnerLastTapTimestamp) {
+            acknowledgeDelivery(state, owner, null);
+        }
+        state.partnerLastTapTimestamp = last;
+        state.partnerSettings = incoming;
+        localStorage.setItem("ll_partner_settings_" + uid, JSON.stringify(incoming));
+        if (active) cachedPartnerSettings = incoming;
+    }
+    refreshGroupName(state);
+}
+
+// Copy the signed-in owner's list once, after both namespaces have replayed
+// retained snapshots. A native v2 document always wins. Never delete old data.
+function schedulePairImport(state) {
+    const sync = state.presetSync;
+    if (!sync?.oldTopics || !state.modern || state.delim !== "/" || sync.importTimer || state.myDeviceId > "B") return;
+    sync.importTimer = setTimeout(() => {
+        sync.importTimer = null;
+        if (state.presetSync !== sync || !state.client.connected) return;
+        const copy = state.importPair && (sync.oldList || sync.oldShared) && !sync.scoped.has(state.myDeviceId);
+        if (copy &&
+            sync.scopedReady && !state.pendingPreset && !presetMigrationPending(state)) {
+            publishPresets(state, state.presets);
+        }
+        if (Object.entries(state.lamps).some(([id, l]) => id.length === 1 && (!l.modern || l.migration))) return;
+        if (!state.modernSettings.has(state.myDeviceId) && !state.lamps[state.myDeviceId]?.modern) return;
+        if (copy) return;
+        if (!sync.scopedReady || !state.lamps.A?.modern || !state.lamps.B?.modern) return;
+        localStorage.setItem("ll_scoped_" + state.uid, "1");
+        if (sync.oldTopics) {
+            state.client.unsubscribe(sync.oldTopics);
+            sync.oldTopics = null;
+            watchLegacySecondary(state);
+        }
+    }, 1500);
+}
+
+// Only upgraded pairs have a former namespace. An unplugged v1 second
+// lamp may return after both primaries have completed their migration.
+function watchLegacySecondary(state) {
+    const sync = state.presetSync;
+    if (!sync || sync.oldTopics || !state.importPair || state.delim !== "/" || state.myDeviceId > "B") return;
+    const id = state.myDeviceId + "2";
+    const topic = "linkedlamp/" + id + "/status";
+    if (state.lamps[id]?.modern) {
+        if (sync.watchingSecondary) state.client.unsubscribe(topic);
+        sync.watchingSecondary = false;
+    } else if (!sync.watchingSecondary) {
+        sync.watchingSecondary = true;
+        state.client.subscribe(topic);
+    }
+}
+
+// Some older feed accounts grant individual names only. Preserve all existing
+// controls on the original connection. A read-only client covers the missing
+// receipts and discovery, with more topics only for owners we actually see.
+function watchIndividualFeeds(state, sync, owners) {
+    const readers = [];
+    const requested = new Set();
+    const live = () => state.presetSync === sync && state.client.connected;
+    let warned = false;
+    function warn() {
+        if (!warned && live() && isActiveAccountUid(state.uid)) {
+            warned = true;
+            showToast("Some lamp feeds are unavailable. Allow " + state.mqttUser + "/f/+ to see the whole group.", "error");
+        }
+    }
+    function listen(reader, topics) {
+        reader.client.subscribe(topics, { qos: 1 }, (err, grants) => {
+            if (err || !grants?.length || grants.some(g => g.qos >= 128)) warn();
+        });
+    }
+    function watch(id, keys) {
+        const topics = keys.map(key => buildAccountTopic("_", state.mqttUser, id, key))
+            .filter(topic => !requested.has(topic));
+        if (!topics.length || !live()) return;
+        for (const topic of topics) requested.add(topic);
+        let reader = readers.at(-1);
+        if (!reader || reader.topics.length + topics.length > 10) {
+            const client = state.openReader(readers.length);
+            reader = { client, topics: [] };
+            readers.push(reader);
+            client.on("error", warn);
+            client.on("connect", () => { if (live()) listen(reader, reader.topics); });
+            client.on("message", (topic, message, packet) => {
+                if (live() && requested.has(topic)) receiveAccountMessage(state, topic, message.toString(), !!packet?.retain);
+            });
+            client.on("close", warn);
+        }
+        reader.topics.push(...topics);
+        if (reader.client.connected) listen(reader, topics);
+    }
+    sync.stopReaders = () => {
+        sync.watchOwner = null;
+        for (const { client } of readers.splice(0)) {
+            client.removeAllListeners();
+            client.end(true);
+        }
+    };
+    for (const id of owners) {
+        watch(id, ["time"]);
+        watch(id + "2", ["time"]);
+    }
+    for (const id of OWNERS.filter(id => !owners.includes(id))) {
+        watch(id, ["status"]);
+        watch(id + "2", ["status"]);
+    }
+    sync.watchOwner = id => {
+        if (owners.includes(id)) return;
+        watch(id, ["settings", "presets", "time"]);
+        watch(id + "2", ["time"]);
+    };
+}
+
+function subscribeAccount(state) {
+    const { client, delim, mqttUser: user, uid } = state;
+    state.scopedSession = null;
+    state.sessionSource = null;
+    const sync = state.presetSync = {
+        ready: false, combined: localStorage.getItem("ll_preset_format_" + uid) === "2",
+        legacy: new Map(), scoped: new Set()
+    };
+    function ready(err, grants) {
+        if (state.presetSync !== sync) return;
+        const ok = !err && grants?.length && grants.every(g => g.qos < 128);
+        if (ok) {
+            sync.ready = true;
+            schedulePresetMigration(state);
+        }
+    }
+    // Subscribe to the new tree first. All physical status, time and owner
+    // documents have exactly two levels, independent of group size.
+    if (delim === "/") {
+        function probeScoped() {
+            sync.probing = true;
+            client.subscribe([user + "/linkedlamp/+/+", sharedTopic(state, "connections")], { qos: 1 }, (err, grants) => {
+                if (state.presetSync !== sync) return;
+                sync.probing = !grants?.length;
+                sync.scopedReady = !err && grants?.length === 2 && grants.every(g => g.qos < 128);
+                ready(err, grants);
+            });
+        }
+        if (!state.legacyOnly) probeScoped();
+        else {
+            // A Wi-Fi interruption can look like an ACL disconnect. If the
+            // legacy fallback finds no lamps, retry discovery once in place.
+            sync.probeTimer = setTimeout(() => {
+                if (state.presetSync !== sync || !client.connected ||
+                    Object.keys(state.lamps).length || Object.keys(state.members).length) return;
+                state.legacyOnly = false;
+                probeScoped();
+            }, 3000);
+        }
+        if (state.myDeviceId > "B" || localStorage.getItem("ll_scoped_" + uid) === "1") return;
+        sync.oldTopics = ["linkedlamp/+/status", "linkedlamp/+/settings", "linkedlamp/connections",
+            "linkedlamp/A/presets", "linkedlamp/B/presets"];
+        client.subscribe("linkedlamp/+/status");
+        client.subscribe("linkedlamp/+/settings");
+        client.subscribe(sharedTopic(state, "connections", false), { qos: 1 });
+        client.subscribe(["A", "B"].map(id => buildAccountTopic(delim, user, id, "presets", false)), { qos: 1 }, ready);
+        return;
+    }
+
+    // Existing underscore pairs may have permission for individual feeds
+    // only. A cached version is not evidence of a wildcard grant.
+    const owners = state.myDeviceId > "B" ? [state.myDeviceId, "A"] : ["A", "B"];
+    const feeds = [sharedTopic(state, "connections")];
+    for (const id of owners) {
+        for (const suffix of ["status", "settings", "presets"]) feeds.push(buildAccountTopic(delim, user, id, suffix));
+        feeds.push(buildAccountTopic(delim, user, id + "2", "status"));
+    }
+    function individual() {
+        sync.individual = true;
+        client.subscribe(feeds, { qos: 1 }, ready);
+    }
+    sync.tryFeedFilter = () => {
+        if (sync.triedFilter) return;
+        if (sync.reading) {
+            sync.filterPending = true;
+            return;
+        }
+        sync.filterPending = false;
+        sync.triedFilter = true;
+        client.subscribe(user + "/f/+", { qos: 1 }, (err, grants) => {
+            if (state.presetSync !== sync) return;
+            if (err || !grants?.length || grants[0].qos >= 128) {
+                if (!sync.individual) individual();
+                watchIndividualFeeds(state, sync, owners);
+                return;
+            }
+            if (sync.individual) client.unsubscribe(feeds);
+            ready(err, grants);
+        });
+    };
+    if (state.modern) sync.tryFeedFilter();
+    else individual();
+}
+
+function restoreScopedSession(state) {
+    const scoped = sharedTopic(state, "connections");
+    if (!state.scopedSession || state.sessionSource === scoped || sessionTopic(state) !== scoped) return;
+    state.sessionSource = scoped;
+    applyConnection(state, state.scopedSession);
+}
+
+function receiveAccountMessage(state, topic, msg, retained) {
+    const sync = state.presetSync;
+    if (topic === sync?.reading) return sync.receiveLegacy(msg);
+    const scopedConnection = state.delim === "/" && topic === sharedTopic(state, "connections");
+    const snapshot = /^(?:BONFIRE:|POMO:|BREATHE:|OFF$|OFF:NIGHT$)/.test(msg);
+    if (scopedConnection && snapshot) {
+        // Old statuses can temporarily switch routing during retained replay.
+        // Keep the latest scoped snapshot, including a subsequent live OFF.
+        state.scopedSession = msg;
+    }
+    if (topic === sessionTopic(state)) {
+        if (msg.startsWith("BCLK!:")) CoBreathe.receiveClock(state, msg);
+        else if (snapshot) {
+            state.sessionSource = topic;
+            if (!retained && !scopedConnection) state.scopedSession = null;
+            applyConnection(state, msg);
+        }
+        return;
+    }
+    const feeds = state.delim === "_";
+    const root = sharedTopic(state, "");
+    const scoped = topic.startsWith(root);
+    if (!scoped && (feeds || !topic.startsWith("linkedlamp/") || state.myDeviceId > "B")) return;
+    const tail = topic.slice(scoped ? root.length : "linkedlamp/".length);
+    const match = (feeds ? /^([A-E]2?)_(status|settings|time|presets)$/ :
+        /^([A-E]2?)\/(status|settings|time|presets)$/).exec(tail);
+    if (!match) return;
+    const [, id, type] = match;
+    if (!scoped) {
+        if (id[0] > "B") return;
+        const fullyUpdated = state.lamps.A?.modern && state.lamps.B?.modern &&
+            !Object.values(state.lamps).some(lamp => lamp.migration);
+        const returning = state.importPair && id === state.myDeviceId + "2" && type === "status";
+        const mixedReceipt = type === "settings" && state.receipt?.legacy.has(id);
+        if (fullyUpdated && !returning && !mixedReceipt && (type !== "presets" || !state.importPair)) return;
+    }
+    if (type === "status") {
+        const modern = feeds ? /^(?:ONLINE:[^:]+|OFFLINE):(?:[2-9]|[1-9]\d+)\./.test(msg) : scoped;
+        if (feeds && modern) sync?.tryFeedFilter();
+        receiveStatus(state, id, msg, modern);
+        if (msg && state.lamps[id]) sync?.watchOwner?.(id[0]);
+    } else if (type === "time" && scoped) {
+        receiveTime(state, id, msg, retained);
+    } else if (id.length === 1 && msg) {
+        let data;
+        try { data = JSON.parse(msg); } catch { return; }
+        if (type === "settings") {
+            if (feeds && parseSemVer(data?.fwVersion).major >= 2) sync?.tryFeedFilter();
+            receiveSettings(state, id, data, feeds ? parseSemVer(data?.fwVersion).major >= 2 : scoped, retained);
+        } else if (type === "presets" && sync) {
+            if (!scoped && sync.scoped.has(id)) return;
+            if (scoped) sync.scoped.add(id);
+            else {
+                const snapshot = PresetSharing.unpack(data);
+                if (snapshot && id === state.myDeviceId) sync.oldList = true;
+                if (snapshot?.shared.length) sync.oldShared = true;
+            }
+            receivePresets(state, id, data);
+            schedulePairImport(state);
+        }
+    }
+}
+
 function ensureAccountMqttClient(uid, credsOverride = null) {
     if (!uid) return null;
     if (backgroundMqttClients[uid]) {
@@ -618,7 +1102,7 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
     if (!decoded && credsOverride && credsOverride.s && credsOverride.u && credsOverride.p) {
         decoded = credsOverride;
     }
-    if (!decoded) return null;
+    if (!decoded || !validOwner(decoded.id) || /[+#]/.test(decoded.u)) return null;
 
     let clean_server = decoded.s;
     let active_port = 8084; // Default WSS port (EMQX, HiveMQ)
@@ -629,32 +1113,46 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
     }
 
     const brokerUrl = `wss://${clean_server}:${active_port}/mqtt`;
-    const devId = (decoded.id || "A").toUpperCase() === "B" ? "B" : "A";
+    const devId = decoded.id.toUpperCase();
     const pDevId = devId === "A" ? "B" : "A";
     const delim = decoded.d || "/";
     const clientId = "Web-" + devId + "-" + Math.random().toString(16).substring(2, 8);
 
-    const client = mqtt.connect(brokerUrl, {
+    const options = {
         clientId,
         username: decoded.u,
         password: decoded.p,
         reconnectPeriod: 5000,
+        queueQoSZero: false,
         resubscribe: false, // The connect handler subscribes on every connection.
         clean: true
-    });
+    };
+    const client = mqtt.connect(brokerUrl, options);
 
     const initialSettings = loadAccountSettings(uid);
     const initialPresets = loadAccountPresets(uid);
-    const initialPartnerSettings = loadAccountPartnerSettings(uid, isActiveAccountUid(uid) ? pDevId : null);
+    const initialPartnerSettings = loadAccountPartnerSettings(uid, null);
+    const account = loadAccounts()?.find(entry => entry.uid === uid);
 
     const state = {
         uid,
         client,
+        openReader: index => mqtt.connect(brokerUrl, {
+            ...options, clientId: clientId + "-r" + index, reconnectPeriod: 30000
+        }),
         myDeviceId: devId,
         partnerDeviceId: pDevId,
         delim,
         mqttUser: decoded.u,
-        partnerName: decoded.name || (isActiveAccountUid(uid) ? partnerName : null),
+        lamps: {},
+        members: {},
+        modern: devId > "B" || localStorage.getItem("ll_scoped_" + uid) === "1" || parseSemVer(initialSettings.fwVersion).major >= 2,
+        modernSettings: new Set(),
+        history: {},
+        legacyTimes: {},
+        receipt: null,
+        partnerName: decoded.name || (account?.multi ? "everyone" : isActiveAccountUid(uid) ? partnerName : null),
+        multi: !!account?.multi,
         myLampOnline: null,
         partnerLampOnline: null,
         mySupLampOnline: null,
@@ -689,37 +1187,21 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
 
     backgroundMqttClients[uid] = state;
 
-    const topicFor = (targetDevId, suffix) => buildAccountTopic(delim, decoded.u, targetDevId, suffix);
-    const supTopicFor = (targetDevId) => buildAccountSupTopic(delim, decoded.u, targetDevId);
-
     client.on("connect", () => {
         if (backgroundMqttClients[uid] !== state) return;
-        console.log("MQTT Connected!", uid);
-        client.subscribe(connectionsTopic(delim, decoded.u), { qos: 1 });
-
-        // Primary status topics
-        client.subscribe(topicFor(devId, "status"));
-        client.subscribe(topicFor(pDevId, "status"));
-        // Supplementary status topics (ll_A2_status, ll_B2_status)
-        client.subscribe(supTopicFor(devId));
-        client.subscribe(supTopicFor(pDevId));
-        // Settings & presets
-        client.subscribe(topicFor(devId, "settings"));
-        const sync = {
-            ready: false,
-            combined: localStorage.getItem("ll_preset_format_" + uid) === "2",
-            legacy: new Map()
-        };
-        state.presetSync = sync;
-        const topics = [devId, pDevId].map(id => topicFor(id, "presets"));
-        client.subscribe(topics, { qos: 1 }, (err, granted) => {
-            if (state.presetSync !== sync) return;
-            sync.ready = !err && granted?.length === 2 && granted.every(g => g.qos < 128);
-            if (!sync.ready) console.warn("Preset subscriptions unavailable", err);
-            else schedulePresetMigration(state);
-        });
-        client.subscribe(topicFor(pDevId, "settings"));
-
+        state.lamps = {};
+        state.presetSync?.stopReaders?.();
+        state.members = {};
+        state.modernSettings.clear();
+        clearTimeout(state.discovering);
+        if (state.multi || state.partnerName === "everyone") {
+            state.discovering = setTimeout(() => {
+                state.discovering = null;
+                if (backgroundMqttClients[uid] === state && client.connected &&
+                    Object.keys(state.lamps).length) refreshGroupName(state);
+            }, 1800);
+        }
+        subscribeAccount(state);
         updateGroupTileStatusUI(uid);
 
         if (isActiveAccountUid(uid)) {
@@ -729,190 +1211,15 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         }
     });
 
-    client.on("message", (topic, message) => {
+    client.on("message", (topic, message, packet) => {
         if (backgroundMqttClients[uid] !== state) return;
-        const msg = message.toString();
-        const isActive = isActiveAccountUid(uid);
-
-        if (topic === topicFor(devId, "status")) {
-            if (msg.startsWith("ONLINE")) {
-                state.myLampOnline = true;
-                const parts = msg.split(":");
-                if (parts.length > 1) {
-                    state.hwType = parts[1];
-                    localStorage.setItem("ll_hwtype_" + uid, parts[1]);
-                    if (isActive) {
-                        localStorage.setItem("ll_hwtype_" + devId, parts[1]);
-                    }
-                }
-            } else {
-                state.myLampOnline = false;
-            }
-            updateGroupTileStatusUI(uid);
-            if (isActive) {
-                myLampOnline = state.myLampOnline;
-                updateStatusUI();
-            }
-
-        } else if (topic === topicFor(pDevId, "status")) {
-            state.partnerLampOnline = msg.startsWith("ONLINE");
-            updateGroupTileStatusUI(uid);
-            if (isActive) {
-                partnerLampOnline = state.partnerLampOnline;
-                updateStatusUI();
-            }
-
-        } else if (topic === topicFor(devId, "settings")) {
-            if (state.isSelfPublishingUi) return; // Ignore our own publishes
-
-            try {
-                const incomingSettings = JSON.parse(msg);
-                let changed = false;
-
-                // Merge incoming settings (e.g. from another phone, or from long-pressing the lamp)
-                for (let key in incomingSettings) {
-                    if (state.mySettings[key] !== incomingSettings[key]) {
-                        state.mySettings[key] = incomingSettings[key];
-                        changed = true;
-                    }
-                }
-
-                if (incomingSettings.fwVersion) {
-                    state.fwVersion = incomingSettings.fwVersion;
-                    localStorage.setItem("ll_fw_version_" + uid, incomingSettings.fwVersion);
-                } else {
-                    delete state.mySettings.fwVersion;
-                    state.fwVersion = null;
-                    localStorage.removeItem("ll_fw_version_" + uid);
-                }
-
-                const serialized = JSON.stringify(state.mySettings);
-                localStorage.setItem("ll_settings_" + uid, serialized);
-                updateGroupTileDetails(uid, state.mySettings);
-
-                if (isActive) {
-                    mySettings = { ...state.mySettings };
-                    localStorage.setItem("ll_settings_" + devId, serialized);
-                    if (state.fwVersion) {
-                        localStorage.setItem("ll_fw_version_" + devId, state.fwVersion);
-                    } else {
-                        localStorage.removeItem("ll_fw_version_" + devId);
-                    }
-                    if (changed) {
-                        console.log("Applied remote settings from MQTT:", mySettings);
-                        applySettingsToUI();
-                    } else {
-                        updateFirmwareUI();
-                    }
-                }
-            } catch (e) {
-                console.error("Failed to parse incoming settings payload:", e);
-            }
-
-        } else if (topic === topicFor(devId, "presets") || topic === topicFor(pDevId, "presets")) {
-            try {
-                const owner = topic === topicFor(devId, "presets") ? devId : pDevId;
-                receivePresets(state, owner, JSON.parse(msg));
-            } catch (e) {
-                console.error("Failed to apply presets:", e);
-            }
-        } else if (topic === state.presetSync?.reading) {
-            state.presetSync.receiveLegacy(msg);
-
-        } else if (topic === topicFor(pDevId, "settings")) {
-            // Read receipt: watch partner lamp's lastTapTimestamp for changes
-            // Also extract partner's ownerName from their lamp's settings topic
-            try {
-                const partnerSettings = JSON.parse(msg);
-                state.partnerSettings = partnerSettings;
-                localStorage.setItem("ll_partner_settings_" + uid, msg);
-
-                const prevTimestamp = state.partnerLastTapTimestamp || 0;
-                const newTimestamp = partnerSettings.lastTapTimestamp || 0;
-
-                if (state.pendingReadReceipt && newTimestamp > prevTimestamp) {
-                    confirmGroupReadReceipt(uid);
-                }
-
-                if (isActive) {
-                    cachedPartnerSettings = partnerSettings;
-                    localStorage.setItem("ll_partner_settings_" + pDevId, msg);
-                    if (pendingReadReceipt && newTimestamp > partnerLastTapTimestamp) {
-                        console.log("Read receipt confirmed! Partner tap timestamp changed:", partnerLastTapTimestamp, "->", newTimestamp);
-                        confirmReadReceipt();
-                    }
-                    partnerLastTapTimestamp = newTimestamp;
-                }
-                state.partnerLastTapTimestamp = newTimestamp;
-
-                // Auto-discover partner name from their lamp's settings (ownerName field)
-                if (partnerSettings.ownerName) {
-                    const nameChanged = state.partnerName !== partnerSettings.ownerName;
-                    state.partnerName = partnerSettings.ownerName;
-                    updateGroupTileName(uid, partnerSettings.ownerName);
-
-                    if (isActive && nameChanged) {
-                        console.log("Partner name updated from MQTT settings:", partnerName);
-                        updateStatusUI();
-                        if (bonfireState.active) {
-                            updateBonfireTimerUI();
-                        }
-                        if (pomodoroState.active) {
-                            updatePomodoroTimerUI();
-                        }
-                    }
-                }
-            } catch (e) {
-                console.error("Failed to parse partner settings:", e);
-            }
-
-        } else if (topic === supTopicFor(devId)) {
-            if (msg.length === 0) {
-                // Empty retained message = supplementary doesn't exist
-                state.hasMySupLamp = false;
-                state.mySupLampOnline = null;
-            } else if (msg.startsWith("ONLINE")) {
-                state.hasMySupLamp = true;
-                state.mySupLampOnline = true;
-            } else {
-                state.hasMySupLamp = true;
-                state.mySupLampOnline = false;
-            }
-            updateGroupTileStatusUI(uid);
-            if (isActive) {
-                hasMySupLamp = state.hasMySupLamp;
-                mySupLampOnline = state.mySupLampOnline;
-                updateStatusUI();
-            }
-
-        } else if (topic === supTopicFor(pDevId)) {
-            if (msg.length === 0) {
-                state.hasPartnerSupLamp = false;
-                state.partnerSupLampOnline = null;
-            } else if (msg.startsWith("ONLINE")) {
-                state.hasPartnerSupLamp = true;
-                state.partnerSupLampOnline = true;
-            } else {
-                state.hasPartnerSupLamp = true;
-                state.partnerSupLampOnline = false;
-            }
-            updateGroupTileStatusUI(uid);
-            if (isActive) {
-                hasPartnerSupLamp = state.hasPartnerSupLamp;
-                partnerSupLampOnline = state.partnerSupLampOnline;
-                updateStatusUI();
-            }
-
-        } else if (topic === connectionsTopic(delim, decoded.u)) {
-            if (msg.startsWith("BCLK!:")) CoBreathe.receiveClock(state, msg);
-            else applyConnection(state, msg);
-        }
+        receiveAccountMessage(state, topic, message.toString(), !!packet?.retain);
     });
 
-    client.on("reconnect", () => console.log("MQTT Reconnecting...", uid));
-    client.on("error", (err) => console.error("MQTT Error:", uid, err));
+    client.on("error", err => console.error("MQTT Error:", err));
     client.on("offline", () => {
         if (backgroundMqttClients[uid] !== state) return;
+        for (const lamp of Object.values(state.lamps)) lamp.online = null;
         state.myLampOnline = null;
         state.partnerLampOnline = null;
         state.mySupLampOnline = null;
@@ -929,7 +1236,15 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
     });
     client.on("close", () => {
         if (backgroundMqttClients[uid] !== state) return;
+        // Certain legacy-only ACLs close the socket instead of returning a
+        // denied SUBACK. Keep the old dashboard usable until the next reload.
+        if (delim === "/" && devId <= "B" && !state.modern && state.presetSync?.probing) state.legacyOnly = true;
+        clearTimeout(state.discovering);
+        state.presetSync?.stopReaders?.();
         clearTimeout(state.presetSync?.timer);
+        clearTimeout(state.presetSync?.probeTimer);
+        clearTimeout(state.presetSync?.importTimer);
+        state.scopedSession = null;
         state.presetSync = null;
         updateGroupTileStatusUI(uid);
         if (isActiveAccountUid(uid)) {
@@ -1003,82 +1318,42 @@ function connectMQTT() {
     if (!state) return;
 
     syncActiveGlobalsFromAccountState(state, activeUid);
+    scheduleUpdatePrompt(state);
     updateStatusUI();
 }
 
 // Helper: supplementary status topic (ll_A2_status / ll_B2_status)
 function getSupTopic(deviceId) {
-    return buildAccountSupTopic(mqtt_delimiter, mqtt_user, deviceId);
+    return getTopic(deviceId + "2", "status");
+}
+
+function renderStatus(state, dot, text) {
+    const lamps = groupLamps(state);
+    const offline = lamps.filter(lamp => !lamp.online);
+    const pair = lamps.length === 2;
+    if (!state.client.connected || !Object.values(state.lamps).some(lamp => lamp.online !== null)) {
+        dot.className = "dot connecting";
+        text.innerText = "Connecting";
+    } else if (!offline.length) {
+        dot.className = "dot online";
+        text.innerText = pair ? "Both online" : "All online";
+    } else if (offline.length === lamps.length) {
+        dot.className = "dot offline";
+        text.innerText = pair ? "Lamps offline" : "All offline";
+    } else if (pair) {
+        dot.className = "dot partial";
+        text.innerText = offline[0].mine ? "Your lamp offline" : ownerName(state, offline[0].key) + " offline";
+    } else {
+        dot.className = offline.some(lamp => lamp.mine) ? "dot mine-offline" : "dot partial";
+        text.innerText = offline.length === 1 ? "One offline" : offline.length + " offline";
+    }
 }
 
 function updateStatusUI() {
-    const dot = document.getElementById("connectionDot");
-    const text = document.getElementById("connectionText");
+    const state = currentAccount();
     updateLampOffButton();
-
-    if (!isMqttConnected) {
-        dot.className = "dot connecting";
-        text.innerText = "Connecting";
-        return;
-    }
-
-    if (myLampOnline === null && partnerLampOnline === null) {
-        dot.className = "dot connecting";
-        text.innerText = "Connecting";
-        return;
-    }
-
-    // Check if any supplementary lamps exist
-    const anySupplementary = hasMySupLamp || hasPartnerSupLamp;
-
-    if (!anySupplementary) {
-        // Simple mode: no supplementary lamps, show original status
-        const myStatus = myLampOnline === null ? false : myLampOnline;
-        const partnerStatus = partnerLampOnline === null ? false : partnerLampOnline;
-
-        if (myStatus && partnerStatus) {
-            dot.className = "dot online";
-            text.innerText = "Both online";
-        } else if (myStatus && !partnerStatus) {
-            dot.className = "dot partial";
-            text.innerText = partnerName + " offline";
-        } else if (!myStatus && partnerStatus) {
-            dot.className = "dot partial";
-            text.innerText = "Your lamp offline";
-        } else {
-            dot.className = "dot offline";
-            text.innerText = "Lamps offline";
-        }
-    } else {
-        // Multi-lamp mode: count total lamps and offline lamps
-        const lamps = [];
-        lamps.push({ name: "My Lamp", online: myLampOnline === true, mine: true });
-        if (hasMySupLamp) lamps.push({ name: "My Lamp 2", online: mySupLampOnline === true, mine: true });
-        lamps.push({ name: partnerName + "'s Lamp", online: partnerLampOnline === true, mine: false });
-        if (hasPartnerSupLamp) lamps.push({ name: partnerName + "'s Lamp 2", online: partnerSupLampOnline === true, mine: false });
-
-        const totalLamps = lamps.length;
-        const offlineLamps = lamps.filter(l => !l.online);
-        const offlineCount = offlineLamps.length;
-        const anyMineOffline = offlineLamps.some(l => l.mine);
-
-        if (offlineCount === 0) {
-            dot.className = "dot online";
-            text.innerText = "All online";
-        } else if (offlineCount === totalLamps) {
-            dot.className = "dot offline";
-            text.innerText = "All offline";
-        } else if (anyMineOffline) {
-            // Orange: at least one of MY lamps is offline
-            dot.className = "dot mine-offline";
-            text.innerText = offlineCount === 1 ? "One offline" : offlineCount + " offline";
-        } else {
-            // Yellow: only partner lamps offline
-            dot.className = "dot partial";
-            text.innerText = offlineCount === 1 ? "One offline" : offlineCount + " offline";
-        }
-    }
-
+    if (!state) return;
+    renderStatus(state, document.getElementById("connectionDot"), document.getElementById("connectionText"));
     // Live update popup if it's open
     const popup = document.getElementById("statusPopup");
     if (popup && popup.style.display === "block") {
@@ -1121,15 +1396,9 @@ function escapeHtml(str) {
 
 function updateStatusPopupContent() {
     const popup = document.getElementById("statusPopup");
-    if (!popup) return;
+    if (!popup || !currentAccount()) return;
 
-    // Build lamp list
-    const lamps = [];
-    lamps.push({ id: 'primary', name: "My Lamp", online: myLampOnline === true, mine: true });
-    if (hasMySupLamp) lamps.push({ id: 'secondary', name: "My Second Lamp", online: mySupLampOnline === true, mine: true });
-    lamps.push({ id: 'partner_primary', name: partnerName + "'s Lamp", online: partnerLampOnline === true, mine: false });
-    if (hasPartnerSupLamp) lamps.push({ id: 'partner_secondary', name: partnerName + "'s Second Lamp", online: partnerSupLampOnline === true, mine: false });
-
+    const lamps = groupLamps(currentAccount());
     let html = '<div class="status-popup-content">';
     html += '<h3>Lamp status</h3>';
     lamps.forEach(l => {
@@ -1169,10 +1438,10 @@ function toggleLampTouch(lampId, lampName) {
         return;
     }
 
-    // Non-retained TOUCH:A / TOUCH:A2 / TOUCH:B / TOUCH:B2 on this side's
+    // Per-lamp TOUCH commands on this owner's
     // color_trigger topic avoids touching the retained connections topic.
     const target = myDeviceId + (isSecondary ? "2" : "");
-    client.publish(getTopic(myDeviceId, "color_trigger"), "TOUCH:" + target, { retain: false, qos: 0 }, err => {
+    client.publish(getTopic(myDeviceId, "color_trigger", target), "TOUCH:" + target, { retain: false, qos: 0 }, err => {
         if (client !== mqttClient) return;
         if (err) showToast("Couldn’t send the touch toggle request.", "error");
         else showToast(`Touch sensor toggle sent to ${name}.`);
@@ -1196,6 +1465,13 @@ window.promptRemoveLamp = function (lampId, lampName) {
         }
 
         if (topic && mqttClient && mqttClient.connected) {
+            const account = currentAccount();
+            if (lampId === "secondary" && account?.delim === "/" && account.importPair &&
+                account.lamps[myDeviceId + "2"]?.modern) {
+                // Clear the old retained will first. Removing the scoped status
+                // starts watching for a returning 1.x lamp immediately.
+                mqttClient.publish("linkedlamp/" + myDeviceId + "2/status", "", { retain: true, qos: 1 });
+            }
             mqttClient.publish(topic, "", { retain: true, qos: 1 }, (err) => {
                 if (err) console.error("Failed to clear lamp status:", err);
                 else console.log(`Cleared status topic: ${topic}`);
@@ -1245,13 +1521,15 @@ function turnOffMyLamps() {
         return;
     }
 
-    // Non-retained OFF:A / OFF:B on this side's color_trigger topic dismisses
+    // A non-retained OFF command on this owner's color_trigger topic dismisses
     // the active signal without touching lastTapTimestamp or retained sessions.
-    client.publish(getTopic(myDeviceId, "color_trigger"), "OFF:" + myDeviceId, { retain: false, qos: 0 }, err => {
-        if (client !== mqttClient) return;
-        if (err) showToast("Couldn’t send the off request.", "error");
-        else updateLampOffButton(true);
-    });
+    for (const topic of ownerTopics(currentAccount(), "color_trigger")) {
+        client.publish(topic, "OFF:" + myDeviceId, { retain: false, qos: 0 }, err => {
+            if (client !== mqttClient) return;
+            if (err) showToast("Couldn’t send the off request.", "error");
+            else updateLampOffButton(true);
+        });
+    }
 }
 
 function sendSignal(hexColorOrPreset) {
@@ -1261,7 +1539,7 @@ function sendSignal(hexColorOrPreset) {
         return;
     }
 
-    // If Bonfire is active, sending any signal counts as adding a log to the fire!
+    // During Bonfire a signal adds a log.
     if (bonfireState.active) {
         handleAddLogFromUI();
         return;
@@ -1271,35 +1549,129 @@ function sendSignal(hexColorOrPreset) {
         alert("Not connected to your lamp network.");
         return;
     }
-    const topic = getTopic(partnerDeviceId, "color_trigger");
+    sendAccountSignal(currentAccount(), hexColorOrPreset);
+}
 
-    // If it's a preset object with cycle colors, encode as CC: payload
-    if (typeof hexColorOrPreset === 'object' && hexColorOrPreset.type === 'cycle' && hexColorOrPreset.colors) {
-        const parts = hexColorOrPreset.colors.map(c => {
-            const hex = c.hex.replace('#', '');
-            return `${hex},${c.hold},${c.trans}`;
-        });
-        const payload = 'CC:' + parts.join(';');
-        mqttClient.publish(topic, payload);
-        console.log(`Cycle signal sent: ${payload} → ${topic}`);
-    } else {
-        // Plain single color
-        mqttClient.publish(topic, hexColorOrPreset);
-        console.log(`Signal sent (but waiting receipt confirmation): ${hexColorOrPreset} → ${topic}`);
+// A receipt is tied to one live signal and one account. Capture all known
+// recipients (including offline second lamps) before publishing. Continue
+// collecting for five seconds even after the first successful delivery.
+function sendAccountSignal(state, signal) {
+    if (!state?.client.connected) return;
+    const payload = signal?.type === "cycle"
+        ? "CC:" + signal.colors.map(c => [c.hex.replace("#", ""), c.hold, c.trans].join(",")).join(";")
+        : typeof signal === "string" ? signal : signal.color;
+    const recipients = groupLamps(state).filter(lamp => !lamp.mine);
+    const legacyLamps = recipients.filter(l => !modernLamp(state, l.key)).map(l => l.key);
+    const legacy = new Set(legacyLamps.map(key => key[0]));
+    const token = (crypto.getRandomValues(new Uint32Array(1))[0] || 1).toString(16).padStart(8, "0");
+    const uid = state.uid;
+    clearTimeout(state.receipt?.timer);
+    const receipt = state.receipt = {
+        token, legacy, legacyLamps, waiting: new Set(recipients.map(l => l.key)), delivered: false,
+        deadline: Date.now() + 5000, group: isGroup(state)
+    };
+    if (isActiveAccountUid(uid)) startReadReceiptTracking();
+    startGroupReadReceiptTracking(uid);
+    receipt.timer = setTimeout(() => {
+        if (state.receipt === receipt) state.receipt = null;
+    }, 5000);
+    if (state.modern) {
+        state.client.publish(sharedTopic(state, "colors"), state.myDeviceId + ":" + token + ":" + payload,
+            { qos: 0, retain: false });
     }
-
-    // Start read receipt tracking
-    startReadReceiptTracking();
-
-    const activeUid = localStorage.getItem("ll_uid");
-    if (activeUid && backgroundMqttClients[activeUid]) {
-        startGroupReadReceiptTracking(activeUid);
+    for (const id of legacy) {
+        state.client.publish(buildAccountTopic(state.delim, state.mqttUser, id, "color_trigger", false),
+            payload, { qos: 0, retain: false });
     }
 }
 
-// ==========================================================================
-// Read Receipt (Delivery Confirmation)
-// ==========================================================================
+function acknowledgeDelivery(state, lamp, token) {
+    const receipt = state.receipt;
+    if (!receipt || Date.now() > receipt.deadline) return;
+    if (token === null ? !receipt.legacy.has(lamp) : receipt.token !== token) return;
+    if (token === null) {
+        // A legacy settings receipt identifies an owner. Attribute it to a
+        // physical lamp only if exactly one of that owner's lamps was legacy.
+        const candidates = receipt.legacyLamps.filter(id => id[0] === lamp);
+        if (candidates.length === 1) lamp = candidates[0];
+    }
+    if (!receipt.waiting.has(lamp)) return;
+    receipt.waiting.delete(lamp);
+    const all = !receipt.waiting.size;
+    if (!receipt.delivered || all) {
+        const text = all && receipt.group ? "Delivered to all" : "Signal delivered";
+        const duration = !all && receipt.group ? Math.max(4000, receipt.deadline - Date.now()) : 4000;
+        if (isActiveAccountUid(state.uid)) confirmReadReceipt(text, duration);
+        confirmGroupReadReceipt(state.uid, text, duration);
+    }
+    receipt.delivered = true;
+    if (all) {
+        clearTimeout(receipt.timer);
+        state.receipt = null;
+    }
+}
+
+function validTimestamp(seconds) {
+    return Number.isSafeInteger(seconds) && seconds >= 1000000000 && seconds <= 4294967295;
+}
+
+function receiveTime(state, lamp, payload, retained) {
+    const fields = payload.split(":");
+    if (fields.length !== 7 || !OWNERS.includes(fields[0]) || fields[0] === lamp[0] ||
+        !/^[0-9a-f]{8}$/i.test(fields[1]) ||
+        fields.slice(2).some(v => !/^(0|[1-9]\d{0,9})$/.test(v) || Number(v) > 4294967295)) return;
+    if (lamp[0] === state.myDeviceId) {
+        OWNERS.forEach((sender, index) => rememberTap(state, sender, Number(fields[2 + index])));
+    } else if (!retained && fields[0] === state.myDeviceId) {
+        acknowledgeDelivery(state, lamp, fields[1]);
+    }
+}
+
+function rememberTap(state, sender, seconds) {
+    if (sender === state.myDeviceId || !validTimestamp(seconds) || seconds <= (state.history[sender] || 0)) return;
+    state.history[sender] = seconds;
+    const settings = state.mySettings;
+    settings.lastTapTimestamp = Math.max(settings.lastTapTimestamp || 0, seconds);
+    localStorage.setItem("ll_settings_" + state.uid, JSON.stringify(settings));
+    updateGroupTileDetails(state.uid, settings);
+    if (!isActiveAccountUid(state.uid)) return;
+    mySettings.lastTapTimestamp = settings.lastTapTimestamp;
+    updateLastReceived(state);
+}
+
+function updateLastReceived(state) {
+    const label = document.getElementById("lastTapDisplay");
+    if (!label) return;
+    const timestamp = mySettings.lastTapTimestamp;
+    label.innerText = timestamp ? "Last received " + new Date(timestamp * 1000).toLocaleString(undefined, {
+        month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"
+    }) : "No signals received yet";
+    const button = document.getElementById("tapHistoryButton");
+    if (!button) return;
+    button.disabled = !isGroup(state);
+    button.title = isGroup(state) ? "View by person" : timestamp ? new Date(timestamp * 1000).toLocaleString() : "";
+    if (document.getElementById("tapHistory")?.open) showTapHistory();
+}
+
+function showTapHistory() {
+    const state = currentAccount();
+    if (!isGroup(state)) return;
+    const list = document.getElementById("tapHistoryList");
+    list.replaceChildren();
+    for (const id of groupOwners(state)) {
+        if (id === state.myDeviceId) continue;
+        const row = document.createElement("div");
+        const name = document.createElement("dt");
+        const time = document.createElement("dd");
+        name.textContent = ownerName(state, id);
+        time.textContent = state.history[id] ? formatLastTapDate(state.history[id]) : "None yet";
+        row.append(name, time);
+        list.append(row);
+    }
+    const dialog = document.getElementById("tapHistory");
+    if (!dialog.open) dialog.showModal();
+}
+
 function isSubtitleBusy() {
     const sub = document.getElementById("signalSubtitle");
     if (!sub) return false;
@@ -1345,7 +1717,7 @@ function startReadReceiptTracking() {
     }, 5000);
 }
 
-function confirmReadReceipt() {
+function confirmReadReceipt(text, duration = 4000) {
     pendingReadReceipt = false;
     if (readReceiptTimeout) {
         clearTimeout(readReceiptTimeout);
@@ -1354,22 +1726,17 @@ function confirmReadReceipt() {
 
     const sub = document.getElementById("signalSubtitle");
     if (sub) {
-        sub.innerText = "Signal delivered";
+        sub.innerText = text;
         sub.classList.remove("receipt-pending");
         sub.classList.add("receipt-confirmed");
     }
 
     if (signalStatusTimer) clearTimeout(signalStatusTimer);
-    // Reset to default after 4 seconds
     signalStatusTimer = setTimeout(() => {
         signalStatusTimer = null;
         resetSignalSubtitle();
-    }, 4000);
+    }, duration);
 
-    const activeUid = localStorage.getItem("ll_uid");
-    if (activeUid && backgroundMqttClients[activeUid]) {
-        confirmGroupReadReceipt(activeUid);
-    }
 }
 
 function resetSignalSubtitle() {
@@ -1404,14 +1771,21 @@ function publishSettings() {
 
     if (!mqttClient || !mqttClient.connected) return;
 
-    const topic = getTopic(myDeviceId, "settings");
-
     setSelfPublishingForState(activeState, true);
 
-    mqttClient.publish(topic, payload, { retain: true, qos: 1 }, (err) => {
-        if (err) console.error("Failed to publish settings:", err);
-        else console.log("Settings published to MQTT and retained:", payload);
-    });
+    for (const topic of ownerTopics(activeState, "settings")) {
+        const updated = { ...mySettings };
+        if (topic.startsWith(mqtt_user + "/linkedlamp/") ||
+            (mqtt_delimiter === "_" && activeState && modernLamp(activeState, myDeviceId))) {
+            delete updated.lastTapTimestamp;
+            if (parseSemVer(updated.fwVersion).major < 2) delete updated.fwVersion;
+        } else if (parseSemVer(updated.fwVersion).major >= 2) {
+            delete updated.fwVersion;
+        }
+        mqttClient.publish(topic, JSON.stringify(updated), { retain: true, qos: 1 }, err => {
+            if (err) console.error("Failed to publish settings:", err);
+        });
+    }
 
     // Clear the flag shortly after publishing so we can receive external updates again
     if (activeState) {
@@ -1462,6 +1836,7 @@ function markPresetsMigrated(state) {
     if (sync.reading) state.client.unsubscribe(sync.reading);
     sync.reading = null;
     sync.receiveLegacy = null;
+    if (sync.filterPending) sync.tryFeedFilter();
     localStorage.setItem("ll_preset_format_" + state.uid, "2");
 }
 
@@ -1508,6 +1883,7 @@ function schedulePresetMigration(state) {
         if (sync.combined) return;
         const author = authors.shift();
         if (!author) {
+            if (sync.filterPending) sync.tryFeedFilter();
             PresetSharing.recoverLegacy(state.sharedPresets, sync.legacy);
             cacheSharedPresets(state);
             applyAccountPresets(state, state.personalPresets);
@@ -1515,7 +1891,7 @@ function schedulePresetMigration(state) {
             return;
         }
         // Read one temporary topic at a time for brokers with tight limits.
-        const topic = buildAccountTopic(state.delim, state.mqttUser, author, "shared_presets");
+        const topic = buildAccountTopic(state.delim, state.mqttUser, author, "shared_presets", false);
         sync.reading = topic;
         sync.receiveLegacy = msg => {
             try {
@@ -1544,7 +1920,7 @@ function publishPresets(state, list, change = null) {
     if (!change) applyAccountPresets(state, list);
     if (!state.client.connected) return;
     const snapshot = PresetSharing.pack(list, state.sharedPresets, change);
-    const topic = buildAccountTopic(state.delim, state.mqttUser, state.myDeviceId, "presets");
+    const topic = buildAccountTopic(state.delim, state.mqttUser, state.myDeviceId, "presets", state.modern);
     state.client.publish(topic, JSON.stringify(snapshot), { retain: true, qos: 1 }, err => {
         if (backgroundMqttClients[state.uid] !== state) return;
         const active = isActiveAccountUid(state.uid);
@@ -1618,20 +1994,7 @@ function applySettingsToUI() {
         bonfireToggle.checked = bonfireState.active;
     }
 
-    // Last Tap display 
-    const lastTapEl = document.getElementById("lastTapDisplay");
-    if (lastTapEl) {
-        if (mySettings.lastTapTimestamp > 0) {
-            const tapDate = new Date(mySettings.lastTapTimestamp * 1000);
-            lastTapEl.innerText = "Last received " + tapDate.toLocaleString(undefined, {
-                month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"
-            });
-            lastTapEl.title = tapDate.toLocaleString();
-        } else {
-            lastTapEl.innerText = "No signals received yet";
-            lastTapEl.removeAttribute("title");
-        }
-    }
+    updateLastReceived(currentAccount());
 
     updateTimeDisplay("nightStartDisplay", mySettings.nightStart || "22:00");
     updateTimeDisplay("nightEndDisplay", mySettings.nightEnd || "08:00");
@@ -1692,12 +2055,78 @@ function compareVersions(v1, v2) {
 }
 
 function firmwareChannel(uid) {
-    const versions = window.LINKED_LAMP_VERSIONS || { stable: "1.0.0", beta: null };
+    const versions = window.LINKED_LAMP_VERSIONS || { stable: "2.0.0", beta: null };
     const preference = uid ? localStorage.getItem("ll_beta_tester_" + uid) : null;
     const isBetaTester = (preference ?? localStorage.getItem("ll_beta_tester")) === "true";
     const targetVersion = isBetaTester && versions.beta && compareVersions(versions.beta, versions.stable) > 0
         ? versions.beta : versions.stable;
     return { isBetaTester, targetVersion };
+}
+
+function openGroupSetup() {
+    const state = currentAccount();
+    if (!state) return;
+    const select = document.getElementById("groupMember");
+    select.replaceChildren();
+    for (const id of OWNERS) {
+        if (id === state.myDeviceId) continue;
+        const name = state.members[id]?.ownerName;
+        select.add(new Option(id + (name ? " · " + name : ""), id));
+    }
+    select.value = OWNERS.find(id => id !== state.myDeviceId && !state.lamps[id] && !state.members[id]) || select.value;
+    document.getElementById("groupSetup").showModal();
+}
+
+async function copyMemberLink() {
+    const id = document.getElementById("groupMember").value;
+    if (!validOwner(id) || id === myDeviceId) return;
+    const uid = encodeUID(mqtt_server, mqtt_user, mqtt_pass, id, mqtt_delimiter);
+    const link = new URL(window.location.pathname, window.location.origin);
+    link.hash = "uid=" + uid;
+    try {
+        await navigator.clipboard.writeText(link.href);
+        document.getElementById("groupSetup").close();
+        showToast("Copied the dashboard link for lamp " + id + ".");
+    } catch {
+        window.prompt("Copy this private dashboard link", link.href);
+    }
+}
+
+function needsUpgrade(state) {
+    const own = Object.entries(state.lamps).filter(([id]) => id[0] === state.myDeviceId);
+    if (own.length) return own.some(([, lamp]) => !lamp.modern);
+    return !!state.members[state.myDeviceId] && !state.modernSettings.has(state.myDeviceId);
+}
+
+function outdatedLamps(state, target) {
+    return Object.entries(state.lamps).filter(([id, lamp]) =>
+        id[0] === state.myDeviceId && (!lamp.modern || (lamp.version && compareVersions(target, lamp.version) > 0)));
+}
+
+function scheduleUpdatePrompt(state) {
+    const dialog = document.getElementById("upgradePrompt");
+    if (!dialog || !isActiveAccountUid(state.uid)) return;
+    const { targetVersion } = firmwareChannel(state.uid);
+    const pending = () => needsUpgrade(state) || outdatedLamps(state, targetVersion).length > 0;
+    if (!pending()) {
+        clearTimeout(state.promptTimer);
+        state.promptTimer = null;
+        if (dialog.open) dialog.close();
+        return;
+    }
+    if (state.prompted || state.promptTimer) return;
+    state.promptTimer = setTimeout(() => {
+        state.promptTimer = null;
+        if (!isActiveAccountUid(state.uid) || !pending() || !state.client.connected) return;
+        const name = document.getElementById("upgradeGroup");
+        if (name) {
+            name.textContent = state.displayName || accountTitle({ name: state.partnerName });
+            document.getElementById("upgradeVersion").textContent = "v" + targetVersion;
+            document.getElementById("upgradeAccess").hidden = state.delim !== "/" || !needsUpgrade(state);
+        }
+        state.prompted = true;
+        dialog.showModal();
+    }, 1200);
 }
 
 function updateFirmwareUI() {
@@ -1708,8 +2137,10 @@ function updateFirmwareUI() {
     // Check if the lamp has reported a firmware version.
     // If no firmware version is reported by the lamp (e.g. running older unversioned firmware),
     // it is NOT up to date and must show the update button!
-    const reportedFw = mySettings.fwVersion || localStorage.getItem("ll_fw_version_" + myDeviceId);
-    const updateAvailable = !reportedFw || (compareVersions(targetVersion, reportedFw) > 0);
+    const account = currentAccount();
+    const reportedFw = account?.lamps[myDeviceId]?.version || mySettings.fwVersion || localStorage.getItem("ll_fw_version_" + myDeviceId);
+    const updateAvailable = (account && (needsUpgrade(account) || outdatedLamps(account, targetVersion).length)) ||
+        !reportedFw || compareVersions(targetVersion, reportedFw) > 0;
 
     const updateCard = document.getElementById("firmwareUpdateCard");
     const updateBtn = document.getElementById("btnCheckUpdate");
@@ -1733,7 +2164,24 @@ function updateFirmwareUI() {
     }
 }
 
-function triggerUpdate(targetVersion) {
+function triggerUpdate(targetVersion = firmwareChannel(getActiveAccountUid()).targetVersion) {
+    const state = currentAccount();
+    let targets = ownerTopics(state, "color_trigger");
+    if (state) {
+        const old = outdatedLamps(state, targetVersion);
+        if (old.length && old.every(([, lamp]) => !lamp.online)) {
+            alert("Bring the lamp that needs an update online first, then try again.");
+            return;
+        }
+        if (state.delim === "/" && needsUpgrade(state) && (state.legacyOnly || state.presetSync?.scopedReady === false)) {
+            alert("Allow access to " + state.mqttUser + "/linkedlamp/# and reload the dashboard before upgrading.");
+            return;
+        }
+        if (old.length) {
+            targets = [...new Set(old.filter(([, lamp]) => lamp.online)
+                .map(([id]) => lampTopic(state, state.myDeviceId, "color_trigger", id)))];
+        }
+    }
     const versionLabel = targetVersion ? ` to v${targetVersion}` : "";
     if (!confirm(`Push a firmware update${versionLabel} to your lamp? It will restart briefly.`)) return;
     if (mqttClient && mqttClient.connected) {
@@ -1745,35 +2193,19 @@ function triggerUpdate(targetVersion) {
             }
         } catch (e) { }
 
+        // Existing firmware appends flash/firmware[-neo].bin to this base.
+        // Let each lamp choose its own hardware image, including mixed pairs.
         if (targetVersion && targetVersion.includes("beta")) {
             otaUrl += (otaUrl.includes("?") ? "&" : "?") + "beta=1";
         }
 
-        mqttClient.publish(getTopic(myDeviceId, "color_trigger"), "OTA:" + otaUrl);
-        alert("Update command sent! Your lamp will restart shortly. This could take upto 5 minutes. Please do not restart your device in the meantime even if it goes offline.");
+        for (const topic of targets) mqttClient.publish(topic, "OTA:" + otaUrl, { retain: false, qos: 0 });
+        alert("Update sent. Keep your lamps powered on for up to 5 minutes while they restart.");
 
-        // Clear all browser caches and force a hard reload to pick up new CSS/JS
-        forceHardReload();
+        // Stay connected while each lamp restarts and announces its new status.
+        document.getElementById("upgradePrompt")?.close();
     } else {
         alert("Not connected to your lamp network.");
-    }
-}
-
-function forceHardReload() {
-    // Clear Cache API (all cached assets)
-    if ('caches' in window) {
-        caches.keys().then(names => {
-            return Promise.all(names.map(name => caches.delete(name)));
-        }).then(() => {
-            console.log("All caches cleared.");
-            // Hard reload bypassing browser cache
-            window.location.reload(true);
-        });
-    } else {
-        // Fallback: reload with cache-busting query param
-        const url = new URL(window.location.href);
-        url.searchParams.set('_cb', Date.now());
-        window.location.replace(url.href);
     }
 }
 
@@ -2823,7 +3255,7 @@ function openPresetModal(presetId = null) {
         title.innerText = "Edit signal";
         nameInp.value = p.name;
         delBtn.classList.remove("hidden");
-        delBtn.textContent = p.shared ? "Delete for both" : "Delete signal";
+        delBtn.textContent = p.shared ? (isGroup(currentAccount()) ? "Delete for everyone" : "Delete for both") : "Delete signal";
 
         if (p.type === 'cycle' && p.colors && p.colors.length > 0) {
             cycleColorEntries = p.colors.map(c => ({ ...c }));
@@ -2846,6 +3278,13 @@ function openPresetModal(presetId = null) {
 function updatePresetShareHint() {
     const enabled = document.getElementById("presetShared").checked;
     const shared = presets.find(p => p.id === editingPresetId)?.shared;
+    if (isGroup(currentAccount())) {
+        document.getElementById("presetShareHint").textContent = enabled
+            ? "Everyone can edit or delete it. Each person chooses its position."
+            : shared ? "Saving removes this signal from everyone else’s list."
+                     : "Only on your list. Turn on to share with everyone.";
+        return;
+    }
     document.getElementById("presetShareHint").textContent = enabled
         ? "Both of you can edit or delete it. Each of you chooses its position."
         : shared ? "Saving keeps this signal only on your list and removes it from theirs."
@@ -2889,7 +3328,7 @@ function savePreset() {
 
 function deleteCurrentPreset() {
     const current = presets.find(p => p.id === editingPresetId);
-    const prompt = current?.shared ? "Delete this shared signal for both of you?" : "Delete this signal preset?";
+    const prompt = current?.shared ? (isGroup(currentAccount()) ? "Delete this shared signal for everyone?" : "Delete this shared signal for both of you?") : "Delete this signal preset?";
     if (confirm(prompt)) commitPreset(null);
 }
 
@@ -2920,7 +3359,7 @@ function commitPreset(item) {
     }
 
     if (!state.client.connected || !state.presetSync?.ready) {
-        showToast("Shared signals need a connection to both MQTT preset topics. Try again when connected.", "error");
+        showToast("Shared signals need a connection to the group. Try again when connected.", "error");
         return;
     }
 
@@ -3417,7 +3856,7 @@ function renderAccountList() {
 
         const name = document.createElement("span");
         name.className = "account-name";
-        name.innerText = acct.name + "'s Group";
+        name.innerText = accountTitle(acct);
 
         const badge = document.createElement("span");
         badge.className = "account-badge";
@@ -3464,13 +3903,13 @@ function switchToAccount(index) {
     localStorage.setItem("ll_s", decoded.s);
     localStorage.setItem("ll_u", decoded.u);
     localStorage.setItem("ll_p", decoded.p);
-    const deviceId = decoded.id.toUpperCase() === "B" ? "B" : "A";
+    const deviceId = decoded.id.toUpperCase();
     localStorage.setItem("ll_id", deviceId);
 
     if (decoded.name) {
         localStorage.setItem("ll_name", decoded.name);
     } else {
-        localStorage.setItem("ll_name", target.name || "Partner");
+        localStorage.setItem("ll_name", accountPartner(target));
     }
     localStorage.setItem("ll_uid", target.uid);
     localStorage.setItem("ll_delim", decoded.d || "/");
@@ -3481,7 +3920,7 @@ function switchToAccount(index) {
     mqtt_pass = decoded.p;
     myDeviceId = deviceId;
     partnerDeviceId = myDeviceId === "A" ? "B" : "A";
-    partnerName = decoded.name || "Partner";
+    partnerName = decoded.name || accountPartner(target);
     mqtt_delimiter = decoded.d || "/";
 
     // Load settings & presets for the new account
@@ -3501,6 +3940,8 @@ function switchToAccount(index) {
     partnerLastTapTimestamp = 0;
     cachedPartnerSettings = loadAccountPartnerSettings(target.uid, null);
 
+    document.getElementById("tapHistory")?.close();
+    document.getElementById("upgradePrompt")?.close();
     // Reuse existing pooled MQTT connection (or connect once if not yet pooled)
     connectMQTT();
 
@@ -3592,7 +4033,7 @@ function addNewAccount() {
         } catch (e) { /* not a URL */ }
     }
 
-    if (!decoded) {
+    if (!decoded || !validOwner(decoded.id) || /[+#]/.test(decoded.u)) {
         errorEl.style.display = "block";
         errorEl.innerText = "Invalid ID. Please check and try again.";
         return;
@@ -3630,7 +4071,7 @@ function deleteAccount(index) {
     if (!accounts || accounts.length <= 1) return;
 
     const target = accounts[index];
-    if (!confirm(`Remove ${target.name}'s Group?`)) return;
+    if (!confirm(`Remove ${accountTitle(target)}?`)) return;
 
     const wasActive = target.active;
     if (target && target.uid) {
@@ -3934,18 +4375,7 @@ function renderGroupsPage() {
         card.dataset.index = idx;
 
         const decoded = decodeUID(acct.uid);
-        let partnerNameVal = acct.name;
-        if (acct.active) {
-            partnerNameVal = localStorage.getItem("ll_name") || acct.name;
-        }
-        if (!partnerNameVal) {
-            partnerNameVal = decoded ? decoded.name || "Partner" : "Partner";
-        }
-
-        let displayName = partnerNameVal;
-        if (!displayName.toLowerCase().includes("lamp")) {
-            displayName = `${displayName}'s Lamp`;
-        }
+        const displayName = accountTitle({ ...acct, name: acct.name || decoded?.name }, "Lamp");
 
         // Load presets for this group, take top 2
         const acctPresets = loadAccountPresets(acct.uid);
@@ -4030,7 +4460,7 @@ function renderGroupsPage() {
             `;
         } else {
             circleHtml = `
-                <button class="group-color-circle" style="color: ${settings.defaultColor}" onclick="if(!isGroupsEditMode) handleGroupTileTap('${acct.uid}')" aria-label="Send to ${escapeHtml(partnerNameVal)}" title="Send signal">
+                <button class="group-color-circle" style="color: ${settings.defaultColor}" onclick="if(!isGroupsEditMode) handleGroupTileTap('${acct.uid}')" aria-label="Send to ${escapeHtml(displayName)}" title="Send signal">
                     <svg class="lamp" viewBox="0 0 200 226" aria-hidden="true"><use href="${Appearance.lampHref(acct.uid)}"/></svg>
                 </button>
             `;
@@ -4167,7 +4597,7 @@ function addInlineNewAccount() {
         } catch (e) { }
     }
 
-    if (!decoded) {
+    if (!decoded || !validOwner(decoded.id) || /[+#]/.test(decoded.u)) {
         errorEl.style.display = "block";
         errorEl.innerText = "Invalid ID. Please check and try again.";
         return;
@@ -4209,7 +4639,7 @@ function deleteGroup(uid) {
     if (idx < 0) return;
 
     const target = accounts[idx];
-    if (!confirm(`Remove ${target.name}'s Group?`)) return;
+    if (!confirm(`Remove ${accountTitle(target)}?`)) return;
 
     const wasActive = target.active;
 
@@ -4249,9 +4679,9 @@ function deleteGroup(uid) {
             localStorage.setItem("ll_s", decoded.s);
             localStorage.setItem("ll_u", decoded.u);
             localStorage.setItem("ll_p", decoded.p);
-            const deviceId = decoded.id.toUpperCase() === "B" ? "B" : "A";
+            const deviceId = decoded.id.toUpperCase();
             localStorage.setItem("ll_id", deviceId);
-            localStorage.setItem("ll_name", decoded.name || nextActive.name || "Partner");
+            localStorage.setItem("ll_name", decoded.name || accountPartner(nextActive));
             localStorage.setItem("ll_uid", nextActive.uid);
             localStorage.setItem("ll_delim", decoded.d || "/");
         }
@@ -4288,67 +4718,7 @@ function updateGroupTileStatusUI(uid) {
     const text = statusEl.querySelector(".status-text");
     if (!dot || !text) return;
 
-    // If MQTT client is not connected, show connecting state (grey dot)
-    if (!state.client || !state.client.connected) {
-        dot.className = "dot connecting";
-        text.innerText = "Connecting";
-        return;
-    }
-
-    if (state.myLampOnline === null && state.partnerLampOnline === null) {
-        dot.className = "dot connecting";
-        text.innerText = "Connecting";
-        return;
-    }
-
-    const anySupplementary = state.hasMySupLamp || state.hasPartnerSupLamp;
-
-    if (!anySupplementary) {
-        const myStatus = state.myLampOnline === null ? false : state.myLampOnline;
-        const partnerStatus = state.partnerLampOnline === null ? false : state.partnerLampOnline;
-
-        const decoded = decodeUID(uid);
-        const pName = decoded ? decoded.name || "Partner" : "Partner";
-
-        if (myStatus && partnerStatus) {
-            dot.className = "dot online";
-            text.innerText = "Both online";
-        } else if (myStatus && !partnerStatus) {
-            dot.className = "dot partial";
-            text.innerText = pName + " offline";
-        } else if (!myStatus && partnerStatus) {
-            dot.className = "dot partial";
-            text.innerText = "Your lamp offline";
-        } else {
-            dot.className = "dot offline";
-            text.innerText = "Lamps offline";
-        }
-    } else {
-        const lamps = [];
-        lamps.push({ name: "My Lamp", online: state.myLampOnline === true, mine: true });
-        if (state.hasMySupLamp) lamps.push({ name: "My Lamp 2", online: state.mySupLampOnline === true, mine: true });
-        lamps.push({ name: "Partner's Lamp", online: state.partnerLampOnline === true, mine: false });
-        if (state.hasPartnerSupLamp) lamps.push({ name: "Partner's Lamp 2", online: state.partnerSupLampOnline === true, mine: false });
-
-        const totalLamps = lamps.length;
-        const offlineLamps = lamps.filter(l => !l.online);
-        const offlineCount = offlineLamps.length;
-        const anyMineOffline = offlineLamps.some(l => l.mine);
-
-        if (offlineCount === 0) {
-            dot.className = "dot online";
-            text.innerText = "All online";
-        } else if (offlineCount === totalLamps) {
-            dot.className = "dot offline";
-            text.innerText = "All offline";
-        } else if (anyMineOffline) {
-            dot.className = "dot mine-offline";
-            text.innerText = offlineCount === 1 ? "One offline" : offlineCount + " offline";
-        } else {
-            dot.className = "dot partial";
-            text.innerText = offlineCount === 1 ? "One offline" : offlineCount + " offline";
-        }
-    }
+    renderStatus(state, dot, text);
 }
 
 function updateGroupTileDetails(uid, settings) {
@@ -4414,21 +4784,7 @@ function handleGroupTileTap(uid) {
         return;
     }
 
-    const decoded = decodeUID(uid);
-    if (!decoded) return;
-
-    const myDevId = decoded.id.toUpperCase() === "B" ? "B" : "A";
-    const partnerDevId = myDevId === "A" ? "B" : "A";
-    const delim = decoded.d || "/";
-    const topic = buildAccountTopic(delim, decoded.u, partnerDevId, "color_trigger");
-
-    const settings = loadAccountSettings(uid);
-
-    // Send the MQTT tap
-    state.client.publish(topic, settings.defaultColor);
-    console.log(`Background signal sent: ${settings.defaultColor} to ${topic}`);
-
-    startGroupReadReceiptTracking(uid);
+    sendAccountSignal(state, state.mySettings.defaultColor);
 }
 
 function startGroupReadReceiptTracking(uid) {
@@ -4461,7 +4817,7 @@ function startGroupReadReceiptTracking(uid) {
     }, 5000);
 }
 
-function confirmGroupReadReceipt(uid) {
+function confirmGroupReadReceipt(uid, text, duration = 4000) {
     const state = backgroundMqttClients[uid];
     if (!state) return;
 
@@ -4477,14 +4833,14 @@ function confirmGroupReadReceipt(uid) {
 
     const label = document.querySelector(`#lastTap-${uid}`);
     if (label) {
-        label.innerText = "Signal delivered";
+        label.innerText = text;
         label.className = "group-last-tap sent";
     }
 
     state.sentStatusTimeout = setTimeout(() => {
         state.sentStatusTimeout = null;
         resetGroupLastTapLabel(uid);
-    }, 4000);
+    }, duration);
 }
 
 function resetGroupLastTapLabel(uid) {
@@ -4656,30 +5012,7 @@ function handleGroupPresetTap(uid, preset, event) {
         return;
     }
 
-    const decoded = decodeUID(uid);
-    if (!decoded) return;
-
-    const myDevId = decoded.id.toUpperCase() === "B" ? "B" : "A";
-    const partnerDevId = myDevId === "A" ? "B" : "A";
-    const delim = decoded.d || "/";
-    const topic = buildAccountTopic(delim, decoded.u, partnerDevId, "color_trigger");
-
-    let payload = "";
-    if (preset.type === 'cycle' && preset.colors) {
-        const parts = preset.colors.map(c => {
-            const hex = c.hex.replace('#', '');
-            return `${hex},${c.hold},${c.trans}`;
-        });
-        payload = 'CC:' + parts.join(';');
-    } else {
-        payload = preset.color;
-    }
-
-    // Send preset payload
-    state.client.publish(topic, payload);
-    console.log(`Background preset signal sent: ${payload} to ${topic}`);
-
-    startGroupReadReceiptTracking(uid);
+    sendAccountSignal(state, preset);
 }
 
 function presetSwatchBackground(p) {
@@ -4733,35 +5066,39 @@ function saveNewPresetsOrder() {
     if (newOrder.length === presets.length) publishPresets(state, newOrder);
 }
 
-function updateGroupTileName(uid, name) {
+function updateGroupTileName(uid, name, multi) {
     const accounts = loadAccounts() || [];
-    const idx = accounts.findIndex(a => a.uid === uid);
-    if (idx >= 0 && accounts[idx].name !== name) {
-        accounts[idx].name = name;
+    const account = accounts.find(a => a.uid === uid);
+    if (account && (account.name !== name || !!account.multi !== multi)) {
+        account.name = name;
+        account.multi = multi;
         saveAccounts(accounts);
     }
+    renderAccountName(account || { uid, name, multi });
+}
 
+// Keep the local nickname alongside the account. Removing the account
+// removes its nickname, and broker updates only replace the automatic name.
+function renameGroup(uid, value) {
+    const accounts = loadAccounts() || [];
+    const account = accounts.find(entry => entry.uid === uid);
+    if (!account) return;
+    const customName = value.trim();
+    if (customName) account.customName = customName;
+    else delete account.customName;
+    saveAccounts(accounts);
+    renderAccountName(account);
+}
+
+function renderAccountName(account) {
+    const { uid } = account;
+    const state = backgroundMqttClients[uid];
+    const display = accountTitle(account, "Lamp");
+    if (state) state.displayName = accountTitle(account);
     const card = document.querySelector(`.group-card[data-uid="${uid}"]`);
-    if (!card) return;
-
-    let displayName = name;
-    if (!displayName.toLowerCase().includes("lamp")) {
-        displayName = `${displayName}'s Lamp`;
-    }
-
-    const title = card.querySelector(".group-title");
-    if (title) title.innerText = displayName;
-
-    // If this is the currently active account, keep ll_name root key updated
-    const activeUid = localStorage.getItem("ll_uid");
-    if (uid === activeUid) {
-        localStorage.setItem("ll_name", name);
-        partnerName = name;
-        const sub = document.getElementById("signalSubtitle");
-        if (sub && !isSubtitleBusy()) {
-            sub.innerText = signalLabel();
-        }
-    }
+    const title = card?.querySelector(".group-title");
+    if (title) title.innerText = display;
+    card?.querySelector(".group-color-circle")?.setAttribute("aria-label", "Send to " + display);
 }
 
 window.toggleDefaultGroup = function (uid, event) {
@@ -4779,10 +5116,15 @@ window.toggleDefaultGroup = function (uid, event) {
     renderGroupsPage();
 };
 
-// Each pair owns one retained snapshot. Millisecond timestamps distinguish
+// Each group owns one retained snapshot. Millisecond timestamps distinguish
 // rapid log additions and keep all displays on the same session phase.
-function connectionsTopic(delim, user) {
-    return delim === "_" ? user + "/f/ll_connections" : "linkedlamp/connections";
+function sessionTopic(state) {
+    const legacy = Object.entries(state.lamps).some(([id, lamp]) => id.length === 1 && !lamp.modern);
+    return connectionsTopic(state.delim, state.mqttUser, state.modern && !legacy);
+}
+
+function connectionsTopic(delim, user, modern = false) {
+    return sharedTopic({ delim, mqttUser: user }, "connections", modern);
 }
 
 function parseConnection(message, now = Date.now()) {
@@ -4807,7 +5149,7 @@ function publishConnection(uid, payload) {
         showToast("Not connected to the lamp network.", "error");
         return false;
     }
-    state.client.publish(connectionsTopic(state.delim, state.mqttUser), payload, { retain: true, qos: 1 });
+    state.client.publish(sessionTopic(state), payload, { retain: true, qos: 1 });
     applyConnection(state, payload);
     return true;
 }
@@ -4999,28 +5341,8 @@ function startBonfireIgnition() {
         return;
     }
 
-    // Pre-flight check 1: Both lamps must be online
-    if (myLampOnline !== true) {
-        showToast("Cannot light bonfire: Your lamp is currently offline.", "error");
-        return;
-    }
-    if (partnerLampOnline !== true) {
-        const pName = partnerName || "Partner";
-        showToast(`Cannot light bonfire: ${pName}'s lamp is currently offline.`, "error");
-        return;
-    }
-
-    // Pre-flight check 2: Neither lamp can be in night mode
-    if (isLampInNightMode(mySettings)) {
-        showToast("Cannot light bonfire: Your lamp is currently in Night Mode.", "error");
-        return;
-    }
-    const partnerSet = getPartnerSettings();
-    if (partnerSet && isLampInNightMode(partnerSet)) {
-        const pName = partnerName || "Partner";
-        showToast(`Cannot light bonfire: ${pName}'s lamp is currently in Night Mode.`, "error");
-        return;
-    }
+    const problem = connectionProblem(currentAccount());
+    if (problem) return showToast("Cannot light bonfire. " + problem, "error");
 
     isIgnitingBonfire = true;
     const ignitionUid = localStorage.getItem("ll_uid");
@@ -5520,28 +5842,8 @@ function confirmStartPomodoro() {
         return;
     }
 
-    // Pre-flight check 1: Both lamps must be online
-    if (myLampOnline !== true) {
-        showToast("Cannot start Co-Pomodoro: Your lamp is currently offline.", "error");
-        return;
-    }
-    if (partnerLampOnline !== true) {
-        const pName = partnerName || "Partner";
-        showToast(`Cannot start Co-Pomodoro: ${pName}'s lamp is currently offline.`, "error");
-        return;
-    }
-
-    // Pre-flight check 2: Neither lamp can be in night mode
-    if (isLampInNightMode(mySettings)) {
-        showToast("Cannot start Co-Pomodoro: Your lamp is currently in Night Mode.", "error");
-        return;
-    }
-    const partnerSet = getPartnerSettings();
-    if (partnerSet && isLampInNightMode(partnerSet)) {
-        const pName = partnerName || "Partner";
-        showToast(`Cannot start Co-Pomodoro: ${pName}'s lamp is currently in Night Mode.`, "error");
-        return;
-    }
+    const problem = connectionProblem(currentAccount());
+    if (problem) return showToast("Cannot start Co-Pomodoro. " + problem, "error");
 
     const totalMin = Math.min(240, Math.max(10, parseInt(document.getElementById("pomoTotalSlider")?.value || "60", 10)));
     const workMin = Math.min(totalMin, Math.max(5, parseInt(document.getElementById("pomoWorkSlider")?.value || "25", 10)));

@@ -1,6 +1,9 @@
 #pragma once
 #include <esp_sntp.h>
 
+// During an upgrade the retained primary statuses select the session topic.
+static bool waitingForSession;
+
 // Both hardware variants use the same retained state, clock and brightness.
 // Keep a validated snapshot through a software restart without writing flash.
 static RTC_NOINIT_ATTR char rtcBreath[44];
@@ -32,7 +35,7 @@ static void stopBreath(const char *publish = nullptr) {
   rtcBreath[0] = 0;
   isLampOn = false;
   setRGB(0, 0, 0);
-  if (publish && mqttClient.connected()) mqttClient.publish(connectionsTopic.c_str(), publish, true);
+  if (publish && !waitingForSession && mqttClient.connected()) mqttClient.publish(connectionsTopic.c_str(), publish, true);
 }
 
 static void renderBreath() {
@@ -67,17 +70,18 @@ static void connectionMessage(const String &msg) {
     return;
   }
   if (msg.startsWith("BTIME:")) {
-    const unsigned lamp = (device_id == "B" ? 1 : 0) + (isSupplementary ? 2 : 0);
+    const unsigned owner = device_id[0] - 'A';
+    const unsigned lamp = owner < 2 ? owner + (isSupplementary ? 2 : 0) : 2 * owner + isSupplementary;
     const auto clock = BreathClock::parse(msg.c_str(), lamp, tick, probeId, probeTick);
     if (clock.start) pendingBreathClock = clock;
     return;
   }
   uint64_t now = getEpochMs();
   // A transient clock check never replaces the retained session. All online
-  // lamps answer before start. A joining phone only needs the A clock.
+  // lamps answer before start. A joining phone only needs one primary.
   if (msg.startsWith("BCLK?:")) {
     if (msg.length() != 16 || msg[14] != ':' ||
-        (msg[15] != '*' && !(msg[15] == 'A' && device_id == "A" && !isSupplementary))) return;
+        (msg[15] != '*' && (isSupplementary || msg[15] != device_id[0]))) return;
     for (int i = 6; i < 14; ++i) if (!isxdigit(msg[i])) return;
     if (msg[15] == '*') {
       probeId = strtoul(msg.c_str() + 6, nullptr, 16);
