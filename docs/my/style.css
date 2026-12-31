@@ -1141,11 +1141,10 @@ input::placeholder { color: var(--text-dim); opacity: 1; }
 .status-popup { max-height: 70dvh; overflow: auto; }
 .last-received { margin-inline: auto; }
 .last-received:disabled { opacity: 1; cursor: default; }
-.last-received:enabled { min-height: 38px; text-decoration: underline; text-underline-offset: 4px; }
+.last-received:enabled { min-height: 38px; }
 .group-dialog::backdrop { background: #10100f80; }
 .group-dialog p { color: var(--text-dim); margin: 10px 0 18px; font-size: .925rem; }
 .group-dialog a { color: var(--accent); text-underline-offset: 2px; }
-.group-setup-link { display: block; color: var(--accent); margin: 10px auto; min-height: 44px; }
 #tapHistoryList div { display: flex; align-items: baseline; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 #tapHistoryList dt { overflow-wrap: anywhere; }
 #tapHistoryList dd { color: var(--text-dim); margin-left: auto; font-size: .88rem; text-align: right; flex-shrink: 0; }

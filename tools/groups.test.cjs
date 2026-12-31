@@ -501,26 +501,48 @@ test("custom names are private per account and clearing restores the latest memb
     const p = phone("A");
     p.run('saveAccounts([{uid,active:true,name:"Partner"},{uid:"pair",name:"Sam"},{uid:"other",name:"Ben & Leo",multi:true}])');
     p.join(["A","B","C"]);
+    assert.equal(p.subtitle.innerText, "Tap to signal everyone");
     p.run('renameGroup(uid, "  Family & friends  "); renameGroup("other", "Office")');
     assert.equal(p.run("state.displayName"), "Family & friends");
     assert.equal(p.run("accountTitle(loadAccounts()[0])"), "Family & friends");
     assert.equal(p.run("accountTitle(loadAccounts()[1])"), "Sam's Group");
     assert.equal(p.run("accountTitle(loadAccounts()[2])"), "Office");
-    assert.equal(p.run("signalLabel()"), "Tap to signal everyone");
+    assert.equal(p.subtitle.innerText, "Tap to signal Family & friends");
     assert.equal(p.run("state.partnerName"), "everyone");
     p.deliver(p.topic("C", "settings"), { ownerName: "Claire", fwVersion: "2.0.0" });
     assert.equal(p.run("state.displayName"), "Family & friends");
+    assert.equal(p.subtitle.innerText, "Tap to signal Family & friends");
     p.run('renameGroup(uid, "  ")');
+    assert.equal(p.subtitle.innerText, "Tap to signal everyone");
     assert.equal(p.run("state.displayName"), "Owner B & Claire");
     assert.equal(p.run("loadAccounts()[0].customName"), undefined);
     assert.equal(p.run("accountTitle(loadAccounts()[2])"), "Office");
     assert.equal(p.packets.length, 0);
 });
 
+test("a group rename waits for receipts and follows the number of people across reconnects", () => {
+    const p = phone();
+    p.run('saveAccounts([{uid, active:true, name:"Partner"}])');
+    p.join(["A", "A2", "B", "B2", "C"]);
+    p.run('startReadReceiptTracking(); renameGroup(uid, "Family")');
+    assert.equal(p.subtitle.innerText, "Sending...");
+    p.run('confirmReadReceipt("Delivered to all"); renameGroup(uid, "Home")');
+    assert.equal(p.subtitle.innerText, "Delivered to all");
+    p.advance(4000);
+    assert.equal(p.subtitle.innerText, "Tap to signal Home");
+    p.client.handlers.connect();
+    p.join(["A", "A2", "B", "B2"]);
+    assert.equal(p.run("signalLabel()"), "Tap to signal Home");
+    p.advance(1800);
+    assert.equal(p.subtitle.innerText, "Tap to signal Owner B");
+    p.join(["C"]);
+    assert.equal(p.subtitle.innerText, "Tap to signal Home");
+});
+
 test("pairs keep their default titles and can be renamed without changing the recipient", () => {
     const p = phone();
     p.run('saveAccounts([{uid, active:true, name:"Partner"}])');
-    p.join(["A", "B", "B2"]);
+    p.join(["A", "A2", "B", "B2"]);
     assert.equal(p.run('accountTitle(loadAccounts()[0], "Lamp")'), "Owner B's Lamp");
     assert.equal(p.run('accountTitle(loadAccounts()[0])'), "Owner B's Group");
     p.run('renameGroup(uid, "  Long distance  ")');

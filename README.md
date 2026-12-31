@@ -112,7 +112,7 @@ For developers who want to modify the firmware or use a custom MQTT broker:
 4. **Upload Filesystem Image** (PlatformIO sidebar → esp32dev → Platform) to push config
 5. **Upload** (→ arrow in the bottom bar) to flash firmware
 6. Repeat for the other people. For a second lamp belonging to the same person, reuse their letter and name. Bring the primary online before starting the second lamp so it can detect its role.
-7. Open **Settings → Group setup** in the web app. Choose the matching letter and copy that person’s private dashboard link. Anyone with this link can recover the group credentials.
+7. Once the lamps are online, enter the same MQTT details in the [web flasher](https://www.linkedlamp.com/setup-software.html). Check that everyone’s letter is listed, choose **View dashboards**, then select **Copy link** for each person. Share each link privately because it contains the group credentials.
 
 ### Groups in 2.0.0
 

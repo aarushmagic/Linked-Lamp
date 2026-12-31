@@ -138,8 +138,14 @@ function uiIcon(name) {
 }
 
 function signalLabel() {
-    if (isGroup(currentAccount())) return "Tap to signal everyone";
+    const state = currentAccount();
+    if (state?.multi || isGroup(state)) return "Tap to signal " + (state.customName || "everyone");
     return partnerName && partnerName !== "Partner" ? "Tap to signal " + partnerName : "Tap to send a signal";
+}
+
+function refreshSignalLabel() {
+    const sub = document.getElementById("signalSubtitle");
+    if (sub && !isSubtitleBusy()) sub.innerText = signalLabel();
 }
 
 function getDefaultMySettings() {
@@ -779,8 +785,7 @@ function refreshGroupName(state) {
     if (!isActiveAccountUid(state.uid)) return;
     partnerName = recipient;
     localStorage.setItem("ll_name", recipient);
-    const sub = document.getElementById("signalSubtitle");
-    if (sub && !isSubtitleBusy()) sub.innerText = signalLabel();
+    refreshSignalLabel();
     if (bonfireState.active) updateBonfireTimerUI();
     if (pomodoroState.active) updatePomodoroTimerUI();
     updateLastReceived(state);
@@ -1153,6 +1158,7 @@ function ensureAccountMqttClient(uid, credsOverride = null) {
         receipt: null,
         partnerName: decoded.name || (account?.multi ? "everyone" : isActiveAccountUid(uid) ? partnerName : null),
         multi: !!account?.multi,
+        customName: account?.customName,
         myLampOnline: null,
         partnerLampOnline: null,
         mySupLampOnline: null,
@@ -2061,35 +2067,6 @@ function firmwareChannel(uid) {
     const targetVersion = isBetaTester && versions.beta && compareVersions(versions.beta, versions.stable) > 0
         ? versions.beta : versions.stable;
     return { isBetaTester, targetVersion };
-}
-
-function openGroupSetup() {
-    const state = currentAccount();
-    if (!state) return;
-    const select = document.getElementById("groupMember");
-    select.replaceChildren();
-    for (const id of OWNERS) {
-        if (id === state.myDeviceId) continue;
-        const name = state.members[id]?.ownerName;
-        select.add(new Option(id + (name ? " · " + name : ""), id));
-    }
-    select.value = OWNERS.find(id => id !== state.myDeviceId && !state.lamps[id] && !state.members[id]) || select.value;
-    document.getElementById("groupSetup").showModal();
-}
-
-async function copyMemberLink() {
-    const id = document.getElementById("groupMember").value;
-    if (!validOwner(id) || id === myDeviceId) return;
-    const uid = encodeUID(mqtt_server, mqtt_user, mqtt_pass, id, mqtt_delimiter);
-    const link = new URL(window.location.pathname, window.location.origin);
-    link.hash = "uid=" + uid;
-    try {
-        await navigator.clipboard.writeText(link.href);
-        document.getElementById("groupSetup").close();
-        showToast("Copied the dashboard link for lamp " + id + ".");
-    } catch {
-        window.prompt("Copy this private dashboard link", link.href);
-    }
 }
 
 function needsUpgrade(state) {
@@ -5088,13 +5065,17 @@ function renameGroup(uid, value) {
     else delete account.customName;
     saveAccounts(accounts);
     renderAccountName(account);
+    if (isActiveAccountUid(uid)) refreshSignalLabel();
 }
 
 function renderAccountName(account) {
     const { uid } = account;
     const state = backgroundMqttClients[uid];
     const display = accountTitle(account, "Lamp");
-    if (state) state.displayName = accountTitle(account);
+    if (state) {
+        state.displayName = accountTitle(account);
+        state.customName = account.customName;
+    }
     const card = document.querySelector(`.group-card[data-uid="${uid}"]`);
     const title = card?.querySelector(".group-title");
     if (title) title.innerText = display;

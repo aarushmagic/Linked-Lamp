@@ -24,7 +24,7 @@
     <link rel="apple-touch-icon" href="../images/pwa-icon-dark.png">
     <link rel="icon" type="image/png" href="../images/logo.png">
 
-    <link rel="stylesheet" href="style.css?v=2.0.0">
+    <link rel="stylesheet" href="style.css?v=2.0.0-2">
     <link rel="stylesheet" href="calibration.css?v=4">
     <script src="theme.js?v=2.0.0-2"></script>
 
@@ -510,8 +510,6 @@
                     </button>
                 </div>
 
-                <button type="button" class="group-setup-link" aria-haspopup="dialog" onclick="openGroupSetup()">Group setup</button>
-
                 <!-- Firmware Version Footer Text (when up to date) -->
                 <p id="fwVersionFooterText" class="desc text-center" style="text-align: center; margin-top: 20px; margin-bottom: 10px; font-size: 0.82rem; opacity: 0.7; display: none;"></p>
             </div>
@@ -594,22 +592,6 @@
             <button class="action-btn secondary-btn" type="button" onclick="this.closest('dialog').close()">Later</button>
             <button class="action-btn primary-btn" type="button" onclick="triggerUpdate(firmwareChannel(getActiveAccountUid()).targetVersion)">Update now</button>
         </div>
-    </dialog>
-
-    <dialog id="groupSetup" class="timepicker-modal group-dialog" aria-labelledby="groupTitle">
-        <div class="theme-header">
-            <h2 id="groupTitle">Group setup</h2>
-            <button class="icon-btn" type="button" aria-label="Close" onclick="this.closest('dialog').close()">
-                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><use href="#i-close"/></svg>
-            </button>
-        </div>
-        <p>Up to five people can share a group. Update existing lamps first. Give each person a different letter from A to E. Use the same letter for their second lamp.</p>
-        <p>To add someone, enter the group’s MQTT details in the <a href="../setup-software.html" target="_blank" rel="noopener">web flasher</a> and choose Add person. Use the same letter below to copy their link again.</p>
-        <label class="appearance-field">Member’s lamp ID
-            <span class="appearance-control"><select id="groupMember"></select></span>
-        </label>
-        <p>This link contains the group’s login details. Only share it privately with someone you trust.</p>
-        <button class="action-btn primary-btn" type="button" onclick="copyMemberLink()">Copy dashboard link</button>
     </dialog>
 
     <dialog id="themeDialog" aria-labelledby="themeTitle">
@@ -1173,7 +1155,7 @@
 
     <script src="preset-sharing.js?v=2.0.0"></script>
     <script src="lamp-scenes.js?v=4"></script>
-    <script src="script.js?v=2.0.0-3"></script>
+    <script src="script.js?v=2.0.0-4"></script>
     <script src="breathe.js?v=2.0.0"></script>
     <script type="module" src="calibration.js?v=2.0.0-2"></script>
 </body>
