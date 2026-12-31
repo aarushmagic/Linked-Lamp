@@ -29,7 +29,8 @@ function isWebSerialSupported() {
 }
 
 async function fetchBinary(url) {
-    const response = await fetch(url);
+    // Revalidate on each flash, including when a build keeps the same version.
+    const response = await fetch(url, { cache: "no-cache" });
     if (!response.ok) {
         throw new Error(`Failed to fetch ${url}: ${response.status} ${response.statusText}`);
     }

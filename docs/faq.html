@@ -489,10 +489,11 @@ keyfile /etc/mosquitto/certs/privkey.pem
                 <details>
                     <summary>What is OTA rollback protection?</summary>
                     <div class="answer">
-                        An over-the-air update writes the new firmware to a separate slot, keeping the previous
-                        version available. If the lamp resets before it confirms the new firmware, the bootloader
-                        can return to the previous version. In 2.0.0, confirmation happens early in startup,
-                        before the lamp connects to MQTT. A connection failure alone won’t trigger rollback.
+                        The lamp keeps the previous firmware while it tries an over-the-air update. The corrected
+                        2.0.0 build confirms the update when the lamp gets its own online status back from the
+                        MQTT server. If the lamp restarts before confirmation or can’t confirm within five minutes,
+                        it can return to the previous version. Once the update is confirmed, losing Wi-Fi won’t
+                        undo it.
                     </div>
                 </details>
             </section>

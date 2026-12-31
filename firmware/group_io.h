@@ -1,5 +1,6 @@
 #pragma once
 #include "signals.h"
+#include "ota_rollback.h"
 
 static Signals::History tapHistory;
 static Signals::ReceiptQueue receipts;
@@ -47,6 +48,14 @@ static const char *migrationSuffix() {
 
 static String onlineStatus() {
   return String("ONLINE:") + HW_TYPE + ":" + FIRMWARE_VERSION_STR + migrationSuffix();
+}
+
+static void announceOnline() {
+  const String status = onlineStatus();
+  selfStatusOnline = false;
+  lastStatusCheck = millis();
+  otaBoot.statusSent = mqttClient.publish(statusTopicPub.c_str(), status.c_str(), true);
+  if (otaBoot.statusSent) Serial.println("Published " + status + " status to " + statusTopicPub);
 }
 
 static String offlineStatus() {
@@ -146,6 +155,10 @@ static void subscribeGroup() {
 }
 
 static void checkGroup() {
+  // Recover a lost retained echo well before the pending boot times out.
+  if (otaBoot.pending && (!otaBoot.statusSent || !selfStatusOnline) &&
+      millis() - lastStatusCheck >= 15000) announceOnline();
+
   // Start the blocking download outside the PubSubClient callback. This
   // releases the callback stack before the HTTPS handshake and flash write.
   if (requestedUpdate.length()) {
@@ -199,7 +212,7 @@ static void checkGroup() {
   }
   // An older partner must not block an owner's two current-generation
   // lamps from staying in sync with each other.
-  if (isSupplementary && tick - subscribedAt >= 45000) checkSecondaryUpdate(tick);
+  if (isSupplementary && !otaBoot.pending && tick - subscribedAt >= 45000) checkSecondaryUpdate(tick);
 }
 
 static void sendTap() {
@@ -302,7 +315,8 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
         return;
       }
 
-      if (!updating) requestedUpdate = url;
+      // Preserve the previous image until this boot has been confirmed.
+      if (!updating && !otaBoot.pending) requestedUpdate = url;
       return;
     }
 
@@ -422,8 +436,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 
   } else if (topicStr == statusTopicPub) {
     if (msg.startsWith("ONLINE")) {
-      if (!selfStatusOnline) esp_ota_mark_app_valid_cancel_rollback();
-      selfStatusOnline = true;
+      selfStatusOnline = !otaBoot.pending || msg == onlineStatus();
     } else if (!msg.startsWith("OTA_")) {
       selfStatusOnline = false;
       String onlineMsg = onlineStatus();

@@ -187,9 +187,26 @@ test("ports, UTF-8 credentials and ID match across dashboard and firmware config
     }
 });
 
+test("USB flashing revalidates downloads even when the version is unchanged", async () => {
+    const requests = [];
+    const installer = vm.createContext({
+        window: {},
+        fetch: async (url, options) => {
+            requests.push([url, options.cache]);
+            return { ok: true, arrayBuffer: async () => Uint8Array.of(requests.length).buffer };
+        }
+    });
+    vm.runInContext(source("flasher.js"), installer);
+    const url = "firmware.bin?v=2.0.0";
+    assert.equal((await installer.fetchBinary(url))[0], 1);
+    assert.equal((await installer.fetchBinary(url))[0], 2);
+    assert.deepEqual(requests, [[url, "no-cache"], [url, "no-cache"]]);
+});
+
 test("installer release matches both firmware builds and browser manifest", () => {
     const { stable, images } = JSON.parse(source("version.json"));
     assert.equal(context.window.LINKED_LAMP_VERSIONS.stable, stable);
+    assert.deepEqual(JSON.parse(JSON.stringify(context.window.LINKED_LAMP_VERSIONS.images)), images);
     const roots = fs.readFileSync(file("../../firmware/ota_roots.bin"));
     for (const [kind, binary] of [["pcb", "firmware.bin"], ["neopixel", "firmware-neo.bin"]]) {
         const image = fs.readFileSync(file(binary));

@@ -227,7 +227,7 @@ Starting with 2.0.0, a secondary using the official update server watches its pr
 
 Both boards embed `firmware/ota_roots.bin`, generated from the Mozilla CA certificates distributed by [certifi](https://github.com/certifi/python-certifi) under MPL 2.0. To refresh it, update `certifi` and `cryptography`, run `python tools/build_ota_roots.py`, then rebuild both variants.
 
-OTA keeps the previous firmware in a separate slot. The bootloader can roll back if the lamp resets before the new image is confirmed. In 2.0.0 the Arduino core confirms the image during startup, before the MQTT connection check.
+OTA keeps the previous firmware in a separate slot. The corrected 2.0.0 build confirms a new image after the lamp publishes its online status and receives the matching status back from MQTT. A reset before confirmation lets the bootloader return to the previous image. If the lamp still hasn't confirmed the update after five minutes, it attempts rollback. This timeout applies only to the first boot of a pending OTA update.
 
 ## 📜 License
 

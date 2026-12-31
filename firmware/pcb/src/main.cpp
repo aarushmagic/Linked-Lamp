@@ -348,6 +348,7 @@ static void writeBreathColor(float r, float g, float b) {
 void setup() {
   Serial.begin(115200);
   delay(100);
+  otaBoot.begin(millis());
   Serial.printf("\n========================================\n");
   Serial.printf("  Linked Lamp Firmware v%s (%s)%s\n", FIRMWARE_VERSION_STR, HW_TYPE, FIRMWARE_IS_BETA ? " [BETA]" : "");
   Serial.printf("========================================\n");
@@ -449,8 +450,6 @@ void setup() {
     Serial.println("Role unset — will auto-detect after WiFi/MQTT connects...");
   }
 
-  // Mark firmware valid only after successful MQTT link to allow rollback recovery
-
   // Sync system time using network NTP server
   configTzTime(userTimezone.c_str(), "pool.ntp.org", "time.nist.gov", "time.google.com");
   Serial.println("NTP configured with timezone: " + userTimezone);
@@ -476,6 +475,9 @@ void loop() {
   if (isRebooting) return;
   wifiManager.process();
   handleWifi();
+  if (otaBoot.pending) {
+    otaBoot.check(millis(), wifiConnected && mqttClient.connected() && selfStatusOnline);
+  }
   updateCalibration();
   handleTouch();
   handleLEDs();
@@ -569,7 +571,7 @@ void handleWifi() {
     }
 
     // Reset device if connection is lost for more than 5 minutes
-    if (wifiDisconnectedSince > 0 && (millis() - wifiDisconnectedSince >= WIFI_RESTART_TIMEOUT)) {
+    if (!otaBoot.pending && wifiDisconnectedSince > 0 && (millis() - wifiDisconnectedSince >= WIFI_RESTART_TIMEOUT)) {
       Serial.println("WiFi disconnected 5 min. Restarting...");
       ESP.restart();
     }
@@ -792,12 +794,7 @@ void handleMqttReconnect() {
       return;
     }
 
-    String onlineMsg = onlineStatus();
-    mqttClient.publish(statusTopicPub.c_str(), onlineMsg.c_str(), true);
-    selfStatusOnline = false;
-    lastStatusCheck = millis();
-    Serial.println("Published " + onlineMsg + " status to " + statusTopicPub);
-
+    announceOnline();
     subscribeGroup();
 
   } else {
