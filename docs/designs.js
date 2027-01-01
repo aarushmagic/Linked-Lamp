@@ -22,6 +22,23 @@ const categories = [
         ]
     },
     {
+        name: 'Flames', keywords: 'flame teardrop droplet twist spiral sculptural tapered round',
+        items: [
+            { name: 'Silk', height: 211.24, color: '#70452e', angle: 262, elevation: 7,
+                keywords: 'smooth swirl flowing',
+                description: 'Three smooth folds spiral up to a narrow, flat tip.' },
+            { name: 'Wicker', height: 211.24, color: '#71462c', angle: 262, elevation: 7,
+                keywords: 'woven basket weave lattice mesh textured',
+                description: 'Small raised diamonds wrap around a twisting shade.' },
+            { name: 'Reed', height: 211.24, color: '#684029', angle: 262, elevation: 7,
+                keywords: 'fluted pleated fins ribbed vertical',
+                description: 'Forty-two slim ribs follow a gentle curve from base to tip.' },
+            { name: 'Gale', height: 211.24, color: '#633c27', angle: 262, elevation: 7,
+                keywords: 'fluted pleated fins ribbed asymmetric wave',
+                description: 'Thirty-six ribs sweep sideways around a windswept fold.' }
+        ]
+    },
+    {
         name: 'Love', keywords: 'romance romantic valentines couple anniversary affection',
         items: [
             { name: 'Hug', height: 103.24, color: '#c85434', angle: 210, easy: true, keywords: 'embrace cuddle',

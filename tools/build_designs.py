@@ -17,6 +17,8 @@ MODELS = ROOT / "3D Models"
 PCB = MODELS / "PCB Lamp - 100mm Hexagon"
 NEO = MODELS / "Neopixel Lamp - 67mm Ring"
 SHARED = MODELS / "Review - Five Lamps"
+FLAMES = MODELS / "Flames"
+FLAME_NAMES = ("Silk", "Wicker", "Reed", "Gale")
 OUT = ROOT / "docs" / "designs"
 
 
@@ -25,20 +27,21 @@ def gallery_name(text):
     return text.replace("Kite", "Crystal").replace("The Hug", "Hug")
 
 
+def diffuser(folder, slug):
+    pattern = f"{slug.title()} - Diffuser.step" if folder == FLAMES else "*Diffuser.step"
+    path, = folder.glob(pattern)
+    return path
+
+
 def bundle(folder, slug, hardware):
     # Include one buildable set. The solid vase inputs and alternate mounting
     # options remain available in the CAD source folders.
     mount = "M2.5" if hardware == "PCB" else "Spokes"
-    patterns = [f"*Base ({mount}).step", "*Diffuser.step"]
+    base, = folder.glob(f"*Base ({mount}).step")
+    parts = [base, diffuser(folder, slug)]
     if slug == "stack":
-        patterns.append("*Collar.step")
-
-    parts = []
-    for pattern in patterns:
-        matches = list(folder.glob(pattern))
-        if len(matches) != 1:
-            raise ValueError(f"Expected exactly one {pattern} in {folder}, found {len(matches)}")
-        parts.append(matches[0])
+        collar, = folder.glob("*Collar.step")
+        parts.append(collar)
 
     archive = OUT / f"linked-lamp-{slug}-{hardware.lower()}.zip"
     with ZipFile(archive, "w") as output:
@@ -62,13 +65,11 @@ def lithophane_bases():
         f'const standardBases = {json.dumps(bases, indent=4)};\n', encoding='ascii', newline='\n')
 
 
-def triangles(path, deflection=0.025, angle=0.1):
-    from OCP.BRep import BRep_Tool
+def faces(path, deflection=None, angle=None):
     from OCP.BRepMesh import BRepMesh_IncrementalMesh
     from OCP.STEPControl import STEPControl_Reader
-    from OCP.TopAbs import TopAbs_FACE, TopAbs_REVERSED
+    from OCP.TopAbs import TopAbs_FACE
     from OCP.TopExp import TopExp_Explorer
-    from OCP.TopLoc import TopLoc_Location
     from OCP.TopoDS import TopoDS
 
     reader = STEPControl_Reader()
@@ -76,11 +77,21 @@ def triangles(path, deflection=0.025, angle=0.1):
     if not reader.TransferRoots():
         raise ValueError(f"Could not load {path}")
     shape = reader.OneShape()
-    BRepMesh_IncrementalMesh(shape, deflection, False, angle, True)
-    faces = TopExp_Explorer(shape, TopAbs_FACE)
+    if deflection is not None:
+        BRepMesh_IncrementalMesh(shape, deflection, False, angle, True)
+    explorer = TopExp_Explorer(shape, TopAbs_FACE)
+    while explorer.More():
+        yield TopoDS.Face(explorer.Current())
+        explorer.Next()
+
+
+def triangles(path, deflection=0.025, angle=0.1):
+    from OCP.BRep import BRep_Tool
+    from OCP.TopAbs import TopAbs_REVERSED
+    from OCP.TopLoc import TopLoc_Location
+
     result = []
-    while faces.More():
-        face = TopoDS.Face(faces.Current())
+    for face in faces(path, deflection, angle):
         location = TopLoc_Location()
         mesh = BRep_Tool.Triangulation_s(face, location)
         transform = location.Transformation()
@@ -89,7 +100,60 @@ def triangles(path, deflection=0.025, angle=0.1):
         if face.Orientation() == TopAbs_REVERSED:
             indices = indices[:, ::-1]
         result.append(points[indices])
-        faces.Next()
+    return np.concatenate(result)
+
+
+def flame_triangles(path, slug):
+    """Sample the six spline panels per wall on their natural grid.
+
+    Generic adaptive meshing over-refines the long ribs. Spend the gallery's
+    16-bit vertex budget on the exterior detail and use fewer rows inside.
+    """
+    from OCP.BRep import BRep_Tool
+    from OCP.Geom import Geom_BSplineSurface
+
+    panels = {False: [], True: []}
+    for face in faces(path):
+        surface = BRep_Tool.Surface_s(face)
+        if isinstance(surface, Geom_BSplineSurface):
+            u, _, v, top = surface.Bounds()
+            x, y, _ = surface.Value(u, v).Coord()
+            inside = surface.Value(u, top).Z() > .5
+            panels[inside].append((np.arctan2(-y, x), surface))
+
+    def strip(a, b):
+        c, d = np.roll(a, -1, axis=-2), np.roll(b, -1, axis=-2)
+        cells = np.stack([a, c, d, a, d, b], axis=-2)
+        if slug == "wicker" and a.ndim == 3:
+            # Flip every other diagonal to follow the alternating diamonds.
+            flip = np.indices(a.shape[:2]).sum(axis=0) % 2 == 1
+            cells[flip] = np.stack([a, c, b, c, d, b], axis=-2)[flip]
+        return cells.reshape(-1, 3, 3)
+
+    # Two samples per knot interval resolve the rib crests and weave.
+    segments = {"silk": 36, "wicker": 48, "reed": 84, "gale": 72}[slug]
+    outside_rows = 122 if slug == "wicker" else 64
+    result, rims = [], []
+    for inside, parts in panels.items():
+        assert len(parts) == 6
+        rows = 42 if inside else outside_rows
+        patches = []
+        for _, surface in sorted(parts):
+            u, end, v, top = surface.Bounds()
+            us = np.linspace(u, end, segments, endpoint=False)
+            vs = np.linspace(v, top, rows+1)
+            patches.append([[surface.Value(a, b).Coord() for a in us] for b in vs])
+        grid = np.concatenate(patches, axis=1)
+        rim = grid[0].copy()
+        rim[:, 2] += 4
+        rims.append(rim)
+        grid = np.concatenate(([rim], grid))
+        cap = grid[-1]
+        center = np.tile([0, 0, cap[0, 2]], (len(cap), 1))
+        lid = np.stack([cap, np.roll(cap, -1, axis=0), center], axis=1)
+        wall = np.concatenate((strip(grid[:-1], grid[1:]), lid))
+        result.append(wall[:, ::-1] if inside else wall)
+    result.append(strip(rims[1], rims[0]))
     return np.concatenate(result)
 
 
@@ -97,7 +161,9 @@ def model(pcb, neo, slug):
     # The common diffuser is stored in print orientation. Seat it on the base.
     base = triangles(next(pcb.glob("*Base (M2.5).step")))
     spokes = triangles(next(neo.glob("*Base (Spokes).step")))
-    shade = triangles(next(pcb.glob("*Diffuser.step"))) * [1, -1, -1]
+    path = diffuser(pcb, slug)
+    shade = flame_triangles(path, slug) if pcb == FLAMES else triangles(path)
+    shade *= [1, -1, -1]
     shade[:, :, 2] += 28.242 - shade[:, :, 2].min()
 
     # Preserve the five-field header used by lamp-viewer.js. The fourth field
@@ -123,6 +189,8 @@ def sources():
     # These designs keep both bases beside one common diffuser.
     for name in ["Sleepy Fox", "Hoot", "Peacock", "Taipei 101", "Komorebi"]:
         yield name, SHARED / name, SHARED / name
+    for name in FLAME_NAMES:
+        yield name, FLAMES, FLAMES
 
 
 if __name__ == "__main__":
